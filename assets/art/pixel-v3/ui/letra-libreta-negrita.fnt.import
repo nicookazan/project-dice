@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://c2us6evmllmeh"
+path="res://.godot/imported/letra-libreta-negrita.fnt-8c36a15ab7c69ae6cb528328e8fc6c3b.fontdata"
+
+[deps]
+
+source_file="res://assets/art/pixel-v3/ui/letra-libreta-negrita.fnt"
+dest_files=["res://.godot/imported/letra-libreta-negrita.fnt-8c36a15ab7c69ae6cb528328e8fc6c3b.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

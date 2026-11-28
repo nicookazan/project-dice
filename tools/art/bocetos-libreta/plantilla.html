@@ -1,0 +1,97 @@
+<title>Bocetos de la libreta</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Una sola columna: cada boceto a tamaño real del juego, con zonas sensibles encima. Look oscuro a propósito (la mesa de noche). */
+:root{color-scheme:dark;--bg:#170b08;--panel:#241410;--fg:#f3e6c9;--muted:#bfa98a;--gold:#f0c850;--line:#5a3418;
+  --display:'Pixelify Sans',Consolas,monospace;--body:'IBM Plex Sans','Segoe UI',sans-serif}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:760px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:36px}
+h1,h2{font-family:var(--display);color:var(--gold);margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:36px}h2{font-size:25px}
+p{margin:0}.muted{color:var(--muted)}
+header,section{display:flex;flex-direction:column;gap:12px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:10px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:2px solid var(--line)}
+button.tab{font-family:var(--display);font-size:17px;background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:6px 14px;cursor:pointer}
+button.tab[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stage{display:block;position:relative;width:100%;aspect-ratio:720/690;border:2px solid var(--line);overflow:hidden}
+.stage img{position:absolute;image-rendering:pixelated;display:block;max-width:none}
+.stage>img.base{inset:0;width:100%;height:100%}
+.hot{position:absolute;background:transparent;border:0;padding:0;cursor:help}
+.hot.sel{cursor:pointer}
+.hot:hover,.hot:focus-visible,.hot.on{outline:2px solid #ffbe28;outline-offset:1px}
+.tip{pointer-events:none;z-index:5}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+details summary{cursor:pointer;color:var(--muted)}
+details img{margin-top:10px;width:100%;image-rendering:auto;border:2px solid var(--line)}
+</style>
+<div class="wrap">
+  <header>
+    <h1>Bocetos de la libreta</h1>
+    <p>Boceto A con las cajas <strong>PUNTOS</strong> y <strong>×MULT</strong> abajo. <strong>Pasá el mouse (o tocá) cualquier número o caja</strong> para ver de dónde sale. Los puntajes los calculó el juego; el dibujo todavía no está integrado.</p>
+    <p class="muted">En la mano común hay dos grupos: las cajas muestran el que está resaltado. Hacé clic en «SUELTOS» o «DOBLE PAR» para cambiarlo.</p>
+  </header>
+  <div class="bar" role="group" aria-label="Mano de ejemplo">
+    <button class="tab" data-esc="comun" aria-pressed="true">Mano común</button>
+    <button class="tab" data-esc="cargada" aria-pressed="false">Mano cargada</button>
+  </div>
+  <main id="boceto" class="stage"></main>
+  <section>
+    <h2>Para decidir</h2>
+    <ul>
+      <li>Las cajas son de un solo grupo, porque cada grupo tiene sus puntos y su multiplicador. Arrancan en el primer grupo armado.</li>
+      <li>El diamante copia el resultado, así que aparece como «×2» en la caja roja: 100 × 7.125 × 2 = 1425.</li>
+      <li>Los renglones «Puntos = 100» y «Mult = ×7.125» ahora repiten lo de las cajas. Los dejé; se pueden sacar para ganar lugar.</li>
+      <li>Para que entren las cajas junté un poco los renglones. Con tres grupos la lista va a necesitar desplazarse.</li>
+    </ul>
+  </section>
+  <details><summary>Ver en la mesa completa</summary><img id="mesa" alt="Mesa completa con el boceto nuevo"></details>
+  <details><summary>Ver el boceto A anterior, sin las cajas</summary><img id="antes" alt="Boceto A sin las cajas"></details>
+</div>
+<script>
+const D = __DATOS__;
+const stage = document.getElementById('boceto');
+let escenario = 'comun', grupo = 0, fijo = null;
+function pct(v, total){ return (v / total * 100) + '%'; }
+function caja(z, clase){
+  const h = document.createElement('button');
+  h.className = clase; h.type = 'button';
+  Object.assign(h.style, {left: pct(z.x, 720), top: pct(z.y, 690), width: pct(z.w, 720), height: pct(z.h, 690)});
+  return h;
+}
+function pintar(){
+  const e = D[escenario], b = e.estados[grupo];
+  stage.textContent = ''; fijo = null;
+  const base = new Image(); base.src = b.img; base.className = 'base'; base.alt = 'Libreta, ' + e.titulo;
+  const tip = new Image(); tip.className = 'tip'; tip.hidden = true; tip.alt = '';
+  stage.append(base);
+  const ocultar = () => { tip.hidden = true; stage.querySelectorAll('.hot.on').forEach(n => n.classList.remove('on')); };
+  const mostrar = (z, el) => {
+    ocultar(); tip.src = z.img; tip.hidden = false; el.classList.add('on');
+    Object.assign(tip.style, {left: pct(z.tx, 720), top: pct(z.ty, 690), width: pct(z.tw, 720), height: pct(z.th, 690)});
+  };
+  for (const z of b.selectores){
+    const h = caja(z, 'hot sel'); h.setAttribute('aria-label', 'Mostrar el grupo ' + (z.grupo + 1) + ' en las cajas');
+    h.addEventListener('click', () => { grupo = z.grupo; pintar(); });
+    stage.append(h);
+  }
+  for (const z of b.zonas){
+    const h = caja(z, 'hot'); h.setAttribute('aria-label', z.alt);
+    h.addEventListener('mouseenter', () => mostrar(z, h));
+    h.addEventListener('focus', () => mostrar(z, h));
+    h.addEventListener('mouseleave', () => { if (fijo !== h) ocultar(); });
+    h.addEventListener('blur', () => { fijo = null; ocultar(); });
+    h.addEventListener('click', () => { fijo = h; mostrar(z, h); });
+    stage.append(h);
+  }
+  stage.append(tip);
+  document.getElementById('mesa').src = b.mesa;
+  document.getElementById('antes').src = e.antes;
+}
+document.querySelectorAll('button.tab').forEach(t => t.addEventListener('click', () => {
+  escenario = t.dataset.esc; grupo = 0;
+  document.querySelectorAll('button.tab').forEach(o => o.setAttribute('aria-pressed', String(o === t)));
+  pintar();
+}));
+pintar();
+</script>

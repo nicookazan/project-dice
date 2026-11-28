@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://dc6yctgbn7ewd"
+path="res://.godot/imported/letra-libreta.fnt-963e1fce58faf30cf425068a61ff4fbf.fontdata"
+
+[deps]
+
+source_file="res://assets/art/pixel-v3/ui/letra-libreta.fnt"
+dest_files=["res://.godot/imported/letra-libreta.fnt-963e1fce58faf30cf425068a61ff4fbf.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

@@ -114,7 +114,6 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(25, 42), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("71553b"))
 	if chosen:
 		selection_brackets(Color("64d4ff"))
-		draw_string(ThemeDB.fallback_font, Vector2(2, 12), "SEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("143b50"))
 	elif hovering and not locked:
 		selection_brackets(Color("e6bc72"))
 	elif combo_hint:
