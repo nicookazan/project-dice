@@ -132,16 +132,10 @@ static func _view(scene, check: Callable) -> void:
 	scene.detail.hide()
 	var ribbon = _find(scene, "EncounterRule")
 	check.call(BossRules.description(game.boss_rule, game.boss_state, game.hand) in ribbon.get_meta("calc").body and ribbon.drawn_text().begins_with("Generala") and ribbon.get_meta("calc").title.begins_with("Próximo jefe"), "Libreta: la cinta anuncia el próximo jefe y su regla sale al señalarla")
-	var footer: Label = scene.notebook_status
-	check.call(footer.position.x + footer.size.x <= Notebook.SIZE.x * 2 and footer.autowrap_mode != TextServer.AUTOWRAP_OFF, "Libreta: los avisos se parten dentro de la hoja")
 	scene.selected = [4]
-	scene.signal_action("move", "Dados reservados")
 	scene.render()
-	check.call(scene.notebook_status.visible and not scene.feedback_label.visible and scene.notebook_status.text.begins_with("Selección: "), "Libreta: con dados seleccionados manda la selección sobre los avisos")
+	check.call(_find(scene, "NotebookStatus") == null and _find(scene, "NotebookMessages") == null and not UI.text_in(scene.ui, game.message) and not UI.text_in(scene.ui, "Selección: "), "Libreta: abajo del total no hay avisos ni recuadro")
 	scene.selected = []
-	scene.signal_action("move", "Dados reservados")
-	scene.render()
-	check.call(scene.feedback_label.visible and not scene.notebook_status.visible and game.message in _find(scene, "NotebookMessages").get_meta("calc").body, "Libreta: el aviso corto pasa por encima y el estado sigue a mano")
 	game.hand = 2
 	scene.render()
 	check.call(_find(scene, "BoxPoints").get_meta("value") == Breakdown.number(game.preview().rows[0].subtotal), "Libreta: la elección de grupo no pasa a la mano siguiente")
@@ -153,7 +147,6 @@ static func _view(scene, check: Callable) -> void:
 	Fixture.set_results(scene.game, [4, 4, 2, 2, 6])
 	scene.game.form_group([0, 1])
 	scene.game.form_group([2, 3])
-	scene.feedback_remaining = 0
 	scene.render()
 	var scroll: ScrollContainer = _find(scene, "NotebookGroups")
 	var page: Control = scroll.get_child(0)

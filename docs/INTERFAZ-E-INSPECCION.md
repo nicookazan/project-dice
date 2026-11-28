@@ -4,7 +4,7 @@ Implementado y probado el 26 de octubre de 2026. Se conserva la estética del cl
 
 ## Mesa y selección
 
-La selección muestra categoría válida y puntos del grupo usando el mismo Rules.score que la previsión, incluidas sus mejoras y el estado de servida. No arma grupos ni reparte dados automáticamente. Armar grupo solo se habilita para una selección válida; la previsión también respeta la generala prohibida del jefe.
+La selección se evalúa con el mismo Rules.score que la previsión, incluidas sus mejoras y el estado de servida; desde el 28/11 ese texto ya no se muestra en la libreta. No arma grupos ni reparte dados automáticamente. Armar grupo solo se habilita para una selección válida; la previsión también respeta la generala prohibida del jefe.
 
 Los dados seleccionados muestran solo las esquinas celestes, sin texto (pedido del autor, 28/11). Los grupos indican EDITABLE o FIJO; una carcasa resquebrajada muestra R y una grieta además de su explicación en la ficha. La marca no cambia el número de la cara. Un dado agrupado permanece inspeccionable aunque no pueda seleccionarse o relanzarse.
 

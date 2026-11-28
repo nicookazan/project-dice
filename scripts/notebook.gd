@@ -6,7 +6,6 @@ extends RefCounted
 
 const Breakdown = preload("res://scripts/notebook_breakdown.gd")
 const BossRules = preload("res://scripts/boss_rules.gd")
-const Coins = preload("res://scripts/coins.gd")
 const Game = preload("res://scripts/game.gd")
 const PAPER = preload("res://assets/art/pixel-v3/ui/libreta-v4.png")
 const ICONS = preload("res://assets/art/pixel-v3/ui/libreta-iconos-v4.png")
@@ -21,9 +20,9 @@ const BASELINE := 18
 const LEFT := 15
 const RIGHT := 149
 const LIST_TOP := 79
-const LIST_BOTTOM := 212
-const FOOT := 266
-const BOXES := 218
+const LIST_BOTTOM := 234
+const FOOT := 288
+const BOXES := 240
 ## Un color por origen, en tintas que se leen sobre el papel. Los recuadros usan los de die_card (fondo oscuro).
 const INK := {
 	"tinta": "2e2420", "tenue": "8a7a68", "numero": "6a34a8", "steel": "54657e", "copper": "b4561c", "gold": "9a7000", "wood": "7a4a18",
@@ -188,7 +187,6 @@ static func build(main, blank := false) -> Control:
 	_boxes(note, groups[active] if active >= 0 else {}, hidden)
 	_footer(main, note, score, hidden)
 	main.ui.add_child(note)
-	main.update_notebook_messages()
 	return note
 
 static func _header(main, note: Mark) -> void:
@@ -388,36 +386,5 @@ static func _footer(main, note: Mark, score: Dictionary, hidden: bool) -> void:
 	total_label.name = "NotebookTotal"
 	if not hidden and not score.rows.is_empty():
 		mark(note, RIGHT - total_width - 1, FOOT + 1, total_width + 2, 19, Breakdown.hand_total(score))
-	# Renglones de abajo: la selección o, si no hay, el estado; el aviso corto de cada acción pasa por encima.
+	# La moneda «Voltear dado» deja de esperar un dado si ya no está o terminó la mano.
 	if main.flip_slot >= game.coin_inventory.consumables.size() or game.phase != "play": main.flip_slot = -1
-	var status: Array[String] = [main.purchase_error if not main.purchase_error.is_empty() else game.message]
-	if game.boss_shield_active: status.append("Escudo de jefe activo en esta mano.")
-	for impulse in game.impulses: status.append("Impulso activo: %s." % Coins.definition(impulse).name)
-	if game.double_mult: status.append("Doble mult activo en esta mano.")
-	var selection: String = main.selection_preview().text if not main.selected.is_empty() else ""
-	var everything: Array = ([selection] if selection != "" else []) + status
-	var zone := mark(note, LEFT - 1, FOOT + 23, RIGHT - LEFT + 2, 31, Breakdown.info("Avisos", "tinta", everything, []))
-	zone.name = "NotebookMessages"
-	main.notebook_status = _paragraph(note, selection if selection != "" else "\n".join(status), ink if selection != "" else color("lapicera"))
-	main.notebook_status.name = "NotebookStatus"
-	main.feedback_label = _paragraph(note, main.feedback_text, color("lapicera"))
-	main.feedback_label.name = "NotebookFeedback"
-
-## Renglones de abajo: se parten dentro de la hoja y entran hasta tres.
-static func _paragraph(note: Control, value: String, ink: Color) -> Label:
-	var node := Label.new()
-	node.add_theme_font_override("font", FONT)
-	node.add_theme_font_size_override("font_size", FONT_SIZE)
-	node.add_theme_color_override("font_color", ink)
-	node.add_theme_constant_override("line_spacing", -4)
-	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# El corte de renglón va antes que el texto: así la etiqueta no toma el ancho del renglón entero.
-	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node.max_lines_visible = 3
-	node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	node.position = Vector2(LEFT, FOOT + 24) * 2
-	node.size = Vector2((RIGHT - LEFT) * 2 + 4, 62)
-	node.text = value
-	note.add_child(node)
-	return node

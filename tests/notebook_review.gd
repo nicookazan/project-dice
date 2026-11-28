@@ -73,7 +73,6 @@ func prepare(values: Array) -> void:
 	scene.game.begin_level()
 	scene.game.sticker_catalog = Profile.stickers()
 	scene.selected.clear()
-	scene.feedback_remaining = 0
 	if values.is_empty(): return
 	scene.game.roll()
 	Fixture.set_results(scene.game, values)
@@ -89,7 +88,6 @@ func capture_tip(caption: String, zone_name: String) -> void:
 	await capture(caption)
 
 func capture(caption: String) -> void:
-	scene.feedback_remaining = 0
 	for i in 5: await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()

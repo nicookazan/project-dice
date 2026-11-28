@@ -69,13 +69,9 @@ var presentation = Presentation.new()
 var audio: Node
 var settings_panel: Control
 var dice_gallery: Control
-var feedback_text := ""
-var feedback_remaining := 0.0
-var feedback_label: Label
-## Libreta: grupo que muestran las cajas (clave de Notebook.row_key), lugar de la lista y renglones de estado.
+## Libreta: grupo que muestran las cajas (clave de Notebook.row_key) y lugar de la lista.
 var notebook_group := ""
 var notebook_scroll := 0
-var notebook_status: Label
 var notebook_tip: NotebookTip
 var validation_profile := "--validation-profile" in OS.get_cmdline_user_args()
 var campaign_mode := not validation_profile and "--short-run" not in OS.get_cmdline_user_args()
@@ -514,8 +510,6 @@ func begin_throw(ids: Array) -> void:
 	throw_elapsed = 0.0
 	throw_frame_seconds = CupThrow.FRAME_SECONDS / (1.6 if preferences.speed == 2 else 1.0)
 	throw_duration = CupThrow.FRAMES * throw_frame_seconds
-	feedback_text = "Tirando…"
-	if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 	for index in ids:
 		if not table_dice.has(index): continue
 		var die: Control = table_dice[index]
@@ -558,12 +552,8 @@ func step_throw(delta: float) -> void:
 			elif thief_node.done:
 				end_thief()
 				release_dice()
-				feedback_text = "Tirada resuelta · elegí tus grupos"
-				if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 		elif f >= last_landing:
 			release_dice()
-			feedback_text = "Tirada resuelta · elegí tus grupos"
-			if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 	if throw_elapsed >= throw_duration: end_cup_animation()
 
 ## Deja los dados en su lugar y de nuevo usables; el vaso puede seguir animándose.
@@ -611,7 +601,6 @@ func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := fal
 	notebook_group = ""
 	notebook_scroll = 0
 	presentation.observed.clear()
-	feedback_remaining = 0
 	selected.clear()
 	repair_selection.clear()
 	purchase_error = ""
@@ -719,7 +708,6 @@ func continue_run() -> void:
 		return
 	if is_instance_valid(background): background.thermos_configured = false
 	presentation.observed.clear()
-	feedback_remaining = 0
 	selected.clear()
 	repair_selection.clear()
 	purchase_error = ""
@@ -1172,9 +1160,8 @@ func set_preference(key: String, value: Variant) -> void:
 		if status: status.text = preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida."
 	render()
 
-func signal_action(sound: String, text_value: String) -> void:
-	feedback_text = text_value
-	feedback_remaining = 3.0
+## Cada acción suena; el texto describe la acción pero ya no se muestra en pantalla (pedido del autor, 28/11).
+func signal_action(sound: String, _text_value: String) -> void:
 	audio.cue(sound)
 
 ## Las tres estrellas de la copa prendidas: confeti de victoria (se omite con «Reducir movimiento» o velocidad cero).
@@ -1187,8 +1174,6 @@ func _celebrate_copa() -> void:
 func _process(delta: float) -> void:
 	step_throw(delta)
 	update_hover_description()
-	feedback_remaining = maxf(0, feedback_remaining - delta * (2 if preferences.speed == 2 else 1))
-	update_notebook_messages()
 
 ## Mientras el termo sirve sus stickers no están donde estaban: sus zonas dejan de recibir el mouse.
 func sync_sticker_zones() -> void:
@@ -1508,14 +1493,6 @@ func tutorial_notes_open() -> bool:
 ## `blank`: la hoja vacía del cobro (D20), solo con el título. La arma scripts/notebook.gd.
 func render_notebook(blank := false) -> void:
 	Notebook.build(self, blank)
-
-## El aviso corto de cada acción tapa el estado de la libreta mientras dura; con dados seleccionados manda la selección.
-func update_notebook_messages() -> void:
-	if not is_instance_valid(feedback_label): return
-	feedback_label.visible = feedback_remaining > 0 and selected.is_empty()
-	# Reduced motion/instant mode retains static, readable text without a fade.
-	feedback_label.modulate.a = 1.0 if preferences.reduced_motion or preferences.reduced_flashes or preferences.speed == 0 else minf(1, feedback_remaining)
-	if is_instance_valid(notebook_status): notebook_status.visible = not feedback_label.visible
 
 func money_text(amount: int) -> String:
 	return "$∞" if game.debug_mode else "$%d" % amount

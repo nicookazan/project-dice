@@ -11,7 +11,7 @@ De arriba abajo:
 - Grupos: título y total; «Puntos = N» y «Mult = ×M» con una ficha por origen (color e icono propios: gema, elemento, material, moneda, sticker, mejora de número, jefe). Una moneda que toca varios dados es una sola ficha. Los renglones planos de monedas van en un solo renglón. Si no entran, la lista se desplaza.
 - Cajas PUNTOS y ×MULT del grupo resaltado (al principio el primero armado; se cambia tocando el título de otro). La elección no pasa a la mano siguiente. El diamante se muestra como sello ×N en la caja roja.
 - Total de la mano (azul al anotar), «Previsión», «Anotado» y «servida».
-- Tres renglones: la selección actual o, si no hay, el estado; el aviso corto de cada acción pasa por encima mientras dura. El texto completo sale al señalarlos.
+- Abajo del total no hay avisos (pedido del autor, 28/11): se sacaron el estado de la jugada, el aviso corto de cada acción y el texto de la selección.
 
 Al pasar el mouse sobre las fichas, los totales y la cinta del jefe sale a la derecha su cuenta: origen, regla y cálculo. Las cajas azul y roja y el sello del diamante no abren nada: esa cuenta ya está arriba. Tocar el total de un grupo abre el detalle completo, que además explica lo que no se activó. Con la previsión oculta las cajas y el total muestran «?».
 
