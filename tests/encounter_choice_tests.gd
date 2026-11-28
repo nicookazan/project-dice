@@ -283,7 +283,7 @@ static func _table_and_shop(scene, check: Callable) -> void:
 		return font is SystemFont and font.antialiasing == TextServer.FONT_ANTIALIASING_NONE
 	var note: Control = scene.ui.find_child("PlayerNotebook", true, false)
 	var note_label: Label = note.find_children("*", "Label", true, false)[0]
-	check.call(pixel.call(options) and pixel.call(scene.ui.find_child("Ungroup_0", true, false)) and not pixel.call(note_label), "Mesa: los textos de la partida van en letra pixel, menos la libreta")
+	check.call(pixel.call(options) and pixel.call(scene.ui.find_child("Ungroup_0", true, false)) and note_label.get_theme_font("font") in [preload("res://scripts/notebook.gd").FONT, preload("res://scripts/notebook.gd").BOLD], "Mesa: los textos de la partida van en letra pixel; la libreta usa la suya")
 	options.pressed.emit()
 	check.call(scene.ui.has_node("GameMenu"), "Mesa: el botón de la esquina abre el menú de la partida")
 	scene.close_game_menu()

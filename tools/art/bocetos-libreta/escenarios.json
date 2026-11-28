@@ -1,0 +1,431 @@
+{
+  "cargada": {
+    "boss": "Paloma ladrona",
+    "cash": 0,
+    "hand": 1,
+    "hands": 2,
+    "level": 1,
+    "message": "Full armado. Se bloquea cuando envíes otros dados al vaso.",
+    "names": {
+      "coin:full": "Full",
+      "coin:full_pts": "Puntos de full",
+      "element:water:3": "Agua · dado 4",
+      "material:steel:4": "Hierro · dado 5",
+      "number:global:6": "Mejora global del 6",
+      "shell:diamond:3": "Diamante · dado 4",
+      "shell:emerald:0": "Esmeralda · dado 1",
+      "shell:ruby:2": "Rubí · dado 3",
+      "shell:sapphire:1": "Zafiro · dado 2",
+      "sticker:full": "Sticker · Full"
+    },
+    "points": 0,
+    "rival": 1,
+    "rivals": 3,
+    "rolls": 2,
+    "rule": "Paloma ladrona: En la primera tirada de cada mano, una paloma se lleva un dado al azar al vaso: ese dado no se puede conservar.",
+    "score": {
+      "errors": [],
+      "raw_total": 1425.0,
+      "rows": [
+        {
+          "added": 43.0,
+          "base": 35.0,
+          "category": "Full",
+          "category_base": 30,
+          "coin_points": [
+            {
+              "amount": 18.0,
+              "source": "coin:full_pts"
+            }
+          ],
+          "copies": [
+            {
+              "amount": 1.0,
+              "source": "shell:diamond:3"
+            }
+          ],
+          "copy_count": 1.0,
+          "dice": 22.0,
+          "die_rows": [
+            {
+              "base_points": 6.0,
+              "before_factors": 7.0,
+              "face_index": 5,
+              "id": 0,
+              "number": 6,
+              "point_additions": [
+                {
+                  "amount": 1,
+                  "source": "number:global:6"
+                }
+              ],
+              "point_factors": [
+                {
+                  "amount": 2.0,
+                  "source": "shell:emerald:0"
+                }
+              ],
+              "points": 14.0,
+              "shell_effect": {
+                "active": true,
+                "copies": 0.0,
+                "description": "Duplica los puntos propios del dado.",
+                "id": "emerald",
+                "multiplier_addition": 0.0,
+                "multiplier_factor": 1.0,
+                "name": "Esmeralda",
+                "point_factor": 2.0,
+                "reason": "Carcasa intacta en combinación.",
+                "source": "shell:emerald:0"
+              }
+            },
+            {
+              "base_points": 6.0,
+              "before_factors": 7.0,
+              "face_index": 5,
+              "id": 1,
+              "number": 6,
+              "point_additions": [
+                {
+                  "amount": 1,
+                  "source": "number:global:6"
+                }
+              ],
+              "point_factors": [],
+              "points": 7.0,
+              "shell_effect": {
+                "active": true,
+                "copies": 0.0,
+                "description": "Suma +2 al multiplicador del grupo.",
+                "id": "sapphire",
+                "multiplier_addition": 2.0,
+                "multiplier_factor": 1.0,
+                "name": "Zafiro",
+                "point_factor": 1.0,
+                "reason": "Carcasa intacta en combinación.",
+                "source": "shell:sapphire:1"
+              }
+            },
+            {
+              "base_points": 6.0,
+              "before_factors": 7.0,
+              "face_index": 5,
+              "id": 2,
+              "number": 6,
+              "point_additions": [
+                {
+                  "amount": 1,
+                  "source": "number:global:6"
+                }
+              ],
+              "point_factors": [],
+              "points": 7.0,
+              "shell_effect": {
+                "active": true,
+                "copies": 0.0,
+                "description": "Multiplica ×1.5 el multiplicador después de las sumas.",
+                "id": "ruby",
+                "multiplier_addition": 0.0,
+                "multiplier_factor": 1.5,
+                "name": "Rubí",
+                "point_factor": 1.0,
+                "reason": "Carcasa intacta en combinación.",
+                "source": "shell:ruby:2"
+              }
+            },
+            {
+              "base_points": 2.0,
+              "before_factors": 7.0,
+              "element_effect": {
+                "active": true,
+                "applies_to_leftovers": false,
+                "condition": "+5 puntos cuando este dado muestra 1, 2 o 3 y está en un grupo armado (par o más). Si queda suelto, no suma.",
+                "consumed": false,
+                "duration": "run",
+                "gain": 5.0,
+                "id": "water",
+                "matches": 0,
+                "multiplier_addition": 0.0,
+                "name": "Agua",
+                "passive": true,
+                "points": 5.0,
+                "reason": "La cara y su combinación cumplen la condición.",
+                "source": "element:water:3"
+              },
+              "face_index": 1,
+              "id": 3,
+              "number": 2,
+              "point_additions": [
+                {
+                  "amount": 5.0,
+                  "source": "element:water:3"
+                }
+              ],
+              "point_factors": [],
+              "points": 7.0,
+              "shell_effect": {
+                "active": true,
+                "copies": 1.0,
+                "description": "Añade una copia del resultado final del grupo.",
+                "id": "diamond",
+                "multiplier_addition": 0.0,
+                "multiplier_factor": 1.0,
+                "name": "Diamante",
+                "point_factor": 1.0,
+                "reason": "Carcasa intacta en combinación.",
+                "source": "shell:diamond:3"
+              }
+            },
+            {
+              "base_points": 2.0,
+              "before_factors": 8.0,
+              "face_index": 1,
+              "id": 4,
+              "number": 2,
+              "point_additions": [
+                {
+                  "amount": 6.0,
+                  "source": "material:steel:4"
+                }
+              ],
+              "point_factors": [],
+              "points": 8.0
+            }
+          ],
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "multiplier": 7.125,
+          "multiplier_additions": [
+            {
+              "amount": 0.75,
+              "source": "sticker:full"
+            },
+            {
+              "amount": 2.0,
+              "source": "shell:sapphire:1"
+            },
+            {
+              "amount": 1.0,
+              "source": "coin:full"
+            }
+          ],
+          "multiplier_base": 1.0,
+          "multiplier_factors": [
+            {
+              "amount": 1.5,
+              "source": "shell:ruby:2"
+            }
+          ],
+          "multiplier_sum": 4.75,
+          "original_total": 712.5,
+          "served_bonus": 5,
+          "sticker_effect": {
+            "id": "full",
+            "level": 1,
+            "multiplier_addition": 0.75,
+            "name": "Full",
+            "points": 4,
+            "source": "sticker:full"
+          },
+          "subtotal": 100.0,
+          "total": 1425.0
+        }
+      ],
+      "served": true,
+      "total": 1425,
+      "valid": true
+    },
+    "target": 40
+  },
+  "comun": {
+    "boss": "Paloma ladrona",
+    "cash": 0,
+    "hand": 1,
+    "hands": 2,
+    "level": 1,
+    "message": "Doble par armado. Se bloquea cuando envíes otros dados al vaso.",
+    "names": {
+      "coin:twopair_pts": "Puntos de doble par",
+      "element:fire:1": "Fuego · dado 2",
+      "shell:sapphire:0": "Zafiro · dado 1",
+      "sticker:pair_loose": "Sticker · Par y sobrantes"
+    },
+    "points": 0,
+    "rival": 1,
+    "rivals": 3,
+    "rolls": 2,
+    "rule": "Paloma ladrona: En la primera tirada de cada mano, una paloma se lleva un dado al azar al vaso: ese dado no se puede conservar.",
+    "score": {
+      "errors": [],
+      "raw_total": 150.25,
+      "rows": [
+        {
+          "added": 19.0,
+          "base": 15.0,
+          "category": "Doble par",
+          "category_base": 15,
+          "coin_points": [
+            {
+              "amount": 14.0,
+              "source": "coin:twopair_pts"
+            }
+          ],
+          "copies": [],
+          "copy_count": 0.0,
+          "dice": 14.0,
+          "die_rows": [
+            {
+              "base_points": 5.0,
+              "before_factors": 5.0,
+              "face_index": 4,
+              "id": 0,
+              "number": 5,
+              "point_additions": [],
+              "point_factors": [],
+              "points": 5.0,
+              "shell_effect": {
+                "active": true,
+                "copies": 0.0,
+                "description": "Suma +2 al multiplicador del grupo.",
+                "id": "sapphire",
+                "multiplier_addition": 2.0,
+                "multiplier_factor": 1.0,
+                "name": "Zafiro",
+                "point_factor": 1.0,
+                "reason": "Carcasa intacta en combinación.",
+                "source": "shell:sapphire:0"
+              }
+            },
+            {
+              "base_points": 5.0,
+              "before_factors": 10.0,
+              "element_effect": {
+                "active": true,
+                "applies_to_leftovers": false,
+                "condition": "+5 puntos cuando este dado muestra 4, 5 o 6 y está en un grupo armado (par o más). Si queda suelto, no suma.",
+                "consumed": false,
+                "duration": "run",
+                "gain": 5.0,
+                "id": "fire",
+                "matches": 0,
+                "multiplier_addition": 0.0,
+                "name": "Fuego",
+                "passive": true,
+                "points": 5.0,
+                "reason": "La cara y su combinación cumplen la condición.",
+                "source": "element:fire:1"
+              },
+              "face_index": 4,
+              "id": 1,
+              "number": 5,
+              "point_additions": [
+                {
+                  "amount": 5.0,
+                  "source": "element:fire:1"
+                }
+              ],
+              "point_factors": [],
+              "points": 10.0
+            },
+            {
+              "base_points": 2.0,
+              "before_factors": 2.0,
+              "face_index": 1,
+              "id": 2,
+              "number": 2,
+              "point_additions": [],
+              "point_factors": [],
+              "points": 2.0
+            },
+            {
+              "base_points": 2.0,
+              "before_factors": 2.0,
+              "face_index": 1,
+              "id": 3,
+              "number": 2,
+              "point_additions": [],
+              "point_factors": [],
+              "points": 2.0
+            }
+          ],
+          "ids": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "multiplier": 3.0,
+          "multiplier_additions": [
+            {
+              "amount": 2.0,
+              "source": "shell:sapphire:0"
+            }
+          ],
+          "multiplier_base": 1.0,
+          "multiplier_factors": [],
+          "multiplier_sum": 3.0,
+          "original_total": 144.0,
+          "served_bonus": 0,
+          "subtotal": 48.0,
+          "total": 144.0
+        },
+        {
+          "added": 2.0,
+          "base": 0.0,
+          "category": "Sin combinación",
+          "category_base": 0,
+          "coin_points": [],
+          "copies": [],
+          "copy_count": 0.0,
+          "dice": 3.0,
+          "die_rows": [
+            {
+              "base_points": 3.0,
+              "before_factors": 3.0,
+              "face_index": 2,
+              "id": 4,
+              "number": 3,
+              "point_additions": [],
+              "point_factors": [],
+              "points": 3.0
+            }
+          ],
+          "ids": [
+            4
+          ],
+          "multiplier": 1.25,
+          "multiplier_additions": [
+            {
+              "amount": 0.25,
+              "source": "sticker:pair_loose"
+            }
+          ],
+          "multiplier_base": 1.0,
+          "multiplier_factors": [],
+          "multiplier_sum": 1.25,
+          "original_total": 6.25,
+          "served_bonus": 0,
+          "sticker_effect": {
+            "id": "pair_loose",
+            "level": 1,
+            "multiplier_addition": 0.25,
+            "name": "Par y sobrantes",
+            "points": 2,
+            "source": "sticker:pair_loose"
+          },
+          "subtotal": 5.0,
+          "total": 6.25
+        }
+      ],
+      "served": true,
+      "total": 150,
+      "valid": true
+    },
+    "target": 40
+  }
+}

@@ -28,6 +28,8 @@ const HoverButton = preload("res://scripts/hover_button.gd")
 const HoverPanel = preload("res://scripts/hover_panel.gd")
 const StartMenu = preload("res://scripts/start_menu.gd")
 const EncounterLobby = preload("res://scripts/encounter_lobby.gd")
+const Notebook = preload("res://scripts/notebook.gd")
+const NotebookTip = preload("res://scripts/notebook_tip.gd")
 const Materials = preload("res://scripts/materials.gd")
 const Elements = preload("res://scripts/elements.gd")
 const Gems = preload("res://scripts/gems.gd")
@@ -67,9 +69,10 @@ var presentation = Presentation.new()
 var audio: Node
 var settings_panel: Control
 var dice_gallery: Control
-var feedback_text := ""
-var feedback_remaining := 0.0
-var feedback_label: Label
+## Libreta: grupo que muestran las cajas (clave de Notebook.row_key) y lugar de la lista.
+var notebook_group := ""
+var notebook_scroll := 0
+var notebook_tip: NotebookTip
 var validation_profile := "--validation-profile" in OS.get_cmdline_user_args()
 var campaign_mode := not validation_profile and "--short-run" not in OS.get_cmdline_user_args()
 var background: Control
@@ -136,7 +139,7 @@ var thief_next := -1
 var thief_pending := -1
 var thief_node: Control
 var throw_blocker: Control
-## Tema con la letra pixel para toda la interfaz de la partida (menos la libreta).
+## Tema con la letra pixel para toda la interfaz de la partida (la libreta tiene la suya).
 var pixel_theme: Theme
 
 func _ready() -> void:
@@ -162,7 +165,7 @@ func _ready() -> void:
 	theme_value.set_color("font_hover_color", "Button", Color("fff0c7"))
 	theme_value.set_color("font_disabled_color", "Button", Color("85867b"))
 	theme = theme_value
-	# Todo el texto de la partida va en letra pixel (D20); la libreta conserva la letra de siempre (se retoca después).
+	# Todo el texto de la partida va en letra pixel (D20); la libreta usa su propia letra (scripts/notebook.gd).
 	pixel_theme = theme_value.duplicate()
 	pixel_theme.default_font = ItemTooltip.pixel_font()
 	background = Backdrop.new()
@@ -507,8 +510,6 @@ func begin_throw(ids: Array) -> void:
 	throw_elapsed = 0.0
 	throw_frame_seconds = CupThrow.FRAME_SECONDS / (1.6 if preferences.speed == 2 else 1.0)
 	throw_duration = CupThrow.FRAMES * throw_frame_seconds
-	feedback_text = "Tirando…"
-	if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 	for index in ids:
 		if not table_dice.has(index): continue
 		var die: Control = table_dice[index]
@@ -551,12 +552,8 @@ func step_throw(delta: float) -> void:
 			elif thief_node.done:
 				end_thief()
 				release_dice()
-				feedback_text = "Tirada resuelta · elegí tus grupos"
-				if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 		elif f >= last_landing:
 			release_dice()
-			feedback_text = "Tirada resuelta · elegí tus grupos"
-			if is_instance_valid(feedback_label): feedback_label.text = feedback_text
 	if throw_elapsed >= throw_duration: end_cup_animation()
 
 ## Deja los dados en su lugar y de nuevo usables; el vaso puede seguir animándose.
@@ -601,8 +598,9 @@ func forced_boss_arguments() -> Array:
 ## `seeded_run`: jugada con semilla elegida (reintentar la misma al perder): al terminar no suma nada a la partida guardada.
 func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := false, seeded_run := false) -> void:
 	if is_instance_valid(background): background.thermos_configured = false
+	notebook_group = ""
+	notebook_scroll = 0
 	presentation.observed.clear()
-	feedback_remaining = 0
 	selected.clear()
 	repair_selection.clear()
 	purchase_error = ""
@@ -710,7 +708,6 @@ func continue_run() -> void:
 		return
 	if is_instance_valid(background): background.thermos_configured = false
 	presentation.observed.clear()
-	feedback_remaining = 0
 	selected.clear()
 	repair_selection.clear()
 	purchase_error = ""
@@ -1163,9 +1160,8 @@ func set_preference(key: String, value: Variant) -> void:
 		if status: status.text = preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida."
 	render()
 
-func signal_action(sound: String, text_value: String) -> void:
-	feedback_text = text_value
-	feedback_remaining = 3.0
+## Cada acción suena; el texto describe la acción pero ya no se muestra en pantalla (pedido del autor, 28/11).
+func signal_action(sound: String, _text_value: String) -> void:
 	audio.cue(sound)
 
 ## Las tres estrellas de la copa prendidas: confeti de victoria (se omite con «Reducir movimiento» o velocidad cero).
@@ -1178,11 +1174,6 @@ func _celebrate_copa() -> void:
 func _process(delta: float) -> void:
 	step_throw(delta)
 	update_hover_description()
-	feedback_remaining = maxf(0, feedback_remaining - delta * (2 if preferences.speed == 2 else 1))
-	if is_instance_valid(feedback_label):
-		feedback_label.visible = feedback_remaining > 0
-		# Reduced motion/instant mode retains static, readable text without a fade.
-		feedback_label.modulate.a = 1.0 if preferences.reduced_motion or preferences.reduced_flashes or preferences.speed == 0 else minf(1, feedback_remaining)
 
 ## Mientras el termo sirve sus stickers no están donde estaban: sus zonas dejan de recibir el mouse.
 func sync_sticker_zones() -> void:
@@ -1221,6 +1212,9 @@ func update_hover_description() -> void:
 		var sticker_id: String = hovered.get_meta("sticker_id", "") if hovered != null and not blocked else ""
 		if sticker_id == "" or game.thermos_stolen() or game.cup.stickers.get(sticker_id, 0) <= 0 or background.props.busy("thermos"): sticker_tip.hide()
 		else: sticker_tip.show_for(sticker_id, game.cup.stickers[sticker_id], game.sticker_catalog, hovered.get_global_rect(), background.shop_mode, hovered.get_meta("thermos_origin", Vector2.ZERO))
+	if is_instance_valid(notebook_tip):
+		if hovered != null and not blocked and hovered.has_meta("calc"): notebook_tip.show_for(hovered.get_meta("calc"), hovered.get_global_rect())
+		else: notebook_tip.hide()
 	if is_instance_valid(die_card):
 		if hovered_die == null:
 			die_card.hide()
@@ -1361,6 +1355,8 @@ func render() -> void:
 	ui.add_child(die_card)
 	sticker_tip = StickerTip.new()
 	ui.add_child(sticker_tip)
+	notebook_tip = NotebookTip.new()
+	ui.add_child(notebook_tip)
 	if showing_credits:
 		render_credits()
 		return
@@ -1494,96 +1490,9 @@ func render_tutorial_layer() -> void:
 func tutorial_notes_open() -> bool:
 	return game.tutorial and not tutorial_current.is_empty() and tutorial_current.get("blocking", false) and tutorial_current.id not in tutorial_seen
 
-## `blank`: la hoja vacía del cobro (D20), solo con el título.
+## `blank`: la hoja vacía del cobro (D20), solo con el título. La arma scripts/notebook.gd.
 func render_notebook(blank := false) -> void:
-	var note := panel(ui, Rect2(22, 25, 310, 630), Color("f3e6c7"), Color("856a47"))
-	note.name = "PlayerNotebook"
-	note.theme = theme
-	# Flat paper belongs to the player's interface, with no table perspective.
-	for line_y in range(44, 621, 24):
-		var rule := ColorRect.new()
-		rule.position = Vector2(18, line_y)
-		rule.size = Vector2(275, 1)
-		rule.color = Color(0.45, 0.54, 0.61, 0.16)
-		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		note.add_child(rule)
-	var margin := ColorRect.new()
-	margin.position = Vector2(17, 12)
-	margin.size = Vector2(1, 605)
-	margin.color = Color(0.62, 0.23, 0.22, 0.35)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	note.add_child(margin)
-	label(note, "LIBRETA", Vector2(28, 14), 22, ink)
-	if blank: return
-	label(note, "PUNTOS / OBJETIVO", Vector2(28, 49), 14, ink)
-	label(note, "%d / %d" % [game.points, game.target()], Vector2(28, 69), 32, ink)
-	label(note, "Mano %d / %d" % [game.hand, game.hand_limit()], Vector2(28, 115), 18, ink)
-	label(note, money_text(game.cash), Vector2(211, 115), 22, ink)
-	label(note, "Tiradas restantes: %d" % game.rolls_left, Vector2(28, 143), 18, ink)
-	label(note, "Nivel %d · Rival %d / %d" % [game.level_index + 1, game.rival + 1, game.level_encounters.size()], Vector2(28, 177), 15, ink)
-	label(note, game.boss_name() if game.is_boss() else "Próximo jefe: " + game.boss_rule.name, Vector2(28, 200), 14, ink, 254)
-	var rule_text := RichTextLabel.new()
-	rule_text.name = "EncounterRule"
-	rule_text.position = Vector2(28, 236)
-	rule_text.size = Vector2(254, 60)
-	rule_text.add_theme_color_override("default_color", ink)
-	rule_text.add_theme_font_size_override("normal_font_size", 14)
-	rule_text.text = BossRules.description(game.boss_rule, game.boss_state, game.hand)
-	note.add_child(rule_text)
-	label(note, "GRUPOS", Vector2(28, 304), 17, ink)
-	var preview_value: Dictionary = game.preview() if game.phase == "play" else game.last_score
-	var hidden_forecast: bool = game.phase == "play" and BossRules.forecast_hidden(game.boss_context())
-	if preview_value.is_empty(): preview_value = {"total": 0, "rows": [], "served": false}
-	if hidden_forecast: preview_value = {"total": 0, "rows": [], "served": false}
-	var final_ink := Color("244b91") if game.phase != "play" else ink
-	# Calculations stay scrollable without shrinking the text.
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(25, 333)
-	scroll.size = Vector2(262, 122)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	note.add_child(scroll)
-	var entries := Control.new()
-	entries.custom_minimum_size = Vector2(245, maxf(122, preview_value.rows.size() * 46))
-	scroll.add_child(entries)
-	var y := 0.0
-	for row in preview_value.rows:
-		var r: Dictionary = row
-		var row_button := button(entries, "%s  ·  %s" % [r.category, number(r.total)], Rect2(0, y, 245, 25), func(): show_detail(r))
-		row_button.clip_text = true
-		row_button.add_theme_font_size_override("font_size", 14)
-		row_button.add_theme_color_override("font_color", final_ink)
-		row_button.add_theme_color_override("font_hover_color", Color("176294"))
-		var row_style := box(Color(0.8, 0.68, 0.48, 0.1))
-		row_style.content_margin_top = 2
-		row_style.content_margin_bottom = 2
-		row_button.add_theme_stylebox_override("normal", row_style)
-		row_button.add_theme_stylebox_override("hover", row_style)
-		row_button.add_theme_stylebox_override("pressed", row_style)
-		var formula := "(%s + %s + %s) ×%s" % [number(r.base), number(r.dice), number(r.added), number(r.multiplier)]
-		if r.get("copy_count", 0) > 0:
-			formula += " ×%s" % number(1 + r.copy_count)
-		label(entries, formula, Vector2(4, y + 25), 12, final_ink)
-		y += 46
-	if preview_value.rows.is_empty(): label(entries, ("Previsión oculta: la ves al anotar." if hidden_forecast else "Tirá los dados para empezar."), Vector2(4, 15), 14, ink, 240)
-	label(note, "TOTAL DE MANO", Vector2(28, 464), 14, ink)
-	label(note, "?" if hidden_forecast else number(preview_value.total), Vector2(215, 457), 28, final_ink)
-	label(note, "Previsión oculta" if hidden_forecast else ("Previsión" if game.phase == "play" else "Anotado"), Vector2(28, 486), 12, final_ink)
-	if preview_value.served: label(note, "SERVIDA", Vector2(130, 486), 12, Color("94663b"))
-	if not selected.is_empty(): label(note, selection_preview().text, Vector2(28, 509), 13, ink, 254)
-	feedback_label = label(note, feedback_text, Vector2(28, 546), 13, Color("244b91"), 254)
-	feedback_label.visible = feedback_remaining > 0
-	var status := RichTextLabel.new()
-	status.name = "NotebookStatus"
-	status.position = Vector2(28, 583)
-	status.size = Vector2(254, 36)
-	status.add_theme_color_override("default_color", ink)
-	status.add_theme_font_size_override("normal_font_size", 13)
-	if flip_slot >= game.coin_inventory.consumables.size() or game.phase != "play": flip_slot = -1
-	status.text = purchase_error if not purchase_error.is_empty() else game.message
-	if game.boss_shield_active: status.text += "\nEscudo de jefe activo en esta mano."
-	for impulse in game.impulses: status.text += "\nImpulso activo: %s." % Coins.definition(impulse).name
-	if game.double_mult: status.text += "\nDoble mult activo en esta mano."
-	note.add_child(status)
+	Notebook.build(self, blank)
 
 func money_text(amount: int) -> String:
 	return "$∞" if game.debug_mode else "$%d" % amount

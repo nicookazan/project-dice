@@ -37,6 +37,7 @@ const TutorialTests = preload("res://tests/tutorial_tests.gd")
 const StickerFlightTests = preload("res://tests/sticker_flight_tests.gd")
 const Ajustes2Tests = preload("res://tests/ajustes2_tests.gd")
 const Ajustes3Tests = preload("res://tests/ajustes3_tests.gd")
+const NotebookTests = preload("res://tests/notebook_tests.gd")
 const TexturasTests = preload("res://tests/texturas_tests.gd")
 const TexturasFondosTests = preload("res://tests/texturas_fondos_tests.gd")
 const MetalesArteTests = preload("res://tests/metales_arte_tests.gd")
@@ -285,8 +286,8 @@ func _initialize() -> void:
 	scene.render()
 	find_button(scene, "Armar grupo").pressed.emit()
 	check(scene.game.groups.size() == 1 and scene.game.groups[0].category == "Doble par", "UI forms double pair from four selected dice")
-	var double_pair_row = find_button(scene, "Doble par  ·  29")
-	check(double_pair_row != null, "notebook shows double pair subtotal")
+	var double_pair_row = scene.ui.find_child("GroupTotal_0", true, false)
+	check(double_pair_row != null and scene.ui.find_child("GroupValue_0", true, false).text == "29", "notebook shows double pair subtotal")
 	if double_pair_row != null:
 		double_pair_row.pressed.emit()
 		check("Base: 15" in scene.detail_text and "Total: 29" in scene.detail_text, "notebook explains double pair")
@@ -297,7 +298,7 @@ func _initialize() -> void:
 	fractional_row.merge({"category": "Par", "ids": [0, 1], "die_rows": []})
 	scene.game.last_score = Rules.finish_score([fractional_row, fractional_row], false)
 	scene.render()
-	check(find_button(scene, "Par  ·  10.25") != null and scene.game.last_score.total == 21, "UI preserves fractional row totals before the rounded hand total")
+	check(note_row(scene, "PAR", "10.25") != null and scene.game.last_score.total == 21, "UI preserves fractional row totals before the rounded hand total")
 	var factor_row := Rules.resolve_group(10, 0, 0, 2, [{"source": "fixture:add", "amount": 1}], [{"source": "fixture:factor", "amount": 1.5}])
 	factor_row.merge({"category": "Trío", "ids": [], "die_rows": []})
 	scene.show_detail(factor_row)
@@ -310,7 +311,7 @@ func _initialize() -> void:
 	scene.selected = [0, 1]
 	scene.render()
 	find_button(scene, "Armar grupo").pressed.emit()
-	var improved_pair = find_button(scene, "Par  ·  43")
+	var improved_pair = note_row(scene, "PAR", "43")
 	check(improved_pair != null and scene.game.preview().total == 49, "UI shows globally improved pair of 43 plus six leftover points")
 	if improved_pair != null:
 		improved_pair.pressed.emit()
@@ -326,7 +327,7 @@ func _initialize() -> void:
 	Fixture.set_results(scene.game, [4, 4, 1, 2, 3])
 	scene.game.form_group([0, 1])
 	scene.render()
-	var metal_pair = find_button(scene, "Par  ·  24")
+	var metal_pair = note_row(scene, "PAR", "24")
 	check(metal_pair != null and scene.game.preview().rows[0].multiplier == 1.5, "UI shows steel/copper pair with decimal multiplier")
 	if metal_pair != null:
 		metal_pair.pressed.emit()
@@ -345,7 +346,7 @@ func _initialize() -> void:
 	set_values(scene.game, [4, 4, 1, 2, 3])
 	scene.game.form_group([0, 1])
 	scene.render()
-	var elemental_pair = find_button(scene, "Par  ·  18")
+	var elemental_pair = note_row(scene, "PAR", "18")
 	check(elemental_pair != null, "UI shows fire gain only on the eligible four")
 	if elemental_pair != null:
 		elemental_pair.pressed.emit()
@@ -354,7 +355,7 @@ func _initialize() -> void:
 		scene.detail.hide()
 	scene.game.ungroup(0)
 	scene.render()
-	find_button(scene, "Sin combinación  ·  14").pressed.emit()
+	note_row(scene, "SUELTOS", "14").pressed.emit()
 	check("Requiere una combinación desde par." in scene.detail_text, "UI explains why loose fire/water do not activate")
 	scene.detail.hide()
 	scene.inspect_die(0)
@@ -444,7 +445,7 @@ func _initialize() -> void:
 	scene.game.form_group([0, 1, 2])
 	scene.game.form_group([3, 4])
 	scene.render()
-	check(find_button(scene, "Trío  ·  68") != null and find_button(scene, "Par  ·  9") != null, "UI sticker affects only its category row")
+	check(note_row(scene, "TRÍO", "68") != null and note_row(scene, "PAR", "9") != null, "UI sticker affects only its category row")
 	scene.show_detail(scene.game.preview().rows[0])
 	check("Sticker · Trío · nivel 2: +6 puntos al grupo" in scene.detail_text and "Sticker · Trío" in scene.detail_text and "Total: 68" in scene.detail_text, "UI sticker breakdown explains level, group points and multiplier")
 	scene.detail.hide()
@@ -559,6 +560,8 @@ func _initialize() -> void:
 	await StickerFlightTests.run(scene, check)
 	await Ajustes2Tests.run(scene, check)
 	await Ajustes3Tests.run(scene, check)
+	await process_frame
+	NotebookTests.run(scene, check)
 	TexturasTests.run(scene, check)
 	TexturasFondosTests.run(scene, check)
 	MetalesArteTests.run(scene, check)
@@ -655,6 +658,15 @@ func test_current_boundaries() -> void:
 func collect_dice(node: Node, result: Array) -> void:
 	if node is Button and node.get_script() == preload("res://scripts/die.gd"): result.append(node)
 	for child in node.get_children(): collect_dice(child, result)
+
+## Botón del total de un grupo en la libreta, buscado por su título y su total.
+func note_row(scene, title: String, total: String):
+	for n in range(12):
+		var heading = scene.ui.find_child("GroupTitle_%d" % n, true, false)
+		if heading == null: return null
+		if heading.text == title and scene.ui.find_child("GroupValue_%d" % n, true, false).text == total:
+			return scene.ui.find_child("GroupTotal_%d" % n, true, false)
+	return null
 
 func find_zone(node: Node, destination: String):
 	if node.get_script() == preload("res://scripts/drop_zone.gd") and node.destination == destination: return node

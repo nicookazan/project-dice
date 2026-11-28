@@ -16,7 +16,7 @@ Los rivales comunes y los jefes de los primeros seis niveles reutilizan la **man
 
 Cada ambiente tiene una frase breve: mate cotidiano al principio, cierre, desaparición del barrio, amenaza y llegada a Dios. El jefe anuncia su condición. Las frases son propuestas editables en `presentation_state.gd`. La línea tiene información completa en su ayuda al pasar el puntero; la regla completa también sigue disponible en Recorrido.
 
-La presentación observa acciones ya resueltas: tirada, movimiento, grupo, anotación, rotura, compra y reparación. Añade texto y sonido sin tapar la libreta ni retrasar la aplicación/guardado. Se mantienen SEL, FIJO, R/grieta, listado de efectos y desglose por dado. Silenciar no elimina información necesaria.
+La presentación observa acciones ya resueltas: tirada, movimiento, grupo, anotación, rotura, compra y reparación. Añade sonido sin retrasar la aplicación/guardado; los avisos escritos de la libreta se sacaron (28/11). Se mantienen las esquinas de selección, FIJO, R/grieta, listado de efectos y desglose por dado. Silenciar no elimina información necesaria.
 
 ## Opciones y persistencia
 

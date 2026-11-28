@@ -28,7 +28,7 @@ const FONT := {
 }
 const SMALL_PREFIX := "SEMILLA "
 ## Origen de la semilla chica en píxeles lógicos (arriba a la izquierda, encima de la libreta).
-const SMALL_ORIGIN := Vector2(15, 3)
+const SMALL_ORIGIN := Vector2(15, 1)
 const SMALL_COLOR := Color("cdbb8f")
 const SMALL_SHADOW := Color(0.08, 0.05, 0.03, 0.8)
 const GREEN := Color("5cff6a")
