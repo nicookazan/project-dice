@@ -1,7 +1,11 @@
 extends TextureRect
-## TX9 (D17): las 75 monedas del catálogo y los dos paquetes, en ficha esmaltada. Una sola hoja de 11 columnas de celdas de
-## 32 × 32 px lógicos (tools/art/make_coins_v4.py). El orden de ALL_IDS es el de Coins.DATA más los dos paquetes; una prueba
-## lo compara, así que una moneda nueva hace fallar la suite hasta que tenga celda.
+## Arte de las monedas y las medallas (28/11/2026):
+## - Las pasivas son medallas («insignias»): la silueta y el color dicen el grupo, el borde de metal la rareza. Hoja
+##   medallas-v1.png, celdas de 32 × 36 px lógicos en el orden de MEDAL_IDS (tools/art/make_medallas_v1.py). Se dibujan
+##   centradas a escala entera, y pueden sobresalir unos píxeles del rectángulo pedido.
+## - Las de un uso y los paquetes siguen como ficha esmaltada (TX9, D17): coins-v4.png, celdas de 32 × 32
+##   (tools/art/make_coins_v4.py). ALL_IDS es el orden de esa hoja, que conserva las celdas viejas de las pasivas.
+## Una prueba compara los dos órdenes con Coins.DATA: una moneda nueva hace fallar la suite hasta que tenga celda.
 const SHEET = preload("res://assets/art/pixel-v3/coins-v4.png")
 const COLUMNS := 11
 const ROWS := 7
@@ -15,16 +19,44 @@ const ALL_IDS = [
 	"level_veteran", "served", "leftovers", "extra_hand", "boost", "roll", "boost_25", "boost_36", "double_mult",
 	"free_renewal_use", "repair_gem", "free_reroll_use", "mult_plus2", "points_bag", "two_rolls", "quick_cash",
 	"visit_discount", "repair_all", "even_boost", "reroll_all", "flip_die", "boss_shield", "pack_small", "pack_large"]
-## Monedas del catálogo que todavía no tienen celda en la hoja (arte pendiente de aprobación): usan la ficha provisional.
-## C58 «El regalo del vendedor» va acá hasta que el autor apruebe su boceto (docs/TUTORIAL.md).
-const PROVISIONAL_ART = ["vendor_gift"]
+const MEDAL_SHEET = preload("res://assets/art/pixel-v3/medallas-v1.png")
+const MEDAL_COLUMNS := 10
+const MEDAL_CELL := Vector2(32, 36)
+const MEDAL_IDS = [
+	"full", "straight", "generala", "poker", "even", "odd", "pair_mult", "twopair_mult", "trio_mult", "pair_pts",
+	"twopair_pts", "trio_pts", "straight_pts", "full_pts", "poker_pts", "generala_pts", "flat_mult", "spent", "gold",
+	"extra_roll_perm", "free_renewal", "metal", "elemental", "gems", "straight4", "wildcard", "free_reroll",
+	"pair_double", "num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "sixes", "first_roll", "unused_rolls",
+	"last_roll", "second_hand", "thermos", "collection", "interest", "pocket", "pocket_small", "discount",
+	"tempered_gem", "jeweler", "veteran", "accumulated", "streak", "bosshunter", "reserve_roll", "collector",
+	"level_veteran", "served", "leftovers", "extra_hand", "vendor_gift"]
 const Coins = preload("res://scripts/coins.gd")
 const TINTS = {"common": Color("b9864a"), "rare": Color("6e9bd1"), "epic": Color("a76bd4"), "legendary": Color("e0b13c")}
 var coin_id := "full"
 
+static func is_medal(id: String) -> bool:
+	return id in MEDAL_IDS
+
+static func medal_region(id: String) -> Rect2:
+	var index: int = MEDAL_IDS.find(id)
+	return Rect2(Vector2(index % MEDAL_COLUMNS, int(index / float(MEDAL_COLUMNS))) * MEDAL_CELL, MEDAL_CELL)
+
+## Dónde cae la medalla para un rectángulo pedido: centrada, a la escala entera más grande que se pasa como mucho 12 px.
+## Con los rectángulos del juego da 2× en el inventario (64 × 72 en pantalla) y 3× en el maletín y la colección.
+static func medal_rect(area: Vector2) -> Rect2:
+	var factor := maxf(1.0, floorf((minf(area.x, area.y) + 12.0) / MEDAL_CELL.x))
+	var drawn := MEDAL_CELL * factor
+	return Rect2(((area - drawn) / 2.0).round(), drawn)
+
+func _draw() -> void:
+	if is_medal(coin_id): draw_texture_rect_region(MEDAL_SHEET, medal_rect(size), medal_region(coin_id))
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if is_medal(coin_id):
+		queue_redraw()
+		return
 	var index: int = ALL_IDS.find(coin_id)
 	if index < 0:
 		_provisional()
@@ -37,7 +69,7 @@ func _ready() -> void:
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 
-## Solo para ids que no están en la hoja (no debería pasar con el catálogo actual): ficha lisa con la abreviatura.
+## Solo para ids que no están en ninguna hoja (no debería pasar con el catálogo actual): ficha lisa con la abreviatura.
 func _provisional() -> void:
 	if Coins.DATA.has(coin_id) and not has_node("Provisional"):
 		var badge := Control.new()

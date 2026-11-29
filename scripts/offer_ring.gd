@@ -4,7 +4,8 @@ extends TextureRect
 ## 2 px y el resultado queda en caché. Solo presentación.
 
 const RING_COLOR := Color8(255, 224, 120)
-const MARGIN := 2
+## Aire alrededor del rectángulo de 100 × 91: los stickers y las medallas pueden sobresalir unos píxeles.
+const MARGIN := 22
 static var cache: Dictionary = {}
 
 ## Crea el icono en el nodo recibido, con su rectángulo en (0, 0, 100, 91).

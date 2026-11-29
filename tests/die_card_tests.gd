@@ -1,5 +1,6 @@
 extends RefCounted
 ## Paso J02: ficha del dado al pasar el mouse (mesa y tienda).
+const UI = preload("res://tests/interface_tests.gd")
 const Game = preload("res://scripts/game.gd")
 const Fixture = preload("res://tests/support/game_fixture.gd")
 const DieCard = preload("res://scripts/die_card.gd")
@@ -69,6 +70,7 @@ static func run(scene, check: Callable) -> void:
 	check.call(not scene.die_card.visible, "Die card: moving the mouse away hides it")
 	scene.detail.hide()
 	await scene.get_tree().process_frame
+	_sheet(scene, check)
 	# Tienda: la ficha aparece arriba del dado.
 	scene.game.phase = "shop"
 	scene.render()
@@ -82,3 +84,31 @@ static func run(scene, check: Callable) -> void:
 		check.call(scene.die_card.visible and scene.die_card.shop_panel.visible and not scene.die_card.felt_panel.visible and scene.die_card.shop_panel.position.y + scene.die_card.shop_panel.size.y <= shop_die.global_position.y, "Die card: in the shop the card sits above the die")
 	scene.game.phase = "play"
 	scene.render()
+
+## «Inspeccionar» (29/11/2026): ventana con los cinco dados y las seis caras, sin bloque de texto. Sin botón «Reservar».
+static func _sheet(scene, check: Callable) -> void:
+	scene.game = Game.new(521)
+	Fixture.set_values(scene.game, [4, 4, 1, 2, 6])
+	scene.game.dice[2].element = "electricity"
+	scene.game.global_points = {"6": 9}
+	scene.selected = [0]
+	scene.render()
+	var captions: Array = scene.ui.find_children("*", "Button", true, false).map(func(b): return b.text)
+	check.call("← Reservar" not in captions and "Al vaso →" in captions and "Inspeccionar" in captions, "Die sheet: the useless Reserve button is gone")
+	var before: Dictionary = scene.game.snapshot()
+	scene.inspect_die(0)
+	var sheet = scene.die_panel
+	check.call(scene.die_panel_open() and not scene.detail.visible and sheet.find_children("InspectDie_*", "Button", true, false).size() == 5 and sheet.find_children("Face_*", "Panel", true, false).size() == 6, "Die sheet: five dice to pick from and six faces, no text dialog")
+	check.call(sheet.find_child("Notes", true, false) == null and "Dado común" in sheet.text() and "Vale 4 puntos" in sheet.text(), "Die sheet: a plain die adds no explanation lines")
+	check.call("+9 pts" in sheet.text(), "Die sheet: an upgraded number shows what it adds under its face")
+	sheet.find_child("InspectDie_2", true, false).pressed.emit()
+	check.call(sheet.die_id == 2 and "Electricidad: +3 puntos" in sheet.text(), "Die sheet: picking another die shows its element")
+	check.call("Electricidad" in DieCard.parts_line(scene.game.dice[2], {}), "Die card: electricity is named on the hover card too")
+	UI.key(scene, KEY_1)
+	check.call(scene.selected == [0], "Die sheet: table shortcuts wait while it is open")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	sheet._unhandled_key_input(escape)
+	check.call(not scene.die_panel_open() and scene.game.snapshot() == before, "Die sheet: Escape closes it and the game never changes")
+

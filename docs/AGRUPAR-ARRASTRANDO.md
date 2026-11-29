@@ -24,3 +24,12 @@ Actualización posterior del 30/10/2026: el balanceo ahora tiene mayor amplitud 
 `tests/drag_group_tests.gd` cubre combinaciones sin mutación, prohibiciones del jefe, clic desactivado, borrador exacto, devolución, confirmación, estados bloqueados, monedas sin paneles y estabilización del balanceo. `tests/drag_group_review.gd` realiza arrastres con eventos reales de mouse, comprueba la formación del par y un destino inválido, y captura el resultado a 1440×900 y 1280×800. Las preferencias nuevas y antiguas se verifican en `tests/presentation_tests.gd`.
 
 Resultado final: **2198 comprobaciones, cero fallos**. Arrastre con mouse verificado en ambas resoluciones, sin errores de ejecución.
+
+## Marcar y mover varios (29/11/2026)
+
+Pedido del autor. Con la opción activa, el clic sigue sin llevar el dado al borrador, pero ahora lo **marca** (esquinas celestes); otro clic lo desmarca. Vale para los dados sueltos y para los del borrador.
+
+- Arrastrar un dado marcado se lleva todos los marcados: a la izquierda, de vuelta a la mesa o al vaso. Arrastrar uno sin marcar mueve solo ese.
+- «Al vaso» e «Inspeccionar» actúan sobre los marcados; si no hay ninguno, «Al vaso» manda el borrador.
+- «Armar grupo» usa el borrador; con el borrador vacío usa los marcados.
+- Las marcas se borran al mover esos dados, armar un grupo, tirar, pulsar Esc o cambiar la opción.

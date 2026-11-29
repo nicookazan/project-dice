@@ -191,8 +191,8 @@ static func run(scene, check: Callable) -> Dictionary:
 	buy_controlled(scene, "face", "", check, 4)
 	check.call(scene.game.dice[4].value == 4 and scene.game.dice[4].faces[3] == 6 and scene.game.last_score == historic_score, "Integral: purchased last-rolled face preserves historic result/blue score and saves new face")
 	scene.inspect_die(4)
-	check.call("Resultado anterior al cambio de cara" in scene.detail_text, "Integral: inspection explains historic result after face purchase")
-	scene.detail.hide()
+	check.call("anterior al cambio de cara" in scene.die_panel.text(), "Integral: inspection explains historic result after face purchase")
+	scene.die_panel.close_panel()
 	var invalid: Dictionary = scene.checkpoint_data()
 	invalid.game.phase = "play"
 	check.call(Validator.validate(invalid) != "", "Integral: face/result mismatch remains rejected in active play")

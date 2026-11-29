@@ -15,8 +15,9 @@ const FLIGHT := 20
 const BURST := 12
 const NOTICE_FRAMES := 18
 const ARC := 150.0
-const START_SIZE := 76.0
-const END_SCALE := 0.5
+## Starts as big as the offer on the suitcase (art at 2×) and lands at the size it has on the thermos.
+const START_SIZE := 104.0
+const END_SCALE := 0.4
 const GOLD := Color8(240, 200, 80)
 
 var sticker_id := "trio"

@@ -1177,7 +1177,7 @@ func choose_coin(id: String, replace_instance_id: int = 0) -> bool:
 	var direct := Coins.can_store(coin_inventory, id)
 	if not direct:
 		if replace_instance_id == 0 or replace_instance_id in pending_coin_pack.received_instances or not Coins.can_replace(coin_inventory, replace_instance_id, id):
-			message = "No hay lugar para esa moneda: elegí cuál de las tuyas reemplazar."
+			message = "No hay lugar para esa %s: elegí cuál de las tuyas reemplazar." % Coins.noun(id)
 			return false
 		var list: Array = coin_inventory.equipped if data.type == "passive" else coin_inventory.consumables
 		for i in range(list.size()):
@@ -1220,7 +1220,7 @@ func sell(coin: String) -> bool:
 	if data.is_empty(): return false
 	if coin in passives:
 		if not Coins.can_remove(coin_inventory, coin):
-			message = "No podés vender esta moneda: quedarían más monedas que ranuras."
+			message = "No podés vender esta %s: quedarían más %s que ranuras." % [Coins.noun(coin), Coins.overflow_noun(coin)]
 			return false
 		coin_inventory.equipped.remove_at(passives.find(coin))
 		Coins.refresh_capacity(coin_inventory)
@@ -1228,7 +1228,7 @@ func sell(coin: String) -> bool:
 		coin_inventory.consumables.remove_at(Coins.ids(coin_inventory.consumables).find(coin))
 	else: return false
 	cash += data.resale
-	message = "Moneda vendida."
+	message = "%s vendida." % Coins.noun(coin).capitalize()
 	return true
 
 ## Salir de la tienda y pasar directo al siguiente encuentro (el camino de antes de D20; lo usan las pruebas).

@@ -29,9 +29,9 @@ static func run(check: Callable) -> void:
 
 	var sheet: Texture2D = StickerArt.SHEET
 	var ids: Array = StickerArt.IDS
-	check.call(sheet.get_width() == ids.size() * StickerArt.CELL and sheet.get_height() == 2 * StickerArt.CELL and StickerArt.CELL == 52, "TX8: la hoja grande tiene 6 × 2 celdas de 52 px")
+	check.call(sheet.get_width() == ids.size() * StickerArt.CELL and sheet.get_height() == 2 * StickerArt.CELL and StickerArt.CELL == 64, "TX8: la hoja grande tiene 6 × 2 celdas de 64 px")
 	var thermos_sheet: Texture2D = StickerArt.THERMOS_SHEET
-	check.call(thermos_sheet.get_width() == ids.size() * StickerArt.THERMOS_CELL and thermos_sheet.get_height() == 2 * StickerArt.THERMOS_CELL, "TX8: la hoja del termo tiene 6 × 2 celdas de 25 px")
+	check.call(thermos_sheet.get_width() == ids.size() * StickerArt.THERMOS_CELL and thermos_sheet.get_height() == 2 * StickerArt.THERMOS_CELL, "TX8: la hoja del termo tiene 6 × 2 celdas de 31 px")
 	var image: Image = sheet.get_image()
 	var thermos_image: Image = thermos_sheet.get_image()
 	var big_a_gold := 0
@@ -54,7 +54,24 @@ static func run(check: Callable) -> void:
 	check.call(StickerArt.style_for_level(icon.level) == 1, "TX8: el mismo sticker en el nivel 10 pasa al medallón")
 	icon.free()
 	# Las zonas de clic y los lugares fijos del termo no se mueven con el estilo.
+	_shapes(check, image)
 	var rect_before := StickerArt.thermos_rect("trio")
 	var hit_1 := Thermos.badge_hit_rect("trio", {"trio": 9})
 	var hit_2 := Thermos.badge_hit_rect("trio", {"trio": 10})
 	check.call(rect_before == Rect2(Vector2(108, 134) - Vector2(19, 19), Vector2(38, 38)) and hit_1 == hit_2, "TX8: el lugar de cada sticker en el termo no cambia al pasar al nivel 10")
+
+## «Con onda» (28/11/2026): cada categoría tiene su silueta y el dibujo se ve a escala entera en cualquier pantalla.
+static func _shapes(check: Callable, image: Image) -> void:
+	var silhouettes: Dictionary = {}
+	for i in range(StickerArt.IDS.size()):
+		var mask := PackedByteArray()
+		for y in range(StickerArt.CELL):
+			for x in range(StickerArt.CELL): mask.append(1 if image.get_pixel(i * StickerArt.CELL + x, y).a > 0 else 0)
+		silhouettes[mask] = true
+	check.call(silhouettes.size() == StickerArt.IDS.size(), "Stickers: las seis categorías tienen siluetas distintas")
+	var scales_ok := true
+	for pair in [[52.0, 1.0], [91.0, 2.0], [104.0, 2.0], [144.0, 3.0], [156.0, 3.0]]:
+		var rect := StickerArt.big_rect(Rect2(10, 10, pair[0], pair[0]))
+		if rect.size != Vector2.ONE * StickerArt.CELL * pair[1] or rect.get_center().distance_to(Vector2.ONE * (10 + pair[0] / 2.0)) > 1.0: scales_ok = false
+	check.call(scales_ok, "Stickers: se dibujan centrados y a escala entera")
+

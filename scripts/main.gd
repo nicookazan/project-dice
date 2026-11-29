@@ -7,6 +7,7 @@ const FeltLayout = preload("res://scripts/felt_layout.gd")
 const TableDragOverlay = preload("res://scripts/table_drag_overlay.gd")
 const CupEntry = preload("res://scripts/cup_entry.gd")
 const DieCard = preload("res://scripts/die_card.gd")
+const DiePanel = preload("res://scripts/die_panel.gd")
 const Confetti = preload("res://scripts/confetti.gd")
 const PlaysPanel = preload("res://scripts/plays_panel.gd")
 const StickerTip = preload("res://scripts/sticker_tip.gd")
@@ -96,6 +97,9 @@ var tutorial_offer_slot := 0
 var menu_panel := ""
 var game = Game.new()
 var selected: Array = []
+## Con «Armar grupos arrastrando», `selected` es el borrador de la izquierda y estos son los dados tocados para
+## moverlos juntos. En el modo de clic queda vacío.
+var marked: Array = []
 ## Ranura de la moneda "Voltear dado" mientras se elige el dado; solo de pantalla, nunca se guarda (-1 = sin elegir).
 var flip_slot := -1
 var repair_selection: Array = []
@@ -111,6 +115,7 @@ var coin_sale_overlay
 var coin_sale_caption: Label
 var hover_description: PanelContainer
 var die_card: DieCard
+var die_panel: Control
 var plays_panel: PlaysPanel
 var sticker_tip: StickerTip
 var sticker_book: Control
@@ -248,11 +253,28 @@ func toggle_die(index: int) -> void:
 		flip_slot = -1
 		act(func(): game.use_consumable(slot, index))
 		return
-	if preferences.drag_groups or not tutorial_allows("select"): return
-	if game.phase != "play" or detail.visible or game.rolls_made == 0 or game.is_grouped(index): return
-	if index in selected: selected.erase(index)
-	else: selected.append(index)
+	if not tutorial_allows("select"): return
+	if game.phase != "play" or detail.visible or die_panel_open() or game.rolls_made == 0 or game.is_grouped(index) or game.dice[index].zone == "cup": return
+	var list := marks()
+	if index in list: list.erase(index)
+	else: list.append(index)
 	render()
+
+## La lista que llena el clic sobre un dado en el modo actual.
+func marks() -> Array:
+	return marked if preferences.drag_groups else selected
+
+## Dados sobre los que actúan «Al vaso» e «Inspeccionar»: los marcados y, si no hay, la selección o el borrador.
+func picked() -> Array:
+	return marked if preferences.drag_groups and not marked.is_empty() else selected
+
+## Dados con los que «Armar grupo» forma el grupo: la selección o el borrador; con el borrador vacío, los marcados.
+func group_ids() -> Array:
+	return marked if preferences.drag_groups and selected.is_empty() else selected
+
+func clear_picks() -> void:
+	selected.clear()
+	marked.clear()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if sticker_animation_active():
@@ -260,7 +282,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if throwing: return
-	if not event is InputEventKey or not event.pressed or event.echo or detail.visible or confirmation.visible or is_instance_valid(sticker_book): return
+	if not event is InputEventKey or not event.pressed or event.echo or detail.visible or confirmation.visible or is_instance_valid(sticker_book) or die_panel_open(): return
 	if tutorial_notes_open(): return
 	if event.keycode == KEY_F1:
 		show_help()
@@ -273,26 +295,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_SPACE:
 			if tutorial_allows("roll"): act(game.roll)
 		elif event.keycode == KEY_G and selection_preview().valid:
-			if tutorial_allows("group"): act(func(): game.form_group(selected))
-		elif event.keycode == KEY_C: move_selected("cup")
-		elif event.keycode == KEY_V: move_selected("reserve")
-		elif event.keycode == KEY_I and selected.size() == 1: inspect_die(selected[0])
+			if tutorial_allows("group"): act(func(): game.form_group(group_ids()))
+		elif event.keycode == KEY_C: move_to_cup()
+		elif event.keycode == KEY_I and picked().size() == 1: inspect_die(picked()[0])
 		elif event.keycode == KEY_ESCAPE:
-			selected.clear()
+			clear_picks()
 			render()
 		else: return
 	else: return
 	get_viewport().set_input_as_handled()
 
 func selection_preview() -> Dictionary:
-	for id in selected:
-		if not id is int or id < 0 or id >= game.dice.size() or game.is_grouped(id) or game.dice[id].zone != "reserve": return {"valid": false, "text": "Selección: reservá los dados antes de agrupar."}
-	var resolved := Rules.resolve_wildcards(game.dice, selected, game.active_rules())
+	var ids := group_ids()
+	for id in ids:
+		if not id is int or id < 0 or id >= game.dice.size() or game.is_grouped(id) or game.dice[id].zone != "reserve": return {"valid": false, "text": "Selección: hay un dado que está en el vaso."}
+	var resolved := Rules.resolve_wildcards(game.dice, ids, game.active_rules())
 	var category: String = resolved.category
 	if BossRules.forbidden(game.boss_context(), category): return {"valid": false, "text": "Selección: el jefe prohíbe %s%s." % [category.to_lower(), "; podés armar trío + par" if category == "Generala" else ""]}
-	if category.is_empty(): return {"valid": false, "text": "Selección: %d dado(s) · sin combinación válida" % selected.size()}
+	if category.is_empty(): return {"valid": false, "text": "Selección: %d dado(s) · sin combinación válida" % ids.size()}
 	var groups: Array = game.groups.duplicate(true)
-	var candidate := {"ids": selected.duplicate(), "category": category}
+	var candidate := {"ids": ids.duplicate(), "category": category}
 	if not resolved.assigned.is_empty(): candidate["assigned"] = resolved.assigned
 	groups.append(candidate)
 	var score := Rules.score(game.dice, groups, game.passives, game.impulses, game.rolls_made == 1, game.global_points, game.cup.stickers, game.sticker_catalog, game.boss_context(), game.coin_context())
@@ -301,40 +323,21 @@ func selection_preview() -> Dictionary:
 		return {"valid": true, "text": "Selección: %s · %s · G para agrupar" % [category, "puntos ocultos" if BossRules.forecast_hidden(game.boss_context()) else number(row.total) + " puntos"], "row": row}
 	return {"valid": false, "text": "Selección: no se puede calcular este grupo."}
 
+## Ficha visual del dado (die_panel.gd): la misma ventana que al elegir dado en la tienda.
 func inspect_die(id: int) -> void:
-	if id < 0 or id >= game.dice.size(): return
-	var die: Dictionary = game.dice[id]
-	var lines: Array[String] = ["Número visible: %s · posición de cara: %s" % [str(die.value) if die.value > 0 else "sin tirar", str(die.face_index + 1) if die.face_index >= 0 else "—"], "El número de la cara determina combinaciones y paridad; sus puntos se calculan aparte.", "", "Seis posiciones de cara:"]
-	if BossRules.suspended(game.boss_context(), "shell", die.shell): lines.insert(1, "SUSPENDIDA POR JEFE: sin poder ni sorteos de rotura durante este encuentro.")
-	if BossRules.suspended(game.boss_context(), "material", die.material): lines.insert(1, "MATERIAL SUSPENDIDO: sin poder ni acumulación nueva. Se conservan reinicios normales.")
-	if die.face_index >= 0 and die.value != die.faces[die.face_index]:
-		lines.insert(1, "Resultado anterior al cambio de cara. La cara comprada se usa en futuras tiradas; la mano anotada se conserva.")
-	for index in range(6): lines.append("Cara %d: %d" % [index + 1, die.faces[index]])
-	lines.append("Probabilidades por número en cada tirada:")
-	for n in range(1, 7): lines.append("%d: %d/6 (%.2f%%)" % [n, die.faces.count(n), die.faces.count(n) * 100.0 / 6.0])
-	lines.append("\nMejoras globales por número: " + point_upgrades(game.global_points))
-	if die.value > 0: lines.append("Puntos numéricos del resultado: %s (antes de material, elemento, monedas y gema)" % number(die.value + game.global_points.get(str(die.value), 0)))
-	var material := Materials.inspect(die)
-	lines.append("\nMaterial: " + material.name)
-	if Materials.is_metal(die.material):
-		var material_text := shop_offer_text({"kind": "material", "effect": {"id": die.material}})
-		lines.append(material_text[1])
-	var shell := Gems.definition(die.shell)
-	lines.append("Material de los puntos: " + shell.get("name", "Negro base") + (" · gema RESQUEBRAJADA (R), poder suspendido" if die.shell_broken else " · intacta" if not shell.is_empty() else ""))
-	if not shell.is_empty(): lines.append("%s Riesgo: %d%% al puntuar en combinación; reparación $%d." % [shell.description, int(shell.break_risk * 100), shell.repair_cost])
-	var element := Elements.definition(die.element)
-	lines.append("Elemento: " + element.get("name", "Sin elemento"))
-	if not element.is_empty(): lines.append(element.condition + " Permanece durante la partida; no se gasta.")
-	lines.append("\nAcumulación de encuentro: hierro +%s puntos; cobre +%s al multiplicador." % [number(Materials.steel_points(die)), number(Materials.copper_multiplier(die))])
-	lines.append("Acumulación de mano: tierra +%s puntos; viento +%s al multiplicador; madera +%s puntos." % [number(Elements.earth_points(die)), number(Elements.wind_multiplier(die)), number(Materials.wood_points(die))])
-	lines.append("Hierro/cobre (y sus variantes) duran el encuentro; tierra/viento se reinician cada mano.")
-	present_detail("Dado %d · ficha" % [id + 1], "\n".join(lines))
+	if id < 0 or id >= game.dice.size() or throwing: return
+	if is_instance_valid(die_panel) and not die_panel.is_queued_for_deletion():
+		die_panel.show_die(id)
+		return
+	die_panel = DiePanel.new()
+	die_panel.host = self
+	die_panel.die_id = id
+	ui.add_child(die_panel)
+	hover_description.hide()
+	die_card.hide()
 
-func point_upgrades(points: Dictionary) -> String:
-	var entries: Array[String] = []
-	for n in range(1, 7):
-		if points.has(str(n)): entries.append("%d → +%d" % [n, points[str(n)]])
-	return "; ".join(entries) if not entries.is_empty() else "ninguna"
+func die_panel_open() -> bool:
+	return is_instance_valid(die_panel) and not die_panel.is_queued_for_deletion()
 
 ## Clic en el vaso: tira, igual que TIRAR, mientras haya tiradas; si no, muestra su información.
 func click_cup() -> void:
@@ -368,7 +371,7 @@ func add_sticker_zones(host: Control, origin: Vector2) -> void:
 
 ## Panel de los stickers del termo, con el elegido en grande (nivel, mejoras y qué hace).
 func open_sticker_book(sticker_id: String) -> void:
-	if throwing or detail.visible or confirmation.visible or sticker_animation_active() or is_instance_valid(sticker_book): return
+	if throwing or detail.visible or confirmation.visible or sticker_animation_active() or is_instance_valid(sticker_book) or die_panel_open(): return
 	sticker_book = StickerBook.new()
 	sticker_book.setup(game.cup.stickers, game.sticker_catalog, sticker_id)
 	ui.add_child(sticker_book)
@@ -462,7 +465,7 @@ func act(action: Callable) -> void:
 	var previous_event: int = game.event_sequence
 	purchase_error = ""
 	action.call()
-	selected.clear()
+	clear_picks()
 	thief_next = thief_candidate(previous_event)
 	render()
 	if game.event_sequence > previous_event and not game.events.is_empty():
@@ -601,7 +604,7 @@ func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := fal
 	notebook_group = ""
 	notebook_scroll = 0
 	presentation.observed.clear()
-	selected.clear()
+	clear_picks()
 	repair_selection.clear()
 	purchase_error = ""
 	pack_panel_open = true
@@ -708,7 +711,7 @@ func continue_run() -> void:
 		return
 	if is_instance_valid(background): background.thermos_configured = false
 	presentation.observed.clear()
-	selected.clear()
+	clear_picks()
 	repair_selection.clear()
 	purchase_error = ""
 	pending_tutorial_choice = false
@@ -788,7 +791,7 @@ func show_level_picker() -> void:
 	var card := panel(game_menu, Rect2(420, 195, 600, 510), Color("0d1728"), gold)
 	var title := label(card, "IR A OTRO NIVEL", Vector2(0, 24), 30, gold, 600)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label(card, "Empezás el nivel elegido desde el primer rival. Conservás plata, dados, monedas y stickers; se pierde el encuentro en curso.", Vector2(40, 74), 16, cream, 520)
+	label(card, "Empezás el nivel elegido desde el primer rival. Conservás plata, dados, medallas, monedas y stickers; se pierde el encuentro en curso.", Vector2(40, 74), 16, cream, 520)
 	for index in range(game.campaign.size()):
 		var level_id := index
 		var current: bool = index == game.level_index and game.phase == "level_intro"
@@ -830,11 +833,11 @@ func confirm_navigation() -> void:
 		confirmation.title = "Borrar progreso"
 		confirmation.ok_button_text = "Sí, borrar"
 		confirmation.cancel_button_text = "No, conservarla"
-		confirmation.dialog_text = "¿Estás muy, muy seguro?\nSe pierden las estadísticas, los logros y las monedas desbloqueadas del Progreso %d." % slot
+		confirmation.dialog_text = "¿Estás muy, muy seguro?\nSe pierden las estadísticas, los logros y las medallas desbloqueadas del Progreso %d." % slot
 		confirmation.popup_centered(Vector2i(620, 220))
 	elif destination.begins_with("delete2_"): delete_profile(int(destination.trim_prefix("delete2_")))
 	elif destination == "menu":
-		selected.clear()
+		clear_picks()
 		repair_selection.clear()
 		purchase_error = ""
 		pending_tutorial_choice = false
@@ -873,7 +876,7 @@ func load_profile(slot: int) -> void:
 	remember_profile(slot)
 	profile_message = ""
 	detail.hide()
-	selected.clear()
+	clear_picks()
 	repair_selection.clear()
 	game.return_to_menu()
 	session_started = false
@@ -931,7 +934,7 @@ func show_profiles() -> void:
 		load_button.name = "Load_%d" % slot
 		var delete_button := dialog_button(card, "Borrar", Rect2(520, 70, 220, 40), func(): request_delete_profile(slot), not FileAccess.file_exists(profile_store.path_of(slot)))
 		delete_button.name = "Delete_%d" % slot
-	label(profiles_panel, profile_message if profile_message != "" else "Tu progreso guarda estadísticas, logros y monedas desbloqueadas, no partidas en curso.", Vector2(0, 424), 15, gold, 480)
+	label(profiles_panel, profile_message if profile_message != "" else "Tu progreso guarda estadísticas, logros y medallas desbloqueadas, no partidas en curso.", Vector2(0, 424), 15, gold, 480)
 	dialog_button(profiles_panel, "Volver a las opciones", Rect2(500, 428, 260, 38), show_options).name = "BackToOptions"
 	detail.popup_centered(Vector2i(820, 620))
 
@@ -991,7 +994,7 @@ func show_route() -> void:
 	present_detail("Recorrido del nivel", route_text())
 
 func show_options() -> void:
-	present_detail("Opciones y controles", "F11: pantalla completa. F1: ayuda. M: recorrido. 1–5: seleccionar. G: agrupar. C/V: vaso/reserva. Espacio: tirar. I: inspeccionar.")
+	present_detail("Opciones y controles", "F11: pantalla completa. F1: ayuda. M: recorrido. 1–5: seleccionar. G: agrupar. C: al vaso. Espacio: tirar. I: inspeccionar.")
 	detail_body.hide()
 	if is_instance_valid(settings_panel):
 		detail.remove_child(settings_panel)
@@ -1153,7 +1156,7 @@ func set_preference(key: String, value: Variant) -> void:
 	candidate[key] = value
 	if not Preferences.valid(candidate): return
 	preferences = candidate
-	if key == "drag_groups": selected.clear()
+	if key == "drag_groups": clear_picks()
 	if preferences_enabled: preference_store.save_values(preferences)
 	if is_instance_valid(settings_panel):
 		var status = settings_panel.get_node_or_null("PreferenceStatus")
@@ -1189,7 +1192,7 @@ func update_hover_description() -> void:
 	if not is_instance_valid(hover_description): return
 	sync_sticker_zones()
 	var hovered := get_viewport().gui_get_hovered_control()
-	var blocked: bool = get_viewport().gui_is_dragging() or detail.visible or confirmation.visible or is_instance_valid(sticker_book) or game.phase in ["purchase_target", "sticker_choice", "coin_choice"]
+	var blocked: bool = get_viewport().gui_is_dragging() or detail.visible or confirmation.visible or is_instance_valid(sticker_book) or die_panel_open() or game.phase in ["purchase_target", "sticker_choice", "coin_choice"]
 	var hovered_die: Die = hovered if hovered != null and hovered.get_script() == Die and hovered.die_index >= 0 and hovered.die_index < game.dice.size() and not blocked else null
 	var text := ""
 	if hovered != null and hovered is Control and hovered_die == null and not blocked:
@@ -1448,7 +1451,7 @@ func tutorial_context() -> Dictionary:
 	for die in game.dice:
 		if die.zone == "cup": cup.append(die.id)
 	return {"phase": game.phase, "rival": game.rival, "hand": game.hand, "rolls_made": game.rolls_made, "grouped": game.groups.size(),
-		"cup": cup, "selected": selected.duplicate(), "points": game.points, "target": game.target() if not game.level_encounters.is_empty() else 0,
+		"cup": cup, "selected": picked().duplicate(), "points": game.points, "target": game.target() if not game.level_encounters.is_empty() else 0,
 		"shop_visited": not game.shop_state.is_empty()}
 
 ## Paso del tutorial según el estado; {} fuera del tutorial.
@@ -1460,8 +1463,8 @@ func tutorial_allows(action: String) -> bool:
 	if not game.tutorial: return true
 	var current := tutorial_step()
 	if not TutorialScript.allows(current, action): return false
-	if action == "to_cup" and current.has("to_cup_select"): return TutorialScript.selection_matches(current.to_cup_select, selected)
-	if action == "group" and current.has("group_select"): return TutorialScript.selection_matches(current.group_select, selected)
+	if action == "to_cup" and current.has("to_cup_select"): return TutorialScript.selection_matches(current.to_cup_select, picked())
+	if action == "group" and current.has("group_select"): return TutorialScript.selection_matches(current.group_select, group_ids())
 	return true
 
 ## Carteles del paso actual: abiertos hasta que se aprietan «Continuar»; después queda el «?» para volver a verlos.
@@ -1573,9 +1576,10 @@ func make_zone(rect: Rect2, destination: String) -> Panel:
 ## Dados que viajan con `index` al arrastrarlo: toda la selección si él está seleccionado, si no solo él.
 func group_for_drag(index: int) -> Array:
 	dragged_group = []
-	if preferences.drag_groups or game.phase != "play" or index not in selected or selected.size() < 2: return []
+	var list := marks()
+	if game.phase != "play" or index not in list or list.size() < 2: return []
 	var members: Array = []
-	for id in selected:
+	for id in list:
 		if table_dice.has(id) and is_instance_valid(table_dice[id]) and not table_dice[id].locked: members.append(table_dice[id])
 	if members.size() < 2: return []
 	for member in members: dragged_group.append(member.die_index)
@@ -1588,7 +1592,9 @@ func handle_die_drop(index: int, destination: String) -> void:
 	if destination == "draft":
 		if not preferences.drag_groups or game.dice[index].zone != "reserve": return
 		for id in group:
-			if game.dice[id].zone == "reserve" and id not in selected: selected.append(id)
+			if game.dice[id].zone != "reserve": continue
+			if id not in selected: selected.append(id)
+			marked.erase(id)
 		render()
 		return
 	if destination not in ["reserve", "cup"]: return
@@ -1597,6 +1603,7 @@ func handle_die_drop(index: int, destination: String) -> void:
 	for id in group:
 		if game.move_die(id, destination):
 			selected.erase(id)
+			marked.erase(id)
 			moved.append(id)
 	var animate: bool = preferences.speed != 0 and not preferences.reduced_motion
 	if destination == "cup" and animate:
@@ -1663,6 +1670,7 @@ func loose_die_pose(index: int) -> Dictionary:
 	return {"position": LANDINGS[index] + offset, "angle": angle}
 
 func render_table() -> void:
+	marked = marked.filter(func(id): return preferences.drag_groups and game.phase == "play" and not game.is_grouped(id) and game.dice[id].zone == "reserve")
 	var felt := FeltLayout.bounds()
 	var group_area := make_zone(felt, "draft") if preferences.drag_groups else panel(ui, felt, Color(0.12, 0.01, 0.035, 0.08))
 	group_area.name = "GroupArea"
@@ -1729,7 +1737,7 @@ func add_die(parent: Node, index: int, pos: Vector2, grouped := false, angle := 
 	for group in game.groups:
 		if group.get("assigned", {}).has(index): die.wild_number = group.assigned[index]
 	die.die_index = index
-	die.chosen = index in selected
+	die.chosen = index in marks()
 	die.drag_group = group_for_drag.bind(index)
 	die.locked = grouped or game.phase != "play"
 	die.position = pos
@@ -1749,10 +1757,9 @@ func add_die(parent: Node, index: int, pos: Vector2, grouped := false, angle := 
 func render_actions() -> void:
 	var playing: bool = game.phase == "play"
 	var preview := selection_preview()
-	button(ui, "Armar grupo", Rect2(375, 681, 210, 47), func(): act(func(): game.form_group(selected)), not playing or not preview.valid or not tutorial_allows("group"))
-	button(ui, "Al vaso →", Rect2(597, 681, 157, 47), func(): move_selected("cup"), not playing or selected.is_empty() or game.rolls_left == 0 or not tutorial_allows("to_cup"))
-	button(ui, "← Reservar", Rect2(766, 681, 157, 47), func(): move_selected("reserve"), not playing or selected.is_empty() or not tutorial_allows("reserve"))
-	button(ui, "Inspeccionar", Rect2(934, 681, 137, 47), func(): inspect_die(selected[0]), selected.size() != 1)
+	button(ui, "Armar grupo", Rect2(375, 681, 224, 47), func(): act(func(): game.form_group(group_ids())), not playing or not preview.valid or not tutorial_allows("group"))
+	button(ui, "Al vaso →", Rect2(611, 681, 224, 47), move_to_cup, not playing or picked().is_empty() or game.rolls_left == 0 or not tutorial_allows("to_cup"))
+	button(ui, "Inspeccionar", Rect2(847, 681, 224, 47), func(): inspect_die(picked()[0]), picked().size() != 1)
 	button(ui, "TIRAR (%d)" % game.rolls_left, Rect2(1082, 681, 312, 47), func(): act(game.roll), not playing or game.rolls_left <= 0 or not tutorial_allows("roll"), true)
 	button(ui, "ANOTAR MANO", Rect2(40, 681, 292, 47), func(): act(game.score_hand), not playing or game.rolls_made == 0 or not tutorial_allows("score"), true)
 	if game.phase == "hand_result":
@@ -1764,13 +1771,17 @@ func render_actions() -> void:
 			if game.points >= game.target():
 				label(ui, "Otra mano consume el premio de $2 por mano sobrante.", Vector2(375, 593), 16, cream, 690)
 
-func move_selected(destination: String) -> void:
-	if throwing or not tutorial_allows("to_cup" if destination == "cup" else "reserve"): return
+## Manda al vaso los dados elegidos.
+func move_to_cup() -> void:
+	if throwing or not tutorial_allows("to_cup"): return
 	var moved := false
-	for index in selected:
-		if game.dice[index].zone != destination and game.move_die(index, destination): moved = true
-	if moved: signal_action("move", "Dados al vaso" if destination == "cup" else "Dados reservados")
-	selected.clear()
+	var ids := picked().duplicate()
+	for index in ids:
+		if game.dice[index].zone != "cup" and game.move_die(index, "cup"): moved = true
+	if moved: signal_action("move", "Dados al vaso")
+	for index in ids:
+		selected.erase(index)
+		marked.erase(index)
 	render()
 
 func render_inventory() -> void:
@@ -1778,13 +1789,13 @@ func render_inventory() -> void:
 	var step := minf(90.0, 740.0 / maxf(game.coin_inventory.shared_capacity, 1))
 	for i in range(game.passives.size()):
 		var coin: String = game.passives[i]
-		var b := button(ui, "", Rect2(175 + i * step, 748, 64, 60), func(): inspect_coin(coin))
+		var b := button(ui, "", Rect2(175 + i * step, 750, 64, 72), func(): inspect_coin(coin))
 		b.name = "EquippedCoin_" + str(i)
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]: b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		add_coin(b, coin, Rect2(1, 1, 58, 58))
+		add_coin(b, coin, Rect2(3, 7, 58, 58))
 		b.tooltip_text = Rules.COINS[coin].name + "\n" + Rules.COINS[coin].description + coin_total_line(game.coin_inventory.equipped[i].instance_id)
 		if BossRules.suspended(game.boss_context(), "coin", coin):
-			label(b, "SUSP", Vector2(1, 43), 11, gold)
+			label(b, "SUSP", Vector2(1, 55), 11, gold)
 			b.tooltip_text += " Suspendida por el jefe; conserva su espacio."
 	label(ui, "UN USO", Vector2(922, 751), 13, gold)
 	for i in range(game.coin_inventory.consumables.size()):
@@ -1825,7 +1836,7 @@ func coin_total_for(coin_id: String, instance: Dictionary, owned: bool) -> Strin
 				return "\nTotal: +%s mult (%d niveles de stickers)" % [number(levels * amount), levels]
 			"equipped":
 				var count: int = game.coin_inventory.equipped.size() + (0 if owned else 1)
-				return "\nTotal: +%s mult (%d monedas equipadas)" % [number(count * amount), count]
+				return "\nTotal: +%s mult (%d medallas equipadas)" % [number(count * amount), count]
 			"campaign_level": return "\nTotal: +%s mult (nivel %d)" % [number((game.level_index + 1) * amount), game.level_index + 1]
 	return ""
 
@@ -1866,10 +1877,10 @@ func inspect_coin(coin: String) -> void:
 	var progress := ""
 	for instance in game.coin_inventory.equipped:
 		if instance.coin_id == coin: progress = coin_state_text(instance)
-	present_detail("Moneda · " + data.name, "%s\n\n%s%s · %s · %s\nDuración: %s\n%s\nPrecio: $%d · Reventa: $%d" % [data.description, progress, data.code, Coins.RARITY_NAMES[data.rarity], "Pasiva equipada" if data.type == "passive" else "Un uso", duration, context, data.price, data.resale], true)
+	present_detail(Coins.noun(coin).capitalize() + " · " + data.name, "%s\n\n%s%s · %s · %s\nDuración: %s\n%s\nPrecio: $%d · Reventa: $%d" % [data.description, progress, data.code, Coins.RARITY_NAMES[data.rarity], "Pasiva equipada" if data.type == "passive" else "Un uso", duration, context, data.price, data.resale], true)
 
 func show_help() -> void:
-	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás grupos exactos. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija los grupos; retirarlos no los desbloquea.\n4. Anotás grupos y sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes. También podés formar dos pares separados.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida podés separar cinco iguales en trío + par. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo podés cobrar o jugar otra mano disponible.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate. Las ilustraciones actuales de monedas son provisionales.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, V reserva, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
+	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás grupos exactos. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija los grupos; retirarlos no los desbloquea.\n4. Anotás grupos y sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes. También podés formar dos pares separados.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida podés separar cinco iguales en trío + par. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo podés cobrar o jugar otra mano disponible.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Con un clic marcás varios dados y se arrastran juntos. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
 
 func shop_offer_text(offer: Dictionary) -> Array:
 	var effect: Dictionary = offer.effect
@@ -2045,18 +2056,18 @@ func render_shop() -> void:
 	inventory.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	render_inventory_trays()
 	for index in range(game.coin_inventory.shared_capacity):
-		var x := 785 + index * minf(78.0, 400.0 / maxf(game.coin_inventory.shared_capacity, 1))
+		var x := shop_medal_center(index, game.coin_inventory.shared_capacity) - 31.0
 		if index < game.passives.size():
 			var coin: String = game.passives[index]
-			var inspect := owned_shop_coin(coin, game.coin_inventory.equipped[index].instance_id, Rect2(x, 811, 62, 52))
-			add_coin(inspect, coin, Rect2(5, 0, 52, 52))
+			var inspect := owned_shop_coin(coin, game.coin_inventory.equipped[index].instance_id, Rect2(x, 800, 62, 72))
+			add_coin(inspect, coin, Rect2(5, 11, 52, 52))
 	shop_frame(Rect2(518, 30, 193, 80))
 	shop_caption(ui, "PLATA", Rect2(530, 38, 169, 22), 18)
 	shop_caption(ui, money_text(game.cash), Rect2(530, 60, 169, 42), 34, gold)
 	# Sin cartel de capacidad (25/11): un contador «monedas equipadas / lugares» abajo a la derecha de su bandeja.
 	var capacity: int = game.coin_inventory.shared_capacity
-	var tray_right: float = 785.0 + (capacity - 1) * minf(78.0, 400.0 / maxf(capacity, 1)) + 31.0 + 50.0
-	var counter := shop_caption(ui, "%d/%d" % [game.passives.size(), capacity], Rect2(tray_right - 74, 856, 62, 18), 14, gold)
+	var tray_right: float = shop_medal_center(capacity - 1, capacity) + 50.0
+	var counter := shop_caption(ui, "%d/%d" % [game.passives.size(), capacity], Rect2(tray_right - 74, 880, 62, 18), 14, gold)
 	counter.name = "CoinCounter"
 	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for id in range(5):
@@ -2090,7 +2101,7 @@ func render_shop() -> void:
 			use_button.add_theme_font_size_override("font_size", 13)
 	# Arriba componentes y stickers (los números son recompensa de los rivales); abajo las monedas y la de un uso.
 	var zones := SHOP_ZONES
-	var renew_names := {"coins": "monedas", "single_use": "moneda de un uso", "components": "componentes", "numbers": "números", "stickers": "stickers"}
+	var renew_names := {"coins": "medallas", "single_use": "moneda de un uso", "components": "componentes", "numbers": "números", "stickers": "stickers"}
 	for section in zones:
 		var section_id: String = section
 		var zone := panel(ui, zones[section], Color.TRANSPARENT)
@@ -2159,11 +2170,18 @@ func render_shop() -> void:
 
 ## Bandejas de madera con vivo dorado donde se apoyan tus dados (paño verde) y tus monedas (terciopelo bordó); la de un uso
 ## lleva un hueco con aro dorado. Se adaptan a la capacidad de monedas (coordenadas lógicas de 2×2 px).
+## Centro del lugar `index` de la bandeja de medallas de la tienda. Con 6 o 7 lugares (Bolsillo) las medallas, de 62 px,
+## no entran en el paso de antes: se juntan a 66 o 64 px y la fila crece hacia la izquierda, sin pisar la de un uso.
+static func shop_medal_center(index: int, capacity: int) -> float:
+	if capacity <= 5: return 816.0 + index * 78.0
+	var step := minf(66.0, 384.0 / (capacity - 1))
+	var first := minf(816.0, 1160.0 - step * (capacity - 1))
+	return first + index * step
+
 func render_inventory_trays() -> void:
 	var capacity: int = game.coin_inventory.shared_capacity
-	var step := minf(78.0, 400.0 / maxf(capacity, 1))
-	var first := 785.0 + 31.0
-	var last := 785.0 + (capacity - 1) * step + 31.0
+	var first := shop_medal_center(0, capacity)
+	var last := shop_medal_center(capacity - 1, capacity)
 	var singles := maxi(game.coin_inventory.consumables.size(), 1)
 	var first_use := 1260.0 - (singles - 1) * 38.0 + 31.0
 	var last_use := first_use + (singles - 1) * 76.0
@@ -2476,7 +2494,7 @@ func render_result() -> void:
 
 ## Desde la pantalla de victoria o derrota: vuelve al menú y hace la pregunta del tutorial de la jugada nueva.
 func new_run_from_result() -> void:
-	selected.clear()
+	clear_picks()
 	repair_selection.clear()
 	purchase_error = ""
 	game.return_to_menu()
@@ -2492,7 +2510,7 @@ func render_tutorial_end() -> void:
 	label(modal, intro, Vector2(36, 84), 19, cream, 566)
 	label(modal, "LOGRO · " + Achievements.name_of("tutorial_completed"), Vector2(36, 160), 22, gold, 566)
 	var gift := Coins.definition("vendor_gift")
-	label(modal, "Desbloqueaste la moneda «%s»:\n%s\nEn las próximas partidas de este progreso puede aparecer en la tienda." % [gift.name, gift.description], Vector2(36, 205), 19, cream, 566)
+	label(modal, "Desbloqueaste la medalla «%s»:\n%s\nEn las próximas partidas de este progreso puede aparecer en la tienda." % [gift.name, gift.description], Vector2(36, 205), 19, cream, 566)
 	if profile_message != "": label(modal, profile_message, Vector2(36, 345), 16, gold, 566)
 	elif not profiles_enabled or profile_slot == 0: label(modal, "Sin progreso activo: el logro no se guardó.", Vector2(36, 345), 16, gold, 566)
 	button(modal, "Nueva partida", Rect2(36, 395, 566, 49), new_run_from_result, false, true).name = "TutorialEndNew"
@@ -2739,7 +2757,7 @@ func render_rewards() -> void:
 func back_to_start() -> void:
 	showing_credits = false
 	showing_rewards = false
-	selected.clear()
+	clear_picks()
 	repair_selection.clear()
 	purchase_error = ""
 	game.return_to_menu()

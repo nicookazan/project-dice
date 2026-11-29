@@ -58,3 +58,23 @@ Catálogo vigente: 75 monedas, 57 pasivas (C01–C57) y 18 de un uso (U01–U18)
 - Paquete de monedas: `Coins.can_replace` decide los reemplazos al elegir del paquete; la que sale paga su reventa.
 - Duraciones nuevas en la ficha de moneda: "Inmediata" (U15) y "Visita actual a la tienda" (U16).
 - Suspensión por jefe: una moneda suspendida no da manos, tiradas ni plata; el Escudo de jefe (U14) las devuelve durante la mano protegida.
+
+## Medallas «insignias» (28/11/2026)
+
+Las 58 pasivas (C01–C58) son **medallas** para quien juega; las 18 de un uso (U01–U18) siguen siendo **monedas**. En el código y en los datos todo sigue siendo `coin` (`Coins.noun(id)` da el nombre que se muestra). No cambia ningún poder, precio ni regla. Se renombran C18 «Medalla gastada» y C19 «Medalla de oro».
+
+La forma y el color dicen el grupo, el borde de metal la rareza (cobre común, plata rara, violeta épica, oro legendaria) y el dibujo cuál es:
+
+| Grupo | Silueta | Monedas |
+|---|---|---|
+| Multiplican una combinación | Estallido rojo | C01–C04, C07–C09 |
+| Suman puntos a una combinación | Escudo azul | C10–C16 |
+| Premian números | Dado de canto marfil | C05, C06, C29–C35 |
+| Materiales y gemas | Gema turquesa | C22–C24, C46, C47 |
+| Cambian una regla | Pergamino azul noche | C25–C28 |
+| Tiradas y manos | Cubilete naranja | C20, C36–C39, C52, C53, C56 |
+| Crecen o se gastan | Flecha hacia arriba verde | C18, C48–C51 |
+| Bono según lo que tenés | Trébol magenta | C17, C40–C42, C55, C57 |
+| Plata, tienda y bolsillos | Bolsa ocre | C19, C21, C43–C45, C54, C58 |
+
+Arte: `medallas-v1.png`, celdas de 32 × 36 px lógicos en el orden de `Coins.DATA` (`CoinArt.MEDAL_IDS`), generada por `py -3.13 tools/art/make_medallas_v1.py` desde `tools/art/bocetos-formas/` (`medallas.py`, `glifos.py`). **Sumar una medalla** pide su fila en `Coins.DATA`, su dibujo en `glifos.py`, su grupo en `medallas.py`, su id en `MEDAL_IDS` y volver a generar la hoja; la suite falla si falta. Se dibujan a escala entera: 2× en el inventario y 3× en el maletín y en Colecciones.

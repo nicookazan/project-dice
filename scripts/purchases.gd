@@ -66,7 +66,7 @@ static func prepare(section: String, offer: Dictionary, target: Dictionary, dice
 			updates["global_points"] = updated
 			label = "mejora global +%d al %d" % [effect.amount, effect.number]
 		"coin":
-			if not Coins.can_store(inventory, effect.coin_id): return error("inventory_full", "No hay espacio o ya tenés esta moneda equipada.")
+			if not Coins.can_store(inventory, effect.coin_id): return error("inventory_full", "No hay espacio o ya tenés esta %s equipada." % Coins.noun(effect.coin_id))
 			var updated: Dictionary = inventory.duplicate(true)
 			var data := Coins.definition(effect.coin_id)
 			var item := Coins.instance(effect.coin_id, serial + 1)

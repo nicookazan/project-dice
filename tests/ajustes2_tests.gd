@@ -86,9 +86,11 @@ static func run(scene, check: Callable) -> void:
 	var members: Array = scene.group_for_drag(3)
 	check.call(members.size() == 3 and scene.dragged_group == [1, 3, 4], "Multi drag: dragging a selected die takes the whole selection")
 	check.call(scene.group_for_drag(0).is_empty() and scene.dragged_group.is_empty(), "Multi drag: dragging a die that is not selected moves only that die")
-	scene.preferences.drag_groups = true
-	check.call(scene.group_for_drag(3).is_empty(), "Multi drag: with drag-groups mode the single-die behavior stays")
-	scene.preferences.drag_groups = false
+	_marked_drag(scene, check)
+	rolled(scene, 521, [5, 3, 2, 6, 4])
+	scene.toggle_die(1)
+	scene.toggle_die(3)
+	scene.toggle_die(4)
 	var center: Vector2 = scene.table_dice[3].get_global_transform() * Vector2(31, 31)
 	await Drop.motion(scene, center)
 	await Drop.press(scene, center, true)
@@ -158,3 +160,40 @@ static func _square_image() -> Image:
 	for y in range(5, 9):
 		for x in range(5, 9): image.set_pixel(x, y, Color(1, 1, 1, 1))
 	return image
+
+## Mano recién tirada con «Armar grupos arrastrando» activado.
+static func _drag_mode(scene) -> void:
+	rolled(scene, 521, [5, 5, 5, 6, 4])
+	scene.preferences.drag_groups = true
+	scene.clear_picks()
+	scene.render()
+
+## «Armar grupos arrastrando» (29/11/2026): el clic marca varios dados y se mueven juntos a la izquierda, de vuelta o al vaso.
+static func _marked_drag(scene, check: Callable) -> void:
+	_drag_mode(scene)
+	var before: Dictionary = scene.game.snapshot()
+	for id in [0, 1, 2]: scene.toggle_die(id)
+	check.call(scene.marked == [0, 1, 2] and scene.selected.is_empty() and scene.table_dice[1].chosen and not scene.table_dice[3].chosen and scene.game.snapshot() == before, "Marked drag: clicking marks several dice without staging them")
+	check.call(scene.group_for_drag(1).size() == 3 and scene.dragged_group == [0, 1, 2], "Marked drag: dragging a marked die takes all the marked ones")
+	scene.handle_die_drop(1, "draft")
+	check.call(scene.selected == [0, 1, 2] and scene.marked.is_empty() and scene.dragged_group.size() == 3, "Marked drag: dropping them on the left stages them all")
+	scene.dragged_group = []
+	for id in [0, 1]: scene.toggle_die(id)
+	check.call(scene.marked == [0, 1] and scene.table_dice[0].chosen and not scene.table_dice[2].chosen, "Marked drag: dice already on the left can be marked too")
+	scene.group_for_drag(0)
+	scene.handle_die_drop(0, "reserve")
+	check.call(scene.selected == [2] and scene.marked.is_empty(), "Marked drag: several dice go back to the felt at once")
+	scene.dragged_group = []
+	for id in [3, 4]: scene.toggle_die(id)
+	scene.move_to_cup()
+	check.call(scene.game.dice[3].zone == "cup" and scene.game.dice[4].zone == "cup" and scene.selected == [2] and scene.marked.is_empty(), "Marked drag: the cup button sends the marked dice and keeps the left side")
+	_drag_mode(scene)
+	for id in [0, 1, 2]: scene.toggle_die(id)
+	check.call(scene.selection_preview().valid and scene.group_ids() == [0, 1, 2], "Marked drag: with nothing on the left the marked dice can form the group")
+	scene.toggle_die(0)
+	check.call(scene.marked == [1, 2], "Marked drag: a second click unmarks")
+	scene.act(func(): scene.game.form_group(scene.group_ids()))
+	check.call(scene.game.groups.size() == 1 and scene.game.groups[0].ids == [1, 2] and scene.marked.is_empty(), "Marked drag: forming the group clears the marks")
+	scene.preferences.drag_groups = false
+	scene.clear_picks()
+

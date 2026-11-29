@@ -171,22 +171,22 @@ class Medallion extends Control:
 	var owned := true
 	func _draw() -> void:
 		var c := size / 2.0
-		draw_circle(c, 112.0, Color("785335"))
-		draw_circle(c, 108.0, Color("f0c850"))
-		draw_circle(c, 102.0, Color("091923"))
-		draw_circle(c, 98.0, Color("153c50"))
+		draw_circle(c, 122.0, Color("785335"))
+		draw_circle(c, 118.0, Color("f0c850"))
+		draw_circle(c, 113.0, Color("091923"))
+		draw_circle(c, 111.0, Color("153c50"))
 
 func build_detail() -> void:
 	var x0 := 36.0 + ROW_SIZE.x + 36.0
 	var width := PANEL.size.x - x0 - 36.0
 	medallion = Medallion.new()
-	medallion.position = Vector2(x0 + width / 2.0 - 112.0, 84)
-	medallion.size = Vector2(224, 224)
+	medallion.position = Vector2(x0 + width / 2.0 - 122.0, 70)
+	medallion.size = Vector2(244, 244)
 	medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(medallion)
 	big_sticker = StickerArt.new()
-	big_sticker.size = Vector2(156, 156)  # 3× the 52 px art
-	big_sticker.position = Vector2(34, 34)
+	big_sticker.size = Vector2(156, 156)  # 3× the art
+	big_sticker.position = Vector2(44, 44)
 	medallion.add_child(big_sticker)
 	level_label = caption("", Rect2(x0, 322, width, 36), 28, GOLD)
 	upgrades_label = caption("", Rect2(x0, 366, width, 110), 18, CREAM, HORIZONTAL_ALIGNMENT_LEFT)

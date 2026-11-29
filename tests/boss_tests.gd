@@ -221,8 +221,8 @@ static func _test_ui(scene, check: Callable) -> void:
 	scene.game.dice[0].shell = "ruby"
 	scene.render()
 	scene.inspect_die(0)
-	check.call("sin poder ni sorteos de rotura" in scene.detail_text, "Boss UI: shell inspection explains risk suppression")
-	scene.detail.hide()
+	check.call("Rubí: suspendido por el jefe" in scene.die_panel.text(), "Boss UI: shell inspection explains the suspension")
+	scene.die_panel.close_panel()
 	scene.game.begin_run(503, Boss.default_encounters(), [rule("suspend_coin", "even")])
 	scene.render()
 	scene.show_route()

@@ -22,7 +22,7 @@ static func status_text(option: Dictionary, received: bool) -> String:
 
 static func block_reason(instance: Dictionary, pack: Dictionary) -> String:
 	if instance.instance_id in pack.received_instances: return "Recién recibida de este paquete."
-	return "No se puede sacar: quedarían más monedas que ranuras."
+	return "No se puede sacar: quedarían más %s que ranuras." % Coins.overflow_noun(instance.coin_id)
 
 static func build(host) -> Control:
 	var game = host.game
@@ -75,7 +75,7 @@ static func _build_cards(host, modal: Control, pack: Dictionary, options: Array)
 			var fill: Color = Color("153c50") if mode in ["hover", "pressed"] else Color("091923")
 			if mode == "disabled": fill = Color("141a20")
 			card.add_theme_stylebox_override(mode, host.box(fill, border, 2))
-		host.add_coin(card, id, Rect2(card_w / 2.0 - 44, 12, 88, 88))
+		host.add_coin(card, id, Rect2(card_w / 2.0 - 40, 16, 80, 80))
 		host.shop_caption(card, data.name, Rect2(6, 104, card_w - 12, 28), 18, host.gold)
 		host.shop_caption(card, "%s · %s · %s" % [data.code, Coins.RARITY_NAMES[data.rarity], "Pasiva" if data.type == "passive" else "Un uso"], Rect2(6, 134, card_w - 12, 22), 13)
 		var effect: Label = host.label(card, data.description, Vector2(12, 162), 13, host.cream, card_w - 24)
@@ -88,7 +88,7 @@ static func _build_cards(host, modal: Control, pack: Dictionary, options: Array)
 static func _build_replacement(host, modal: Control, pack: Dictionary, option: Dictionary) -> void:
 	var game = host.game
 	var incoming := Coins.definition(option.id)
-	host.shop_caption(modal, "No tenés lugar para %s: elegí cuál de tus monedas %s reemplaza." % [incoming.name, "de un uso" if incoming.type == "consumable" else "pasivas"], Rect2(32, 104, MODAL.size.x - 64, 30), 18, host.gold)
+	host.shop_caption(modal, "No tenés lugar para %s: elegí cuál de tus %s reemplaza." % [incoming.name, "monedas de un uso" if incoming.type == "consumable" else "medallas"], Rect2(32, 104, MODAL.size.x - 64, 30), 18, host.gold)
 	var owned: Array = game.coin_inventory.equipped if incoming.type == "passive" else game.coin_inventory.consumables
 	var columns := 3
 	var width := 372.0

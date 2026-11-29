@@ -1,5 +1,5 @@
 extends Control
-## Colecciones · Monedas (D20): estantes de madera con todas las monedas del catálogo, de a páginas, con flechas a los
+## Colecciones · Medallas y monedas (D20): estantes de madera con todo el catálogo, de a páginas, con flechas a los
 ## costados (y las flechas del teclado). Al pasar el mouse o hacer clic en una moneda, abajo se lee su nombre, su
 ## rareza y lo que hace. Solo presentación: no toca la partida.
 
@@ -17,6 +17,7 @@ const PER_PAGE := SHELVES * PER_SHELF
 ## Zona de los estantes dentro del panel, entre las dos flechas.
 const SHELF_AREA := Rect2(130, 84, 880, 456)
 const COIN_SIZE := 84.0
+const MEDAL_SIZE := Vector2(96, 108)
 const GOLD := Color("f0c850")
 const CREAM := Color("fff0c7")
 const DIM := Color("b7a98c")
@@ -61,7 +62,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", Tip.skin())
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
-	caption("MONEDAS", Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
+	caption("MEDALLAS Y MONEDAS", Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
 	var back := PlankWall.new()
 	back.name = "PlankWall"
 	back.position = SHELF_AREA.position - Vector2(16, 12)
@@ -111,6 +112,8 @@ func show_page(index: int) -> void:
 			if index_in_catalog >= ids.size(): continue
 			var id: String = ids[index_in_catalog]
 			var spot := Rect2(slot * pitch_x + (pitch_x - COIN_SIZE) / 2.0, plank_y - COIN_SIZE + 4, COIN_SIZE, COIN_SIZE)
+			# La medalla es más alta que la moneda: va a 3× (96 × 108), apoyada en el mismo estante.
+			if CoinArt.is_medal(id): spot = Rect2(slot * pitch_x + (pitch_x - MEDAL_SIZE.x) / 2.0, plank_y - MEDAL_SIZE.y + 4, MEDAL_SIZE.x, MEDAL_SIZE.y)
 			_coin(id, spot)
 	page_label.text = "Página %d / %d" % [page + 1, page_count()]
 	left_arrow.disabled = page == 0

@@ -77,10 +77,10 @@ const DATA = {
 		"effects": [{"kind": "category_points", "categories": ["Generala"], "amount": 30}]},
 	"flat_mult": {"code": "C17", "name": "+1 mult", "description": "+1 al multiplicador de cada combinación de la mano.", "rarity": "rare", "family": "general",
 		"effects": [{"kind": "flat_group_mult", "amount": 1}]},
-	"spent": {"code": "C18", "name": "Moneda gastada", "description": "Entra con +40 puntos de mano. Cada dado que tirás le resta 1; a 0 se rompe. La primera tirada tras comprarla es gratis.", "rarity": "rare", "family": "general",
+	"spent": {"code": "C18", "name": "Medalla gastada", "description": "Entra con +40 puntos de mano. Cada dado que tirás le resta 1; a 0 se rompe. La primera tirada tras comprarla es gratis.", "rarity": "rare", "family": "general",
 		"state": {"strength": 40, "grace": true},
 		"effects": [{"kind": "hand_points", "per": "state", "key": "strength", "amount": 1}, {"kind": "wear", "key": "strength"}]},
-	"gold": {"code": "C19", "name": "Moneda de oro", "description": "Permite comprar hasta quedar en -$10. Se vende por $1.", "rarity": "rare", "family": "economy", "price": 10, "resale": 1,
+	"gold": {"code": "C19", "name": "Medalla de oro", "description": "Permite comprar hasta quedar en -$10. Se vende por $1.", "rarity": "rare", "family": "economy", "price": 10, "resale": 1,
 		"effects": [{"kind": "credit", "amount": 10}]},
 	"extra_roll_perm": {"code": "C20", "name": "Tirada permanente", "description": "+1 tirada por mano (4 en vez de 3).", "rarity": "legendary", "family": "general",
 		"effects": [{"kind": "extra_rolls", "amount": 1}]},
@@ -98,7 +98,7 @@ const DATA = {
 		"effects": [{"kind": "rule", "rule": "wildcard"}]},
 	"free_reroll": {"code": "C27", "name": "Relanzo libre", "description": "Una vez por mano, relanzar un solo dado no gasta tirada.", "rarity": "epic", "family": "rule",
 		"effects": [{"kind": "rule", "rule": "free_reroll"}]},
-	"pair_double": {"code": "C28", "name": "Par doble", "description": "Experimental: un par también cuenta como doble par para las monedas.", "rarity": "rare", "family": "rule",
+	"pair_double": {"code": "C28", "name": "Par doble", "description": "Experimental: un par también cuenta como doble par para las medallas.", "rarity": "rare", "family": "rule",
 		"effects": [{"kind": "rule", "rule": "pair_double"}]},
 	"num_1": {"code": "C29", "name": "Uno", "description": "+5 puntos por cada dado que salga 1.", "rarity": "common", "family": "number",
 		"effects": [{"kind": "die_points_if", "filter": {"numbers": [1]}, "amount": 5}]},
@@ -124,13 +124,13 @@ const DATA = {
 		"effects": [{"kind": "cond_mult", "when": "second_hand", "amount": 1}]},
 	"thermos": {"code": "C40", "name": "Termo", "description": "+0,5 mult por cada nivel de sticker en el termo.", "rarity": "rare", "family": "position",
 		"effects": [{"kind": "scaled_mult", "per": "sticker_levels", "amount": 0.5}]},
-	"collection": {"code": "C41", "name": "Colección", "description": "+1 mult por cada moneda equipada, incluida esta.", "rarity": "rare", "family": "position",
+	"collection": {"code": "C41", "name": "Colección", "description": "+1 mult por cada medalla equipada, incluida esta.", "rarity": "rare", "family": "position",
 		"effects": [{"kind": "scaled_mult", "per": "equipped", "amount": 1}]},
 	"interest": {"code": "C42", "name": "Interés", "description": "+1 punto de mano por cada $5 de saldo.", "rarity": "rare", "family": "position",
 		"effects": [{"kind": "hand_points", "per": "cash_fifth", "amount": 1}]},
-	"pocket": {"code": "C43", "name": "Bolsillo", "description": "Capacidad de monedas pasivas +2 (ocupa una; neto +1).", "rarity": "rare", "family": "infra",
+	"pocket": {"code": "C43", "name": "Bolsillo", "description": "Capacidad de medallas +2 (ocupa una; neto +1).", "rarity": "rare", "family": "infra",
 		"effects": [{"kind": "slots", "passive": 2, "consumable": 0}]},
-	"pocket_small": {"code": "C44", "name": "Bolsillo chico", "description": "Capacidad de monedas de un uso +1 (ocupa una ranura de pasivas).", "rarity": "rare", "family": "infra",
+	"pocket_small": {"code": "C44", "name": "Bolsillo chico", "description": "Capacidad de monedas de un uso +1 (ocupa una ranura de medallas).", "rarity": "rare", "family": "infra",
 		"effects": [{"kind": "slots", "passive": 0, "consumable": 1}]},
 	"discount": {"code": "C45", "name": "Descuento", "description": "Ofertas y renovaciones de la tienda -20 %.", "rarity": "rare", "family": "infra",
 		"effects": [{"kind": "discount", "amount": 0.2}]},
@@ -198,8 +198,8 @@ const DATA = {
 		"effects": [{"kind": "use_flip_die", "amount": 1}]},
 	"boss_shield": {"code": "U14", "name": "Escudo de jefe", "description": "Apaga el poder del jefe durante la mano actual. Solo contra un jefe. Aparece una sola vez por partida. Se consume.", "rarity": "rare", "family": "use", "scope": "boss", "duration": "hand", "contexts": ["play"], "once_per_run": true,
 		"effects": [{"kind": "use_boss_shield", "amount": 1}]},
-	# C58 va al final: el orden de DATA fija las celdas de la hoja de arte (coin_art.gd) y esta moneda todavía no tiene celda.
-	"vendor_gift": {"code": "C58", "name": "El regalo del vendedor", "description": "Todas las monedas sueltas de la tienda cuestan $1 menos (mínimo $1). Se acumula: cada copia resta otro $1. No abarata los paquetes ni las renovaciones.", "rarity": "rare", "family": "economy",
+	# C58 va al final: el orden de DATA fija las celdas de las hojas de arte (coin_art.gd) y esta no tiene celda en la de fichas.
+	"vendor_gift": {"code": "C58", "name": "El regalo del vendedor", "description": "Las medallas y monedas sueltas de la tienda cuestan $1 menos (mínimo $1). Se acumula: cada copia resta otro $1. No abarata los paquetes ni las renovaciones.", "rarity": "rare", "family": "economy",
 		"effects": [{"kind": "coin_discount_flat", "amount": 1}]}
 }
 
@@ -240,6 +240,14 @@ static func catalog() -> Dictionary:
 	var result: Dictionary = {}
 	for id in DATA: result[id] = definition(id)
 	return result
+
+## «medalla» (pasiva, queda equipada) o «moneda» (de un uso). Es el nombre que ve quien juega; el código las llama coin.
+static func noun(id: String) -> String:
+	return "moneda" if id in CONSUMABLES else "medalla"
+
+## Qué quedaría sin lugar al sacar esta pieza: solo Bolsillo chico quita ranuras de monedas de un uso.
+static func overflow_noun(id: String) -> String:
+	return "monedas" if id == "pocket_small" else "medallas"
 
 static func rarity_of(id: String) -> String:
 	return DATA.get(id, {}).get("rarity", "common")
