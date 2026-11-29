@@ -333,12 +333,10 @@ func _initialize() -> void:
 		metal_pair.pressed.emit()
 		check("Hierro · dado 1" in scene.detail_text and "Cobre · dado 2" in scene.detail_text and "×1.5" in scene.detail_text, "UI names each material source without truncating the multiplier")
 		scene.detail.hide()
-	scene.inspect_die(0)
-	var has_steel_tooltip: bool = "Hierro" in scene.detail_text and "+3" in scene.detail_text and "duran el encuentro" in scene.detail_text
-	scene.detail.hide()
-	scene.inspect_die(1)
-	var has_copper_tooltip: bool = "Cobre" in scene.detail_text and "+0.5" in scene.detail_text
-	scene.detail.hide()
+	var steel_sheet := die_sheet(scene, 0)
+	var has_steel_tooltip: bool = "Hierro" in steel_sheet and "+3 puntos" in steel_sheet and "Acumulado en el encuentro: Hierro +3 puntos" in steel_sheet
+	var copper_sheet := die_sheet(scene, 1)
+	var has_copper_tooltip: bool = "Cobre" in copper_sheet and "+0,5 al multiplicador" in copper_sheet
 	check(has_steel_tooltip and has_copper_tooltip, "UI inspecting a die explains material gains and duration")
 	scene.game.restart(42)
 	scene.game.dice[0].element = "fire"
@@ -358,10 +356,8 @@ func _initialize() -> void:
 	note_row(scene, "SUELTOS", "14").pressed.emit()
 	check("Requiere una combinación desde par." in scene.detail_text, "UI explains why loose fire/water do not activate")
 	scene.detail.hide()
-	scene.inspect_die(0)
-	var fire_tooltip: bool = "Fuego" in scene.detail_text and "no se gasta" in scene.detail_text
-	scene.detail.hide()
-	check(fire_tooltip, "UI inspecting a die states element condition, permanence and no consumption")
+	var fire_sheet := die_sheet(scene, 0)
+	check("Fuego" in fire_sheet and "si muestra 4, 5 o 6" in fire_sheet, "UI inspecting a die states the element condition")
 	scene.game.restart(42)
 	scene.game.dice[0].material = "steel"
 	scene.game.dice[0].element = "earth"
@@ -381,12 +377,10 @@ func _initialize() -> void:
 	scene.show_detail(scene.game.preview().rows[1])
 	check("Viento · dado 3" in scene.detail_text and "Cobre · dado 3" in scene.detail_text and "Total: 27" in scene.detail_text, "UI separates wind and copper multiplier sources")
 	scene.detail.hide()
-	scene.inspect_die(0)
-	var earth_tip: bool = "Tierra" in scene.detail_text and "tierra +12 puntos" in scene.detail_text and "se reinician cada mano" in scene.detail_text
-	scene.detail.hide()
-	scene.inspect_die(2)
-	var wind_tip: bool = "Viento" in scene.detail_text and "viento +1 al multiplicador" in scene.detail_text and "se reinician cada mano" in scene.detail_text
-	scene.detail.hide()
+	var earth_sheet := die_sheet(scene, 0)
+	var earth_tip: bool = "Tierra" in earth_sheet and "Acumulado en la mano: Tierra +12 puntos" in earth_sheet
+	var wind_sheet := die_sheet(scene, 2)
+	var wind_tip: bool = "Viento" in wind_sheet and "Acumulado en la mano: Viento +1 mult" in wind_sheet
 	check(earth_tip and wind_tip, "UI inspecting a die displays accumulation and reset scope")
 	scene.game.restart(73)
 	for id in range(5): scene.game.dice[id].shell = ["emerald", "sapphire", "ruby", "diamond", "diamond"][id]
@@ -402,9 +396,8 @@ func _initialize() -> void:
 	scene.show_detail(scene.game.preview().rows[0])
 	check("Esmeralda · inactivo: Carcasa resquebrajada" in scene.detail_text, "UI explains suspended broken shell")
 	scene.detail.hide()
-	scene.inspect_die(0)
-	var shell_tip: bool = "Esmeralda" in scene.detail_text and "RESQUEBRAJADA" in scene.detail_text and "combinación" in scene.detail_text
-	scene.detail.hide()
+	var shell_sheet := die_sheet(scene, 0)
+	var shell_tip: bool = "Esmeralda" in shell_sheet and "resquebrajada, sin poder hasta repararla" in shell_sheet
 	check(shell_tip, "UI inspecting a die identifies gem power, condition and broken state")
 	scene.game.restart(86)
 	for id in range(4):
@@ -667,6 +660,13 @@ func note_row(scene, title: String, total: String):
 		if heading.text == title and scene.ui.find_child("GroupValue_%d" % n, true, false).text == total:
 			return scene.ui.find_child("GroupTotal_%d" % n, true, false)
 	return null
+
+## Abre la ficha del dado, devuelve su texto y la cierra.
+func die_sheet(scene, id: int) -> String:
+	scene.inspect_die(id)
+	var text: String = scene.die_panel.text()
+	scene.die_panel.close_panel()
+	return text
 
 func find_zone(node: Node, destination: String):
 	if node.get_script() == preload("res://scripts/drop_zone.gd") and node.destination == destination: return node

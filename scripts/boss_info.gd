@@ -29,7 +29,7 @@ static func draw_text(game, rule: Dictionary) -> String:
 	## Resultado de los sorteos propios del jefe, solo cuando ya ocurrieron.
 	if BossRules.is_power(rule, "red_card") and game.is_boss():
 		var coin: String = game.boss_state.get("coin", "")
-		if coin == "": return "Expulsada: ninguna (no tenés monedas equipadas)."
+		if coin == "": return "Expulsada: ninguna (no tenés medallas equipadas)."
 		return "Expulsada: " + str(Coins.definition(coin).get("name", coin))
 	return ""
 

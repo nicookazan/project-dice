@@ -90,3 +90,7 @@ El cuerpo del dado ahora usa el sprite transparente `assets/art/ivory-die-v3.png
 ## Libreta pixel art — 28/11/2026
 
 `assets/art/pixel-v3/ui/libreta-v4.png`, `libreta-iconos-v4.png`, `letra-libreta.png/.fnt` y `letra-libreta-negrita.png/.fnt`: generados con `py -3.13 tools/art/make_libreta_v4.py` (sin IA de imagen). La letra es propia, dibujada glifo por glifo en `tools/art/fuente_pixel.py`. Bocetos y elección del autor (A, con las cajas de puntos y mult) en `tools/art/bocetos-libreta/`.
+
+## Medallas «insignias» y stickers «con onda» — 28/11/2026
+
+`assets/art/pixel-v3/medallas-v1.png` (320×216, 10 columnas de celdas de 32×36), `stickers-grande-v5.png` (384×128) y `stickers-termo-v5.png` (186×62) se generan por código, sin imagen generativa: `py -3.13 tools/art/make_medallas_v1.py` y `py -3.13 tools/art/make_stickers_v5.py`. Los dibujos viven en `tools/art/bocetos-formas/` (`glifos.py`: un dibujo por medalla en grilla de letras; `medallas.py`: siluetas y esmaltes por grupo; `stickers_formas.py`: siluetas sobre el sticker aprobado en TX8). El autor eligió el 28/11/2026 las insignias y los stickers «con onda» sobre dos y tres propuestas. `coins-v4.png` sigue en uso para las monedas de un uso y los paquetes; `stickers-grande-v4.png` y `stickers-termo-v4.png` ya no se cargan.

@@ -15,12 +15,12 @@ enum Style { FELT, SHOP }
 const COLORS := {
 	"steel": "b8c4d4", "copper": "e89a5c", "wood": "b97a3c",
 	"emerald": "55d890", "ruby": "ff5f70", "sapphire": "74a4f0", "diamond": "cdf2ff",
-	"fire": "ff8e30", "water": "52bcf2", "electric": "ffe24f", "earth": "c4955a", "wind": "a4e6c6",
+	"fire": "ff8e30", "water": "52bcf2", "electricity": "ffe24f", "earth": "c4955a", "wind": "a4e6c6",
 	"gold": "f0c850", "dim": "8f8676", "text": "fff0c7"}
 const NAMES := {
 	"steel": "Hierro", "copper": "Cobre", "gold": "Oro", "wood": "Madera",
 	"emerald": "Esmeralda", "ruby": "Rubí", "sapphire": "Zafiro", "diamond": "Diamante",
-	"fire": "Fuego", "water": "Agua", "electric": "Electricidad", "earth": "Tierra", "wind": "Viento"}
+	"fire": "Fuego", "water": "Agua", "electricity": "Electricidad", "earth": "Tierra", "wind": "Viento"}
 const HINTS := {
 	"steel": "+3 puntos cada vez que se conserva al relanzar otros dados. Si se relanza, vuelve a 0.",
 	"copper": "+0,5 al multiplicador cada vez que se relanza.",
@@ -31,7 +31,7 @@ const HINTS := {
 	"diamond": "Añade una copia del resultado final del grupo.",
 	"fire": "+5 puntos si muestra 4, 5 o 6 y está en un grupo armado (par o más).",
 	"water": "+5 puntos si muestra 1, 2 o 3 y está en un grupo armado (par o más).",
-	"electric": "+3 puntos por cada otro dado de su grupo con igual número.",
+	"electricity": "+3 puntos por cada otro dado de su grupo con igual número.",
 	"earth": "+2 puntos por cada otro dado conservado al relanzar otros dados.",
 	"wind": "+0,5 al multiplicador por relanzamiento propio; pide combinación desde par."}
 const HINT_GAP := 6.0

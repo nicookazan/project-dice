@@ -39,7 +39,7 @@ Las ilustraciones actuales de monedas están identificadas como provisionales. L
 
 - Clic izquierdo selecciona dados; arrastre mueve entre vaso y reserva. Se rechazan datos de arrastre mal formados y un sexto dado.
 - Clic derecho abre la ficha del dado. Inspeccionar permite consultar el único dado seleccionado; Ver vaso abre su ficha.
-- 1–5 seleccionan los mismos cinco IDs; G agrupa, C envía al vaso, V reserva, espacio tira, I inspecciona y Esc limpia selección. F1 abre ayuda.
+- 1–5 seleccionan los mismos cinco IDs; G agrupa, C envía al vaso, espacio tira, I inspecciona y Esc limpia selección. F1 abre ayuda.
 - Esc cancela una compra con objetivo aún sin confirmar. Tab/Enter conservan la navegación y activación de botones; el foco del dado tiene marca visible.
 
 Los atajos no actúan durante fichas, elecciones, resultados o tienda salvo las acciones de consulta/cancelación correspondientes. Se ignoran repeticiones automáticas de teclas. No se añadieron animaciones que modifiquen o demoren reglas.
@@ -53,3 +53,14 @@ La ayuda explica doble par, servida, sobrantes, bloqueo, jefe, selección, marca
 Informe interface_demo en test-results/tests.json. Para repetir: Probar.cmd. Capturas mediante tests/interface_review.gd a 1280×800 y 1440×900, con prefijos 1280x800- y 1440x900- en test-results: mesa-estados, ficha-dado, ficha-vaso, ficha-moneda, detalle-decimal, tienda-cinco-zonas, tienda-vacia, seleccion-cara, pack-elegir y pack-recibir. Se revisaron texto desplazable, cinco zonas, inventario completo, precios y separación de controles.
 
 Implementación en scripts/main.gd, scripts/die.gd y scripts/drop_zone.gd. Las pruebas anteriores consultan ahora detail_text como texto de presentación completo. No se modificó el motor de puntuación ni el generador para completar esta ficha. Menú/recorrido en 14, guardado en disco en 15 y balance comercial siguen pendientes.
+
+## Ficha visual del dado (29/11/2026)
+
+Sustituye al bloque de texto de «Inspeccionar» descripto más arriba (`scripts/die_panel.gd`). Se abre con el botón, la tecla I, el clic derecho o tocando un dado de la tienda, y no cambia la partida.
+
+- Arriba los cinco dados; tocar otro (o 1–5) cambia el elegido. Esc o «Cerrar» la cierran.
+- Una línea con material, gema y elemento en color, y cuánto vale el resultado.
+- Las seis caras: resaltada la que está a la vista; un número con mejora global muestra «+N pts».
+- Solo si corresponde: qué hace cada pieza (con rotura y costo de reparación, o suspensión por jefe), lo acumulado en el encuentro y en la mano, y el aviso de cara cambiada después del resultado.
+
+Ya no se muestran las probabilidades por número ni la posición de cara. El botón «← Reservar» y la tecla V se quitaron.

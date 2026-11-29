@@ -302,7 +302,7 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 	context["leftover_dice"] = leftovers.size()
 	for item in CoinEffects.hand_rows(effective_passives, context):
 		var flat := resolve_group(0, 0.0, item.points)
-		flat.merge({"category": "Moneda · " + COINS[item.source.trim_prefix("coin:")].name, "category_base": 0,
+		flat.merge({"category": "Medalla · " + COINS[item.source.trim_prefix("coin:")].name, "category_base": 0,
 			"served_bonus": 0, "ids": [], "die_rows": [], "source": item.source})
 		rows.append(flat)
 	# Bolsa de puntos (U11): fila plana fuera de todo multiplicador.

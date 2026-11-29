@@ -66,7 +66,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(62, 62)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var instructions := "Dado %d · %s" % [die_index + 1, "en grupo" if locked else "clic para seleccionar; arrastrá al vaso o a reserva"]
+	var instructions := "Dado %d · %s" % [die_index + 1, "en grupo" if locked else "clic para seleccionar; arrastrá al vaso"]
 	tooltip_text = instructions if tooltip_text.is_empty() else instructions + "\n" + tooltip_text
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	mouse_entered.connect(func(): hovering = true; queue_redraw())

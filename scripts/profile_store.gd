@@ -147,5 +147,5 @@ func mark_seed_finale_seen(slot: int) -> Dictionary:
 ## Resumen en texto de una ranura para la interfaz.
 static func summary(data: Dictionary) -> String:
 	var names: Array = data.achievements.map(func(id): return Achievements.name_of(id))
-	return "Partidas: %d · Ganadas: %d · Nivel más alto: %s\nLogros: %s\nMonedas totales: %d · Desbloqueadas: %d" % [
+	return "Partidas: %d · Ganadas: %d · Nivel más alto: %s\nLogros: %s\nMedallas y monedas: %d · Desbloqueadas: %d" % [
 		data.plays, data.wins, str(data.best_level) if data.best_level > 0 else "—", ", ".join(names) if not names.is_empty() else "ninguno", Coins.catalog().size(), Coins.catalog().size() - Coins.LOCKED.size() + data.unlocked_coins.size()]

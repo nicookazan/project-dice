@@ -122,7 +122,7 @@ static func _collections(host, menu: Control) -> void:
 		["CollectionDice", "Dados y gemas", host.show_dice_gallery],
 		["CollectionComponents", "Materiales y elementos", host.show_component_gallery],
 		["CollectionStickers", "Stickers", func(): open_stickers(host)],
-		["CollectionCoins", "Monedas", func(): open_coins(host)]]
+		["CollectionCoins", "Medallas y monedas", func(): open_coins(host)]]
 	var first: Button
 	for index in sections.size():
 		var section: Array = sections[index]

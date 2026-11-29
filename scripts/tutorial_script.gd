@@ -18,7 +18,7 @@ const ROLLS := [[[4, 4, 2, 6, 3], [4, 1, 5]], [[6, 6, 3, 3, 2], [3]]]
 
 ## Zonas de la pantalla (coordenadas lógicas 1440 × 900) a las que apuntan los carteles.
 const ZONES := {
-	"roll": Rect2(1082, 681, 312, 47), "group": Rect2(375, 681, 210, 47), "to_cup": Rect2(597, 681, 157, 47),
+	"roll": Rect2(1082, 681, 312, 47), "group": Rect2(375, 681, 224, 47), "to_cup": Rect2(611, 681, 224, 47),
 	"score": Rect2(40, 681, 292, 47), "table": Rect2(712, 324, 350, 330), "cup": Rect2(1082, 324, 358, 330),
 	"groups": Rect2(366, 324, 330, 330), "notebook": Rect2(18, 18, 324, 652), "boss_hand": Rect2(560, 20, 330, 160),
 	"close": Rect2(375, 626, 236, 42), "next_hand": Rect2(725, 626, 262, 42), "choice_shop": Rect2(338, 565, 366, 56),
@@ -92,7 +92,7 @@ static func _shop() -> Dictionary:
 		note("Acá comprás mejoras con la plata que cobraste. Tenés $%d." % SHOP_CASH, "cash", "below"),
 		note("Stickers: potencian una categoría y se pegan en el termo.", "stickers", "above"),
 		note("Componentes: elementos y materiales, para uno de tus cinco dados.", "components", "left"),
-		note("Monedas: pasivas que cambian las reglas. Podés vender las tuyas arrastrándolas al maletín.", "coins", "left"),
+		note("Medallas: cambian las reglas mientras las tenés. Podés vender las tuyas arrastrándolas al maletín.", "coins", "left"),
 		note("Moneda de un uso: se gasta al usarla.", "single_use", "below")], "blocking": true, "allow": ["all"], "select": []}
 
 ## ¿La acción está permitida en este paso? "all" deja todo; sin paso (o sin notas esperadas) no se bloquea nada.

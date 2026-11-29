@@ -341,7 +341,7 @@ static func run_ui(scene, check: Callable) -> void:
 	scene.ui.get_node("CoinChoice/PackCoin_" + wanted).pressed.emit()
 	var pocket_instance: int = pocket.coin_inventory.equipped[0].instance_id
 	var blocked = scene.ui.get_node_or_null("CoinChoice/ReplaceCoin_%d" % pocket_instance)
-	check.call(blocked != null and blocked.disabled and UI.text_in(blocked, "quedarían más monedas que ranuras"), "MON8: Bolsillo aparece apagado y explica por qué no se puede sacar")
+	check.call(blocked != null and blocked.disabled and UI.text_in(blocked, "quedarían más medallas que ranuras"), "MON8: Bolsillo aparece apagado y explica por qué no se puede sacar")
 	# Paquete chico, inventario con lugar: elección directa de un solo toque.
 	var small = null
 	for seed_value in range(1, 80):

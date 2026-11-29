@@ -46,3 +46,9 @@ Capturas revisadas: test-results/stickers-categorias.png y sticker-desglose.png,
 ## Arte por nivel (TX8, 07/11/2026)
 
 Hasta el nivel 9 el sticker se dibuja como calcomanía brillante; desde el nivel 10, como medallón dorado (`StickerArt.GOLD_FROM_LEVEL`). Es solo presentación: no cambia puntos, multiplicador ni guardado. La oferta de la tienda muestra el estilo del nivel que tendrá el sticker después de comprarlo.
+
+## Siluetas «con onda» (28/11/2026)
+
+Cada categoría tiene su forma: par pastilla, trío triángulo, escalera rampa, full banderín, póker escudo y generala estrella. Se conservan el color, los dados y el cambio a borde dorado desde el nivel 10. Es solo presentación.
+
+Hojas `stickers-grande-v5.png` (celdas de 64; 52 px lógicos ocupan el rectángulo pedido y las puntas sobresalen) y `stickers-termo-v5.png` (celdas de 31, ya giradas), generadas por `py -3.13 tools/art/make_stickers_v5.py`, que comprueba que en el termo ninguna silueta pise a otra. Respecto de los lugares anteriores, el par se corre 6 px a la izquierda, el póker 6 px a la izquierda y el full 2 px a la derecha (`StickerArt.THERMOS_SPOTS`).

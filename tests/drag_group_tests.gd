@@ -21,6 +21,7 @@ static func run(scene, check: Callable) -> void:
 	check.call(combinations.any(func(item): return item.category == "Par") and combinations.any(func(item): return item.category == "Trío") and combinations.any(func(item): return item.category == "Full") and scene.game.snapshot() == before, "Drag groups: hover finds real pair/trio/full possibilities without changing state or RNG")
 	scene.toggle_die(0)
 	check.call(scene.selected.is_empty(), "Drag groups: clicking a die cannot stage it in drag mode")
+	scene.toggle_die(0)
 	scene.ui.get_node("GroupArea")._drop_data(Vector2(50, 50), {"die": 0})
 	scene.ui.get_node("GroupArea")._drop_data(Vector2(60, 50), {"die": 1})
 	check.call(scene.selected == [0, 1] and scene.game.snapshot() == before and UI.find_button(scene.ui, "Armar grupo").disabled == false, "Drag groups: dropping dice on left stages exact IDs and enables valid group without mutating gameplay")

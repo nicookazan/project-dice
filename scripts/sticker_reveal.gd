@@ -44,6 +44,7 @@ func _ready() -> void:
 		badge.level = after[items[i]]
 		badge.position = origin
 		badge.size = Vector2(144, 144)
+		badge.pivot_offset = badge.size / 2
 		add_child(badge)
 		badges.append(badge)
 		captions.append(caption("%s\nNivel %d → %d" % [Stickers.NAMES[items[i]], before.get(items[i], 0), after[items[i]]], Rect2(origin.x - 40, 495, 224, 65), 20))
@@ -110,9 +111,9 @@ func step(delta: float) -> void:
 			continue
 		var destination := origins[i]
 		if is_instance_valid(thermos):
-			destination = thermos.position + thermos.get_parent().position + Thermos.badge_hit_rect(items[i], after).position + Vector2(2, 2)
+			destination = thermos.position + thermos.get_parent().position + Thermos.badge_hit_rect(items[i], after).get_center() - badge.size / 2
 		badge.position = origins[i].lerp(destination, ease) + Vector2(0, -90 * sin(PI * flight))
-		badge.scale = Vector2.ONE * lerpf(1, 28.0 / 144.0, ease)
+		badge.scale = Vector2.ONE * lerpf(1, 42.0 / 156.0, ease)  # 3× art in flight, thermos size on landing
 		# lands with the tilt of its fixed spot, so the paste matches the sticker drawn on the thermos
 		badge.rotation = sin(PI * flight) * (0.2 if i % 2 == 0 else -0.2) + ease * Art.thermos_tilt(items[i])
 		if flight >= 1 and is_instance_valid(thermos):

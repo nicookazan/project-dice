@@ -59,7 +59,8 @@ static func rule_text(source: String, context: Dictionary) -> String:
 static func title_of(source: String, context: Dictionary) -> String:
 	var names: Callable = context.get("names", Callable())
 	var name: String = names.call(source) if names.is_valid() else source
-	if source.begins_with("coin:") or source.begins_with("consumable:"): return "Moneda · " + name
+	if source.begins_with("coin:"): return "Medalla · " + name
+	if source.begins_with("consumable:"): return "Moneda · " + name
 	return name
 
 static func term(op: String, value: float, color: String, icon: int, data: Dictionary) -> Dictionary:
@@ -102,7 +103,7 @@ static func is_flat(row: Dictionary) -> bool:
 static func title(row: Dictionary) -> String:
 	var category: String = row.get("category", "")
 	if category == LOOSE: return "SUELTOS"
-	return category.trim_prefix("Moneda · ").to_upper()
+	return category.trim_prefix("Medalla · ").trim_prefix("Moneda · ").to_upper()
 
 static func _die_terms(row: Dictionary, context: Dictionary) -> Array:
 	var additions: Array = []
