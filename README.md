@@ -50,7 +50,7 @@ El [guardado actual v6](docs/GUARDADO-Y-CONTINUAR.md) conserva campaña, progres
 - Cinco dados, selección y arrastre, reserva, grupos, bloqueo, servida y libreta.
 - Seis monedas pasivas y dos de un uso.
 - Tienda por secciones: cuatro monedas, dos componentes, dos mejoras numéricas y dos ofertas de stickers/paquetes; vaso reservado. La campaña usa precios/pesos provisionales explícitos. Comprar vacía el espacio y renovar una sección cuesta $1, $2, $3… con contador independiente por sección y visita.
-- Cinco espacios pasivos, una ranura de un uso, sin duplicados equipados.
+- Cinco espacios pasivos, dos ranuras de un uso, sin duplicados equipados.
 - $8 por victoria, $2 por mano sobrante y $1 por cada diez puntos completos de exceso, máximo $3.
 - Intereses marginales sobre saldo anterior al cobro: primeros $10 al 20%, siguientes $20 al 10%, resto al 5%; redondeo hacia abajo una vez. Deuda produce cero intereses.
 - Victoria, derrota, nueva partida y reintento con la misma semilla.

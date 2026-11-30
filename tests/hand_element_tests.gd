@@ -123,6 +123,7 @@ static func _test_mixed_lifetime(check: Callable) -> Dictionary:
 	check.call(game.score_hand() and game.last_score == preview and game.events[-1].payload.score == preview, "hand elements: preview is credited unchanged and recorded once")
 	before = game.snapshot()
 	check.call(not game.score_hand() and game.snapshot() == before, "hand elements: duplicate scoring cannot earn or consume a bonus")
+	Fixture.keep_playing(game)
 	check.call(game.next_hand(), "hand elements: second hand starts through normal transition")
 	check.call(game.dice[0].hand_effects.is_empty() and game.dice[2].hand_effects.is_empty(), "hand elements: next hand clears earth and wind")
 	check.call(game.dice[0].encounter_effects.steel_points == 6 and game.dice[2].encounter_effects.copper_multiplier == 1, "hand elements: next hand preserves steel and copper")

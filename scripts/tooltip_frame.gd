@@ -2,7 +2,14 @@ extends StyleBox
 ## Velvet fill from the case (pixel-v3, repeated 1:1 so each logical pixel stays 2×2) and native rectangular trim.
 const VELVET = preload("res://assets/art/pixel-v3/terciopelo-v3.png")
 
-func _draw(canvas_item: RID, rect: Rect2) -> void:
+## Cuánto sube el marco por encima de su rectángulo: así una ventana lleva el título adentro.
+var grow_top := 0.0
+
+func _get_draw_rect(rect: Rect2) -> Rect2:
+	return rect.grow_individual(0, grow_top, 0, 0)
+
+func _draw(canvas_item: RID, area: Rect2) -> void:
+	var rect := _get_draw_rect(area)
 	var tile := Vector2(VELVET.get_size())
 	var y := 0.0
 	while y < rect.size.y:

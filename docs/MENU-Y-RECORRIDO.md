@@ -37,7 +37,7 @@ Desde 15, Menú guarda y conserva la sesión. Abandonar partida es una acción s
 | `menu` | Nueva partida → `level_intro`; opciones o salir |
 | `level_intro` | Empezar primer encuentro → `play`; abandonar con confirmación |
 | `play` | Tirar, agrupar, reservar, usar moneda, anotar → `hand_result` o `lost` |
-| `hand_result` | Segunda mano disponible → `play`; objetivo cumplido → cerrar y cobrar |
+| `hand_result` | Sin llegar al objetivo, mano siguiente → `play`; objetivo cumplido → solo cerrar y cobrar (D24) |
 | `reward` | Cobro ya acreditado; abrir tienda una sola vez → `shop` |
 | `repair` | Elegir carcasas y ver costo/saldo; confirmar selección o continuar sin reparar |
 | `shop` | Comprar, vender, renovar; continuar únicamente al siguiente encuentro |
@@ -46,7 +46,7 @@ Desde 15, Menú guarda y conserva la sesión. Abandonar partida es una acción s
 
 El cobro es una operación atómica dentro de `close_encounter()`: no existe una fase intermedia con plata parcialmente acreditada. Si hay carcasas rotas, entra en reparación después del cobro y antes de tienda o victoria. D08 se conserva también después del jefe. Sin reparaciones pendientes, vencer al jefe llega directamente a `won` y no abre otra tienda.
 
-Si ya se alcanzó el objetivo en la primera mano, aparecen Cerrar y cobrar y Jugar segunda mano. La pantalla explica que jugar consume el premio de $2 por la mano sobrante. La recompensa se calcula con manos realmente no gastadas. Perder no acredita plata ni abre tienda. Consultar recorrido, cerrar diálogos o redibujar no vuelve a cobrar, resolver reparaciones ni generar stock.
+Si ya se alcanzó el objetivo, solo aparece Cerrar y cobrar: las manos que sobran no se juegan y pagan $2 cada una (D24, 30/11/2026). La recompensa se calcula con manos realmente no gastadas. Perder no acredita plata ni abre tienda. Consultar recorrido, cerrar diálogos o redibujar no vuelve a cobrar, resolver reparaciones ni generar stock.
 
 Generala prohibida impide agrupar cinco iguales como generala. Se pueden anotar como póker (un solo grupo por mano); no se agrupan automáticamente.
 
@@ -61,3 +61,9 @@ Generala prohibida impide agrupar cinco iguales como generala. Se pueden anotar 
 ## Límites
 
 Guardado y Continuar se completaron en 15 (D06 aplicada). Catálogos comerciales finales D01/D02/D04 siguen pendientes: las ofertas normales conservan monedas; las demás familias tienen pruebas explícitas y no se inventaron precios. Siete niveles, otros jefes y arte/audio finales quedan en sus pasos posteriores.
+
+## Saltear (D22, 30/11/2026)
+
+En la selección, «Saltear» responde contra los rivales comunes y muestra debajo el premio. Abre la fase `perk`: la ventana del premio sobre la misma selección, que no se puede dejar pendiente (se elige o se deja), y vuelve a `lobby` con el siguiente encuentro. Código: `Game.skip_encounter`, `pending_perk`, `scripts/skip_perks.gd`, `main.gd: render_perk`.
+
+**D23 (30/11/2026):** la tienda se visita una vez; `exit_shop` deja `shop_closed` hasta ganar otro encuentro y la selección muestra «Se abre después de ganar un encuentro». Donde este documento diga que se puede volver a entrar, manda esto.

@@ -234,9 +234,9 @@ static func _test_economy(check: Callable) -> void:
 	check.call(pocket.sell("odd") and pocket.sell("even") and pocket.sell("pocket") and pocket.coin_inventory.shared_capacity == 5, "C43 sells once there is room")
 	var small = Game.new(36)
 	small.passives = ["pocket_small"]
-	check.call(small.coin_inventory.consumable_capacity == 2, "C44 adds a single-use slot")
-	small.consumable = "boost"
-	check.call(Coins.can_store(small.coin_inventory, "roll"), "C44 second single-use coin fits")
+	check.call(small.coin_inventory.consumable_capacity == 3, "C44 adds a single-use slot to the two base ones")
+	for id in ["boost", "roll"]: small.coin_inventory.consumables.append(Coins.instance(id, 900 + small.coin_inventory.consumables.size()))
+	check.call(Coins.can_store(small.coin_inventory, "boost_25"), "C44 third single-use coin fits")
 
 static func _test_gems(check: Callable) -> void:
 	var seed_value := -1

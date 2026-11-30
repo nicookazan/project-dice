@@ -8,6 +8,8 @@ const MODAL := Rect2(110, 120, 1220, 660)
 const CARD_HEIGHT := 372.0
 
 static func title_for(pack: Dictionary) -> String:
+	if pack.get("size", "") == "gift_medal": return "MEDALLA DE REGALO"
+	if pack.get("size", "") == "gift_uses": return "ELEGÍ DOS MONEDAS DE UN USO"
 	return "ELEGÍ UNA MONEDA" if pack.picks == 1 else "ELEGÍ DOS MONEDAS"
 
 ## Texto de la carta cerrada de la tienda: no muestra el contenido.
@@ -34,7 +36,9 @@ static func build(host) -> Control:
 	modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	host.shop_caption(modal, title_for(pack), Rect2(32, 20, MODAL.size.x - 64, 44), 28, host.gold)
 	var left: int = pack.picks_left
-	host.shop_caption(modal, "Paquete pagado: $%d · Te %s %d %s · Saldo: %s" % [pack.paid, "falta" if left == 1 else "faltan", left, "elección" if left == 1 else "elecciones", host.money_text(game.cash)], Rect2(32, 68, MODAL.size.x - 64, 30), 17)
+	var gift: bool = game.phase == "perk"
+	var origin: String = "Premio por saltear" if gift else "Paquete pagado: $%d" % pack.paid
+	host.shop_caption(modal, "%s · Te %s %d %s · Saldo: %s" % [origin, "falta" if left == 1 else "faltan", left, "elección" if left == 1 else "elecciones", host.money_text(game.cash)], Rect2(32, 68, MODAL.size.x - 64, 30), 17)
 	var options: Array = game.coin_choice_options()
 	var replacing: String = host.coin_pack_replacing
 	var chosen_option := {}
@@ -45,10 +49,15 @@ static func build(host) -> Control:
 		replacing = ""
 	if replacing != "": _build_replacement(host, modal, pack, chosen_option)
 	else: _build_cards(host, modal, pack, options)
-	host.button(modal, "Cerrar panel", Rect2(64, MODAL.size.y - 66, MODAL.size.x - 128, 42), func():
-		host.pack_panel_open = false
+	# Una ventaja no se deja pendiente: se elige o se deja.
+	var close_text: String = "Cerrar panel" if not gift else ("Dejarla" if pack.picks == 1 else "Dejar lo que falta")
+	var close: Button = host.button(modal, close_text, Rect2(64, MODAL.size.y - 66, MODAL.size.x - 128, 42), func():
 		host.coin_pack_replacing = ""
-		host.render())
+		if gift: host.act(host.game.skip_perk)
+		else:
+			host.pack_panel_open = false
+			host.render())
+	close.name = "PackClose"
 	return modal
 
 static func _build_cards(host, modal: Control, pack: Dictionary, options: Array) -> void:
@@ -113,7 +122,8 @@ static func _build_replacement(host, modal: Control, pack: Dictionary, option: D
 		else:
 			var reason: Label = host.label(row, block_reason(instance, pack), Vector2(80, 34), 12, Color("c6ac88"), width - 90)
 			reason.size.y = 46
-	var back: Button = host.button(modal, "Volver a las monedas del paquete", Rect2(64, MODAL.size.y - 118, MODAL.size.x - 128, 42), func():
+	var back_text := "Volver a la medalla" if pack.size == "gift_medal" else "Volver a las monedas del paquete"
+	var back: Button = host.button(modal, back_text, Rect2(64, MODAL.size.y - 118, MODAL.size.x - 128, 42), func():
 		host.coin_pack_replacing = ""
 		host.render())
 	back.name = "ReplaceBack"

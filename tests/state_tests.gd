@@ -119,6 +119,7 @@ static func _test_two_hands_and_encounter(check: Callable) -> Dictionary:
 	check.call(preview.total == 43, "state: steel and fire apply while numeric upgrades to four do not affect sixes")
 	game.score_hand()
 	var first: Dictionary = {"hand": game.hand, "score": game.last_score.total, "ids": [0, 1, 2, 3, 4], "die": game.dice[0].duplicate(true)}
+	Fixture.keep_playing(game)
 	check.call(game.next_hand(), "state: controlled example starts its second hand")
 	check.call(game.dice.size() == 5 and game.groups.is_empty() and game.rolls_left == 3 and game.rolls_made == 0, "state: new hand resets groups and throw budget")
 	var reset := true

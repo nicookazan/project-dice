@@ -4,11 +4,12 @@ const Game = preload("res://scripts/game.gd")
 const Rules = preload("res://scripts/rules.gd")
 const Coins = preload("res://scripts/coins.gd")
 const CoinEffects = preload("res://scripts/coin_effects.gd")
+const SkipPerks = preload("res://scripts/skip_perks.gd")
 const Shop = preload("res://scripts/shop.gd")
 const Stickers = preload("res://scripts/stickers.gd")
 const Numbers = preload("res://scripts/number_upgrades.gd")
 const Purchases = preload("res://scripts/purchases.gd")
-const PHASES = ["level_intro", "play", "hand_result", "reward", "repair", "bonus", "lobby", "shop", "purchase_target", "sticker_choice", "coin_choice", "won", "lost"]
+const PHASES = ["level_intro", "play", "hand_result", "reward", "repair", "bonus", "perk", "lobby", "shop", "purchase_target", "sticker_choice", "coin_choice", "won", "lost"]
 const BossRules = preload("res://scripts/boss_rules.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 
@@ -31,9 +32,11 @@ static func plain(value: Variant, depth := 0) -> bool:
 
 ## Recompensa pendiente: una sola oferta (jefe) o las opciones del rival con la elegida (o vacía).
 static func reward(pending: Dictionary, stickers: Dictionary) -> bool:
-	if pending.get("section") not in ["numbers", "components"] or not pending.get("target") is Dictionary or pending.get("source") not in ["rival", "boss"] or not pending.get("offer") is Dictionary: return false
+	if pending.get("section") not in ["numbers", "components"] or not pending.get("target") is Dictionary or pending.get("source") not in ["rival", "boss", "skip"] or not pending.get("offer") is Dictionary: return false
+	var skip: bool = pending.source == "skip"
+	if skip and (not pending.get("picks_left") is int or pending.picks_left < 1 or pending.picks_left > SkipPerks.DICE_PICKS or not pending.has("choices")): return false
 	if not pending.has("choices"): return Purchases.valid_offer(pending.section, pending.offer, stickers)
-	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > 2: return false
+	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > (SkipPerks.DICE_OPTIONS if skip else 2): return false
 	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer(pending.section, choice, stickers)): return false
 	return pending.offer.is_empty() or pending.offer in pending.choices
 
@@ -85,8 +88,13 @@ static func validate(data: Variant) -> String:
 	if not Campaign.valid_progress(g): return "progreso de campaña inconsistente"
 	if g.hand_mult_bonus < 0 or g.hand_mult_bonus > 1000 or g.hand_points_bonus < 0 or g.hand_points_bonus > 1000000 or g.visit_discount < 0.0 or g.visit_discount > 0.9: return "bonos de moneda fuera de rango"
 	if g.once_coins_seen.size() > 100 or not g.once_coins_seen.all(func(id): return id is String and Coins.DATA.has(id)): return "monedas de una vez inválidas"
-	if (g.phase == "coin_choice") != (not g.pending_coin_pack.is_empty()): return "paquete de monedas pendiente inconsistente"
-	if (g.phase == "bonus" and g.pending_reward.is_empty()) or (not g.pending_reward.is_empty() and g.phase not in ["reward", "repair", "bonus"]): return "recompensa pendiente inconsistente"
+	var perk: String = str(g.pending_perk.get("kind", ""))
+	if (g.phase == "perk") != (not g.pending_perk.is_empty()) or (g.phase == "perk" and not SkipPerks.WEIGHTS.has(perk)): return "ventaja pendiente inconsistente"
+	var coin_perk: bool = g.phase == "perk" and SkipPerks.COIN_PACKS.has(perk)
+	if (g.phase == "coin_choice" or coin_perk) != (not g.pending_coin_pack.is_empty()): return "paquete de monedas pendiente inconsistente"
+	if perk == "dice" and g.pending_reward.get("source") != "skip": return "mejoras de ventaja faltantes"
+	if perk == "stickers" and (g.pending_sticker_pack.get("source") != "skip" or not g.pending_sticker_pack.get("items") is Array or Stickers.offer("choose_one", g.pending_sticker_pack.items, 0, g.sticker_catalog).is_empty() or not g.pending_perk.get("step") is int): return "paquete de ventaja inválido"
+	if (g.phase == "bonus" and g.pending_reward.is_empty()) or (not g.pending_reward.is_empty() and g.phase not in ["reward", "repair", "bonus"] and not (perk == "dice" and g.pending_reward.get("source") == "skip")): return "recompensa pendiente inconsistente"
 	if not g.pending_reward.is_empty() and not reward(g.pending_reward, g.sticker_catalog): return "recompensa inválida"
 	if not BossRules.valid_state(g.boss_rule, g.boss_state, BossRules.has_power(g.level_encounters[g.rival].kind)): return "estado del jefe inválido"
 	for key in ["event_sequence", "coin_instance_sequence", "shop_offer_sequence", "sticker_offer_sequence"]:
@@ -165,11 +173,16 @@ static func validate(data: Variant) -> String:
 	var hand_limit: int = Game.hand_limit_of(g.passives, g.boss_rule, BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active, g.boss_state, g.hand)
 	if g.phase in ["play", "hand_result", "lost"] and g.hand > hand_limit: return "mano fuera del límite"
 	if not g.last_score.is_empty() and not score(g.last_score): return "resultado incompleto"
-	if g.phase in ["hand_result", "reward", "repair", "lobby", "won", "lost"] and g.last_score.is_empty(): return "falta resultado anotado"
-	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"] and g.points < g.level_encounters[g.rival].target: return "cobro sin objetivo cumplido"
+	var skipped: bool = g.level_encounters[g.rival].id in g.skipped_encounters
+	if not g.skipped_encounters.all(func(id): return id is String and (g.campaign.is_empty() or id in g.completed_encounters)): return "salteados inconsistentes"
+	if skipped and (g.level_encounters[g.rival].kind != "normal" or g.phase not in ["perk", "lobby", "shop", "purchase_target", "sticker_choice", "coin_choice"] or g.points != 0 or not g.payout.is_empty()): return "encuentro salteado inconsistente"
+	if g.phase == "perk" and not skipped: return "ventaja sin encuentro salteado"
+	if g.shop_closed and g.phase not in ["perk", "lobby"]: return "tienda cerrada fuera de lugar"
+	if g.phase in ["hand_result", "reward", "repair", "lobby", "won", "lost"] and not skipped and g.last_score.is_empty(): return "falta resultado anotado"
+	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"] and not skipped and g.points < g.level_encounters[g.rival].target: return "cobro sin objetivo cumplido"
 	var has_next: bool = g.rival + 1 < g.level_encounters.size() or (not g.campaign.is_empty() and g.level_index + 1 < g.campaign.size())
-	if (g.phase == "won" and has_next) or (g.phase in ["reward", "bonus", "lobby"] and not has_next) or (g.phase == "lost" and (g.hand != hand_limit or g.points >= g.level_encounters[g.rival].target)): return "final inconsistente"
-	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"]:
+	if (g.phase == "won" and has_next) or (g.phase in ["reward", "bonus", "perk", "lobby"] and not has_next) or (g.phase == "lost" and (g.hand != hand_limit or g.points >= g.level_encounters[g.rival].target)): return "final inconsistente"
+	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"] and not skipped:
 		for key in ["base", "hands", "excess", "interest", "total"]:
 			if not g.payout.get(key) is int: return "cobro incompleto"
 	if not g.shop_state.is_empty():
@@ -202,7 +215,7 @@ static func validate(data: Variant) -> String:
 		if Stickers.offer("choose_one", p.items, p.paid, g.sticker_catalog).is_empty(): return "candidatos de paquete inválidos"
 		var receipts: Dictionary = g.purchase_receipts if p.get("source") == "shop" else g.sticker_offers
 		if not receipts.get(p.offer_id) is Dictionary: return "paquete sin recibo"
-	if g.phase == "coin_choice":
+	if g.phase == "coin_choice" or coin_perk:
 		var c: Dictionary = g.pending_coin_pack
 		if c.size() != 8 or c.get("size") not in Shop.COIN_PACK_SIZES or not c.get("offer_id") is String or not c.get("paid") is int or not c.get("items") is Array or not c.get("received") is Array or not c.get("received_instances") is Array or not c.get("picks") is int or not c.get("picks_left") is int: return "paquete de monedas pendiente inválido"
 		if c.picks != Shop.COIN_PACK_SIZES[c.size].picks or c.picks_left < 1 or c.picks_left > c.picks or c.received.size() + c.picks_left != c.picks or c.received_instances.size() != c.received.size(): return "elecciones del paquete inconsistentes"
@@ -210,7 +223,7 @@ static func validate(data: Variant) -> String:
 		for id in c.received:
 			if id not in c.items: return "moneda recibida fuera del paquete"
 		var bought = g.purchase_receipts.get(c.offer_id)
-		if not bought is Dictionary or bought.get("offer", {}).get("kind") != "coin_pack": return "paquete de monedas sin recibo"
+		if not coin_perk and (not bought is Dictionary or bought.get("offer", {}).get("kind") != "coin_pack"): return "paquete de monedas sin recibo"
 	if g.phase == "repair":
 		var r: Dictionary = g.repair_resolution
 		if r.get("status") != "pending" or not ids(r.get("available_ids")) or r.available_ids.is_empty() or r.get("next_phase") not in ["reward", "won"]: return "reparación pendiente inválida"

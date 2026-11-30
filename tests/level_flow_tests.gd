@@ -140,29 +140,39 @@ static func run(scene, check: Callable) -> Dictionary:
 	check.call(scene.game.phase == "menu", "Flow: confirm abandon returns to menu")
 	scene.start_new_run(92)
 	scene.game.begin_level()
+	scene.show_dice_gallery()
+	scene.detail.hide()
+	scene.present_detail("Ficha corta", "Una línea.", true)
+	var short_size: Vector2i = scene.detail.size
+	var shaded: bool = scene.get_node("DetailShade").visible
+	scene.detail.hide()
+	check.call(short_size.x < 700 and short_size.y < 420 and shaded and not scene.get_node("DetailShade").visible and scene.detail.get_ok_button().text == "Cerrar", "Flow: a short sheet keeps its own size after a big one, darkens the table and closes with «Cerrar» (%s)" % str(short_size))
 	scene._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	check.call(scene.confirmation.visible and scene.pending_navigation == "quit", "Flow: window close protects active run too")
+	var popup = scene.confirmation
+	var frame: Control = popup.find_child("ConfirmFrame", true, false)
+	var inside: bool = Rect2(Vector2.ZERO, Vector2(1440, 900)).encloses(Rect2(frame.position, frame.size))
+	check.call(popup.title == "¿Salir del juego?" and "¿Salir" not in popup.dialog_text and inside and popup.get_ok_button().get_rect().end.y < frame.size.y and popup.find_child("Shade", true, false).mouse_filter == Control.MOUSE_FILTER_STOP, "Flow: the exit window asks once, fits its buttons and blocks the table")
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	popup._input(escape)
+	check.call(not popup.visible and scene.pending_navigation == "" and scene.game.phase != "menu", "Flow: Escape cancels the exit window")
+	scene._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	scene.confirmation.get_cancel_button().pressed.emit()
 
-	# Target already met: spending the extra hand removes exactly the unused-hand prize.
-	var early = Game.new(5)
-	Fixture.set_values(early, [6, 6, 6, 6, 5])
-	early.form_group([0, 1, 2, 3])
-	early.score_hand()
+	# Con el objetivo alcanzado en la primera mano el encuentro se termina (D24): solo queda cobrar.
 	var late = Game.new(5)
 	Fixture.set_values(late, [6, 6, 6, 6, 5])
 	late.form_group([0, 1, 2, 3])
 	late.score_hand()
 	scene.game = late
 	scene.render()
-	check.call(UI.find_button(scene.ui, "Cerrar y cobrar") != null and UI.find_button(scene.ui, "Jugar segunda mano") != null and UI.text_in(scene.ui, "$2"), "Flow: achieved target offers cash out or explicit extra-hand cost")
-	early.close_encounter()
-	click(scene, "Jugar segunda mano")
-	Fixture.set_values(late, [1, 2, 2, 4, 6])
-	scene.render()
-	click(scene, "ANOTAR MANO")
+	check.call(late.points >= late.target() and UI.find_button(scene.ui, "Cerrar y cobrar") != null and UI.find_button(scene.ui, "Jugar segunda mano") == null, "Flow: achieved target only offers to cash out")
+	var won: Dictionary = late.snapshot()
+	check.call(not late.next_hand() and late.snapshot() == won, "Flow: a won encounter cannot start another hand")
 	click(scene, "Cerrar y cobrar")
-	check.call(early.payout.hands == 2 and late.payout.hands == 0 and late.hand == 2, "Flow: optional extra hand consumes actual unused-hand reward")
+	check.call(late.phase == "reward" and late.hand == 1 and late.payout.hands == 2, "Flow: winning on the first hand pays the unused one")
 	before = late.snapshot()
 	check.call(not late.close_encounter() and not late.score_hand() and late.snapshot() == before, "Flow: leaving score cannot repeat score or payout")
 	click(scene, "Ir a la tienda →")

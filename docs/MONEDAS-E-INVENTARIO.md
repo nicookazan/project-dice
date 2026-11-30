@@ -78,3 +78,5 @@ La forma y el color dicen el grupo, el borde de metal la rareza (cobre común, p
 | Plata, tienda y bolsillos | Bolsa ocre | C19, C21, C43–C45, C54, C58 |
 
 Arte: `medallas-v1.png`, celdas de 32 × 36 px lógicos en el orden de `Coins.DATA` (`CoinArt.MEDAL_IDS`), generada por `py -3.13 tools/art/make_medallas_v1.py` desde `tools/art/bocetos-formas/` (`medallas.py`, `glifos.py`). **Sumar una medalla** pide su fila en `Coins.DATA`, su dibujo en `glifos.py`, su grupo en `medallas.py`, su id en `MEDAL_IDS` y volver a generar la hoja; la suite falla si falta. Se dibujan a escala entera: 2× en el inventario y 3× en el maletín y en Colecciones.
+
+**D22 (30/11/2026):** las monedas de un uso tienen **dos ranuras base** (`Coins.BASE_CONSUMABLE`); Bolsillo chico suma la tercera. Donde este documento diga una sola ranura, manda esto. La medalla y las monedas que se ganan al saltear usan los tamaños `gift_medal` y `gift_uses` del paquete, que no se venden.

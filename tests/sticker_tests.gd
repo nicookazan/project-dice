@@ -60,6 +60,7 @@ static func _test_scoring(check: Callable) -> Dictionary:
 	score = game.preview()
 	game.score_hand()
 	check.call(game.last_score == score and game.history[0].score == score, "stickers: committed score exactly matches pure preview")
+	Fixture.keep_playing(game)
 	game.next_hand()
 	check.call(game.cup.stickers.trio == 2, "stickers: levels persist between hands")
 	Fixture.set_values(game, [4, 4, 1, 2, 3])

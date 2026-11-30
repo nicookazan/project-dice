@@ -36,7 +36,7 @@ static func run(scene, check: Callable) -> void:
 	scene.profiles_enabled = false
 	_payout(scene, check)
 	_lobby(scene, check)
-	_shop_reentry(check)
+	_shop_visit(check)
 	_flow_rules(check)
 	_menu(scene, check)
 	_boss_help(scene, check)
@@ -128,7 +128,7 @@ static func _lobby(scene, check: Callable) -> void:
 	var shop = scene.ui.find_child("OpenShop", true, false)
 	var skip = scene.ui.find_child("Skip", true, false)
 	check.call(play != null and play.text == "Jugar contra el siguiente rival" and not play.disabled, "Selección: «Jugar contra el siguiente rival» habilitado")
-	check.call(skip != null and skip.disabled and shop != null and not shop.disabled, "Selección: «Saltear» en gris y la tienda abierta después de ganar")
+	check.call(skip != null and not skip.disabled and shop != null and not shop.disabled and scene.ui.find_child("SkipPerk", true, false) != null, "Selección: «Saltear» muestra su premio y la tienda queda abierta después de ganar")
 	check.call(UI.text_in(scene.ui, "%d PUNTOS" % scene.game.level_encounters[1].target) and UI.text_in(scene.ui, "Rival 2/3"), "Selección: objetivo y rival del próximo encuentro")
 	check.call(scene.ui.find_child("LobbyOptions", true, false) != null and UI.find_button(scene.ui, "Abandonar partida") != null and scene.ui.find_child("PlayerNotebook", true, false) == null and UI.find_button(scene.ui, "Menú") == null and UI.find_button(scene.ui, "TIRAR (3)") == null, "Selección: Opciones y Abandonar donde iba la libreta, sin botonera ni Menú")
 	check.call(scene.ui.find_child("BarProp_flag", true, false) == null and scene.ui.find_child("BarProp_soda_left", true, false) == null and scene.background.quiet and scene.background.copa_hits.all(func(hit): return not hit.visible), "Selección: bandera, sifones y estrellas no responden")
@@ -145,21 +145,25 @@ static func _lobby(scene, check: Callable) -> void:
 	scene.ui.find_child("PlayNext", true, false).pressed.emit()
 	check.call(scene.game.phase == "play" and scene.game.rival == 0, "Selección: Jugar arranca el primer encuentro")
 
-## La tienda se puede abrir varias veces entre dos encuentros sin volver a sortear nada.
-static func _shop_reentry(check: Callable) -> void:
+## D23: la tienda se visita una vez; al salir queda cerrada hasta ganar otro encuentro.
+static func _shop_visit(check: Callable) -> void:
 	var game = reward_game()
 	game.cash = 50
 	past_reward(game)
 	check.call(game.open_shop() and game.phase == "shop", "Tienda: se abre desde la selección")
-	check.call(game.refresh_shop("coins"), "Tienda: renovar una sección")
-	var stock: Dictionary = game.shop_state.duplicate(true)
-	var rng_after: int = game.rng.state
-	var prices: Dictionary = game.reroll_prices.duplicate()
-	var cash: int = game.cash
-	check.call(game.exit_shop() and game.phase == "lobby" and game.rival == 0, "Tienda: salir vuelve a la selección sin avanzar")
-	check.call(game.open_shop() and game.shop_state == stock and game.rng.state == rng_after and game.reroll_prices == prices and game.cash == cash, "Tienda: volver a entrar conserva stock, precios de renovación y azar")
-	game.exit_shop()
-	check.call(game.play_next() and game.phase == "play" and game.rival == 1 and game.shop_state.is_empty(), "Tienda: el stock se descarta al jugar el siguiente encuentro")
+	check.call(game.refresh_shop("coins") and game.exit_shop() and game.phase == "lobby" and game.rival == 0, "Tienda: salir vuelve a la selección sin avanzar")
+	var after: Dictionary = game.snapshot()
+	check.call(game.shop_closed and not game.shop_available() and not game.open_shop() and game.snapshot() == after, "Tienda: después de salir no se vuelve a entrar ni cambia nada")
+	var service = Store.new("res://test-results/encounter-choice/closed-" + str(Time.get_ticks_usec()) + ".json")
+	check.call(service.start(SaveTests.payload(game)).ok and service.restore_game(service.inspect().data).shop_closed, "Tienda: «Continuar partida» no la reabre")
+	check.call(game.play_next() and game.phase == "play" and game.rival == 1 and game.shop_state.is_empty() and not game.shop_closed, "Tienda: el stock se descarta al jugar el siguiente encuentro")
+	game.roll()
+	game.points = game.target()
+	game.score_hand()
+	game.close_encounter()
+	if game.phase == "repair": game.resolve_repairs([])
+	past_reward(game)
+	check.call(game.phase == "lobby" and game.shop_available() and game.open_shop(), "Tienda: al ganar otro encuentro vuelve a abrirse")
 	var direct = reward_game()
 	check.call(direct.open_shop() and direct.leave_shop() and direct.phase == "play" and direct.rival == 1, "Tienda: el camino directo (abrir desde el cobro y salir al encuentro) sigue andando")
 
@@ -213,7 +217,7 @@ static func _flow_rules(check: Callable) -> void:
 			past_reward(boss)
 			boss.play_next()
 	check.call(boss.phase == "reward" and boss.rival == 2 and past_reward(boss) and boss.phase == "shop" and not boss.shop_state.is_empty(), "Flujo: después del jefe, Continuar entra sí o sí a la tienda")
-	check.call(boss.exit_shop() and boss.phase == "lobby" and boss.lobby_next_index() == -1 and boss.shop_available() and EncounterLobby.next_encounter(boss).line.begins_with("Nivel 2 · Rival 1/3"), "Flujo: al salir de esa tienda, la selección anuncia el primer rival del nivel siguiente")
+	check.call(boss.exit_shop() and boss.phase == "lobby" and boss.lobby_next_index() == -1 and not boss.shop_available() and EncounterLobby.next_encounter(boss).line.begins_with("Nivel 2 · Rival 1/3"), "Flujo: al salir de esa tienda, la selección anuncia el primer rival del nivel siguiente")
 	check.call(boss.play_next() and boss.level_index == 1 and boss.rival == 0 and boss.phase == "play", "Flujo: desde ahí se juega el primer encuentro del nivel siguiente")
 
 ## PS2: menú sobre el paño izquierdo, sin mano, con elección de modo, tutorial y Colecciones en el paño del medio.

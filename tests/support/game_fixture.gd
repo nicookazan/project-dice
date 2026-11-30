@@ -7,6 +7,10 @@ const Rules = preload("res://scripts/rules.gd")
 class RepeatGame extends "res://scripts/game.gd":
 	func scored_categories() -> Array: return []
 
+## Para probar la mano siguiente aunque la primera ya alcanzara: al llegar al objetivo el encuentro se termina (D24).
+static func keep_playing(game) -> void:
+	game.level_encounters[game.rival].target = game.points + 1
+
 static func group(ids: Array, category: String) -> Dictionary:
 	return {"ids": ids, "category": category, "locked": false}
 

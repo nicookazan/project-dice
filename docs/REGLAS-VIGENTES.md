@@ -2,6 +2,12 @@
 
 Fecha: 25 de octubre de 2026. Este documento guía la implementación; no afirma que todos los sistemas estén programados. El estado comprobado está en [DESARROLLO.md](DESARROLLO.md).
 
+**Actualización del 30/11/2026 (D24):** al anotar una mano que alcanza el objetivo, **el encuentro se termina**: no se juegan las manos que sobran, solo se cobra.
+
+**Actualización del 30/11/2026 (D23):** la tienda se visita **una sola vez** entre dos encuentros: al salir queda cerrada hasta ganar otro rival o jefe (vale también para la mano con el maletín y no la reabre «Continuar partida»). Reemplaza el «se entra y se sale las veces que se quiera» de D20.
+
+**Actualización del 30/11/2026 (D22):** los dos rivales de cada nivel se pueden **saltear** a cambio de una ventaja al azar, anunciada antes de decidir ([Saltear](#saltear-rivales-d22-30112026-a-prueba)). Las monedas de un uso pasan a tener **dos ranuras**.
+
 **Actualización del 30/11/2026 (D21):** **un solo grupo por mano** y **ninguna categoría se anota dos veces contra el mismo rival** (rivales, jefes y La Semilla; la cuenta se limpia con el rival siguiente). La Sonda prohíbe el grupo más anotado de la partida y El Vendedor Ambulante (antes El Chamuyero), el segundo. La recompensa de un rival ofrece una mejora de número y un cambio de cara al azar, y se elige una.
 
 **Actualización del 28/11/2026:** las monedas pasivas pasan a llamarse **medallas** (se equipan y quedan); **monedas** son solo las de un uso. Cambia el nombre y el arte, no las reglas ([MONEDAS-E-INVENTARIO](MONEDAS-E-INVENTARIO.md)). Donde este documento diga «moneda pasiva», es una medalla.
@@ -48,7 +54,7 @@ El nivel 8/CMD, otros vasos, logros, rescates, activas con cooldown, ferromagnet
 - El grupo sin bloquear puede desarmarse; el bloqueado no puede ampliarse ni convertirse.
 - Anotar termina la mano y acredita todos los puntos juntos. Los sobrantes forman un único grupo sin combinación.
 - Servida requiere anotar después de la primera tirada sin ningún relanzamiento, aunque se haya conservado un grupo.
-- Los puntos se acumulan dentro del encuentro. Alcanzado el objetivo, se puede cerrar o usar la mano restante.
+- Los puntos se acumulan dentro del encuentro. Alcanzado el objetivo, el encuentro termina y se cobra (D24); cada mano sin usar paga $2.
 - Sin objetivo al agotar manos, termina la partida.
 - La previsión debe coincidir con el cobro; lápiz antes de anotar y tinta azul después.
 
@@ -114,7 +120,7 @@ Comprar un reemplazo descarta el componente anterior de esa familia sin reintegr
 
 Seis pasivas: full, escalera, generala y póker añaden +1 al multiplicador de su categoría; pares e impares añaden +2 puntos a cada dado correspondiente, incluidos sobrantes.
 
-Dos monedas de un uso: impulso añade +3 a resultados 1 o 3 durante el encuentro; tirada extra añade una oportunidad a la mano actual. Se consumen antes de anotar, no en tienda para efectos diferidos. Cinco espacios pasivos y una ranura de un uso. El catálogo de la demo no permite duplicados.
+Dos monedas de un uso: impulso añade +3 a resultados 1 o 3 durante el encuentro; tirada extra añade una oportunidad a la mano actual. Se consumen antes de anotar, no en tienda para efectos diferidos. Cinco espacios pasivos y dos ranuras de un uso (D22; antes una). El catálogo de la demo no permite duplicados.
 
 Valores iniciales del nivel corto: $8 por victoria; $2 por mano sin usar; $1 cada diez puntos completos de exceso con máximo $3. Intereses sobre saldo previo al cobro: primeros $10 al 20%, siguientes $20 al 10%, resto al 5%; redondeo hacia abajo una vez. Saldo negativo produce cero intereses. Se cobra una sola vez al cerrar.
 
@@ -153,3 +159,13 @@ Después del cobro, cada encuentro ganado (menos el último de la versión) da u
 - **Jefe (también el guardián):** una gema (esmeralda, zafiro, rubí o diamante, al azar), que va al dado que se elija.
 
 Se puede **tomar** o **dejar**. El sorteo usa un azar propio (semilla de la partida, nivel y encuentro): no cambia los dados ni la tienda y es el mismo al recargar. Ni las gemas ni las mejoras de número ni los cambios de cara se venden en la tienda: solo salen como recompensa. No hay recompensas en el tutorial ni en partidas sin tablas de balance. Código: `Game.pending_reward`, `_draw_reward`, `choose_reward`, `take_reward`, `skip_reward`; ventana: `main.gd: render_reward_choice`.
+
+## Saltear rivales (D22, 30/11/2026, a prueba)
+
+En la selección de encuentro, «Saltear» está disponible contra los dos rivales de cada nivel (no contra jefes, La Semilla ni en el tutorial). Debajo se lee el premio, sorteado para ese rival con pesos iguales; es el mismo al recargar y no cambia por lo que se compre.
+
+- **Se pierde:** el cobro, la recompensa del rival y la visita nueva a la tienda. Una visita ganada y todavía sin usar se conserva; sin ella (o si ya saliste de la tienda), queda cerrada hasta ganar un encuentro.
+- **Premios:** +$10 · dos paquetes de stickers (se elige 1 de 3 en cada uno) · una medalla al azar (sin lugar, reemplaza a una propia) · 2 monedas de un uso entre 5 · 2 mejoras de dados entre 5 (mejoras de número y cambios de cara, al menos una de cada una).
+- Todo se puede dejar. El rival salteado figura como «Salteado» en el recorrido y no hace avanzar las medallas que cuentan encuentros ganados.
+
+Montos y pesos provisionales (`scripts/skip_perks.gd`).

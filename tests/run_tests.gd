@@ -48,6 +48,7 @@ const PartidaTextoTests = preload("res://tests/partida_texto_tests.gd")
 const CoinDragTests = preload("res://tests/coin_drag_tests.gd")
 const GlobalNumbersTests = preload("res://tests/global_numbers_tests.gd")
 const EncounterChoiceTests = preload("res://tests/encounter_choice_tests.gd")
+const SkipTests = preload("res://tests/skip_tests.gd")
 const PurchaseTests = preload("res://tests/purchase_tests.gd")
 const ShopTests = preload("res://tests/shop_tests.gd")
 const CoinTests = preload("res://tests/coin_tests.gd")
@@ -227,7 +228,10 @@ func _initialize() -> void:
 		check(run.refresh_shop() and run.cash == wallet - 3 and run.renewal_price("coins") == 3, "second renewal two")
 		check(run.offers[0] not in run.passives, "owned passives excluded without duplicate enabler")
 		Fixture.set_coin_offer(run, 1, "roll")
-		check(not run.buy(1), "occupied consumable slot blocks purchase")
+		var spare := preload("res://scripts/coins.gd").instance("boost_25", 9000) # Llena la segunda ranura, solo para esta consulta.
+		while run.coin_inventory.consumables.size() < run.coin_inventory.consumable_capacity: run.coin_inventory.consumables.append(spare)
+		check(not run.buy(1), "occupied consumable slots block purchase")
+		while spare in run.coin_inventory.consumables: run.coin_inventory.consumables.erase(spare)
 		check(run.leave_shop(), "leave shop")
 	check(run.phase == "won", "boss win ends prototype")
 	run.restart(123)
@@ -566,6 +570,7 @@ func _initialize() -> void:
 	CoinDragTests.run(scene, check)
 	GlobalNumbersTests.run(scene, check)
 	EncounterChoiceTests.run(scene, check)
+	SkipTests.run(scene, check)
 	for state in ["play", "hand_result", "reward", "shop", "won", "lost"]:
 		scene.game.phase = state
 		scene.game.last_score = {"total": 0, "rows": [], "served": false}
