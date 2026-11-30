@@ -12,8 +12,8 @@ static func _icon(id: String) -> CoinArt:
 
 static func run(check: Callable) -> void:
 	_medals(check)
-	# vendor_gift (C58) es posterior a la hoja de fichas y solo existe como medalla.
-	var expected: Array = Coins.DATA.keys().filter(func(id): return id != "vendor_gift")
+	# Desde vendor_gift (C58) las pasivas son posteriores a la hoja de fichas y solo existen como medalla.
+	var expected: Array = Coins.DATA.keys().filter(func(id): return CoinArt.on_chip_sheet(id))
 	expected.append_array(["pack_small", "pack_large"])
 	check.call(CoinArt.ALL_IDS == expected, "TX9: ALL_IDS sigue el orden de Coins.DATA más los dos paquetes (%d ids)" % CoinArt.ALL_IDS.size())
 	var seen: Dictionary = {}

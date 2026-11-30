@@ -6,9 +6,10 @@ extends TextureRect
 ## - Las de un uso y los paquetes siguen como ficha esmaltada (TX9, D17): coins-v4.png, celdas de 32 × 32
 ##   (tools/art/make_coins_v4.py). ALL_IDS es el orden de esa hoja, que conserva las celdas viejas de las pasivas.
 ## Una prueba compara los dos órdenes con Coins.DATA: una moneda nueva hace fallar la suite hasta que tenga celda.
+## Desde C58 las pasivas solo existen como medalla: la hoja de fichas tiene las de un uso y las pasivas C01–C57.
 const SHEET = preload("res://assets/art/pixel-v3/coins-v4.png")
 const COLUMNS := 11
-const ROWS := 7
+const ROWS := 8
 const ALL_IDS = [
 	"full", "straight", "generala", "poker", "even", "odd", "pair_mult", "twopair_mult", "trio_mult", "pair_pts",
 	"twopair_pts", "trio_pts", "straight_pts", "full_pts", "poker_pts", "generala_pts", "flat_mult", "spent", "gold",
@@ -18,7 +19,8 @@ const ALL_IDS = [
 	"tempered_gem", "jeweler", "veteran", "accumulated", "streak", "bosshunter", "reserve_roll", "collector",
 	"level_veteran", "served", "leftovers", "extra_hand", "boost", "roll", "boost_25", "boost_36", "double_mult",
 	"free_renewal_use", "repair_gem", "free_reroll_use", "mult_plus2", "points_bag", "two_rolls", "quick_cash",
-	"visit_discount", "repair_all", "even_boost", "reroll_all", "flip_die", "boss_shield", "pack_small", "pack_large"]
+	"visit_discount", "repair_all", "even_boost", "reroll_all", "flip_die", "boss_shield", "downpour", "clod", "file_up", "tip",
+	"infusion", "lent_sticker", "wild_once", "double_or_nothing", "set_six", "second_chance", "pack_small", "pack_large"]
 const MEDAL_SHEET = preload("res://assets/art/pixel-v3/medallas-v1.png")
 const MEDAL_COLUMNS := 10
 const MEDAL_CELL := Vector2(32, 36)
@@ -29,10 +31,18 @@ const MEDAL_IDS = [
 	"pair_double", "num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "sixes", "first_roll", "unused_rolls",
 	"last_roll", "second_hand", "thermos", "collection", "interest", "pocket", "pocket_small", "discount",
 	"tempered_gem", "jeweler", "veteran", "accumulated", "streak", "bosshunter", "reserve_roll", "collector",
-	"level_veteran", "served", "leftovers", "extra_hand", "vendor_gift"]
+	"level_veteran", "served", "leftovers", "extra_hand", "vendor_gift", "fire_brazier", "water_sudestada", "earth_terruno",
+	"wind_pampero", "electric_storm", "iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "aces", "lucky_number", "long_brew",
+	"yerba", "fans", "counterpower", "on_credit", "all_or_nothing", "napa", "eternal_brewer", "full_moon", "the_house", "orbit",
+	"instant", "all_seeing_eye", "icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
 const Coins = preload("res://scripts/coins.gd")
-const TINTS = {"common": Color("b9864a"), "rare": Color("6e9bd1"), "epic": Color("a76bd4"), "legendary": Color("e0b13c")}
+const TINTS = {"common": Color("b9864a"), "rare": Color("6e9bd1"), "epic": Color("a76bd4"), "legendary": Color("e0b13c"), "iconic": Color("8fd0f0")}
 var coin_id := "full"
+
+## La moneda tiene celda en la hoja de fichas (coins-v4.png).
+static func on_chip_sheet(id: String) -> bool:
+	var code: String = Coins.DATA.get(id, {}).get("code", "")
+	return code.begins_with("U") or (code.begins_with("C") and int(code.substr(1)) <= 57)
 
 static func is_medal(id: String) -> bool:
 	return id in MEDAL_IDS

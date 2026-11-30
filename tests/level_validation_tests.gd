@@ -222,7 +222,7 @@ static func run(scene, check: Callable) -> Dictionary:
 		if scene.game.phase == "repair":
 			reload_ui(scene, check, "mixed equipment optional repairs")
 			Flow.click(scene, "Continuar sin reparar")
-	_test_score_matrix(scene, check)
+	await _test_score_matrix(scene, check)
 	var mismatches: Array = comparisons.filter(func(row): return not row.matches)
 	check.call(mismatches.is_empty(), "Integral: zero preview/credited mismatches across catalog scenarios")
 	scene.profiles_enabled = false
@@ -231,6 +231,8 @@ static func run(scene, check: Callable) -> Dictionary:
 	scene.session_started = false
 	return {"date": "2026-10-26", "profile": Profile.ID, "routes": routes, "comparisons": comparisons, "mismatches": mismatches, "human_playtest": "pending", "balance_approved": false}
 
+## Deja pasar un cuadro entre casos: cada render libera la interfaz anterior con queue_free y, sin cuadros, el catálogo
+## entero (115 monedas desde el 30/11/2026) acumula cientos de interfaces en memoria.
 static func _test_score_matrix(scene, check: Callable) -> void:
 	var cases: Array = []
 	for id in Coins.catalog(): cases.append({"kind": "coin", "id": id})
@@ -279,6 +281,7 @@ static func _test_score_matrix(scene, check: Callable) -> void:
 			scene.render()
 			reload_ui(scene, check, "catalog " + entry.id)
 			annotate(scene, check, "%s %s face %d" % [entry.kind, entry.id, face])
+			await scene.get_tree().process_frame
 
 ## The shop catalog decides which coins a bot can buy, so a fixed seed is not guaranteed to win
 ## forever. The route is fixed input (no injected dice, stock or cash): the first candidate seed
@@ -300,7 +303,7 @@ static func winning_route(scene, profile: bool, check: Callable) -> Dictionary:
 	var result: Dictionary = {}
 	var failures: Array = []
 	var used := -1
-	for seed_value in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
+	for seed_value in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] + range(11, 31):
 		failures = []
 		used = seed_value
 		result = natural_run(scene, seed_value, profile, "won", func(ok: bool, message: String): if not ok: failures.append(message))

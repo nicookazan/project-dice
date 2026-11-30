@@ -239,7 +239,8 @@ static func run(scene, check: Callable) -> Dictionary:
 
 	# Fixed regression seed, generated dice and stock; repeat exclusively via UI controls.
 	# Semilla 18 desde el 25/11/2026: la tienda cambió de forma (de un uso aparte, tres monedas, sin paquete) y con ella el sorteo.
-	var seed_value := 18
+	# Semilla 2 desde el 30/11/2026: la segunda tanda de medallas y monedas cambia el sorteo de la tienda.
+	var seed_value := 2
 	var natural = Game.new(seed_value)
 	var expected: Array = play_run(natural)
 	check.call(natural.phase == "won", "Flow: ordinary generated dice and shop permit completing the level")

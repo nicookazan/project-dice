@@ -270,10 +270,14 @@ func present_detail(title: String, text: String, compact := false) -> void:
 	detail_body.scroll_to_line(0)
 	detail.popup_centered(Vector2i(540, 290) if compact else Vector2i(820, 560))
 
-## Voltear dado: primer toque en la moneda elige el modo, segundo toque lo cancela; la moneda se gasta al elegir el dado.
+## Monedas que eligen un dado (Voltear dado, Lima, Infusión, Al seis): primer toque en la moneda elige el modo, segundo toque
+## lo cancela; la moneda se gasta al elegir el dado.
 func start_flip(slot: int) -> void:
 	flip_slot = -1 if flip_slot == slot else slot
-	if flip_slot >= 0: game.message = "Voltear dado: elegí un dado suelto ya tirado. Tocá la moneda de nuevo para cancelar."
+	if flip_slot >= 0:
+		var stored: String = game.coin_inventory.consumables[slot].coin_id
+		var which := "elegí un dado sin elemento" if Coins.effects(stored)[0].kind == "use_add_element" else "elegí un dado suelto ya tirado"
+		game.message = "%s: %s. Tocá la moneda de nuevo para cancelar." % [Coins.definition(stored).name, which]
 	render()
 
 func toggle_die(index: int) -> void:
@@ -1904,6 +1908,13 @@ func coin_state_text(instance: Dictionary) -> String:
 		"accumulated": return "+%d puntos acumulados\n" % (state.hands * 3)
 		"streak": return "+%s mult de racha\n" % number(state.streak * 0.5)
 		"bosshunter": return "+%d mult acumulado\n" % state.bosses
+		"lucky_number": return "Número de este encuentro: %d\n" % game.lucky_number()
+		"instant": return "Tiradas guardadas: %d\n" % state.saved
+		"yerba":
+			var parts: Array = []
+			for id in Stickers.CATEGORIES:
+				if int(state[id]) > 0: parts.append("%s %d/3" % [Stickers.NAMES[id], int(state[id])])
+			return ("Avance: " + ", ".join(parts) + "\n") if not parts.is_empty() else ""
 	return ""
 
 ## TX10: the element emblem animates with the same switches as the rest of the motion (reduced motion, speed, flashes).

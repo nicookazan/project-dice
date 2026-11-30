@@ -6,6 +6,8 @@ Fecha: 25 de octubre de 2026. Este documento guía la implementación; no afirma
 
 **Actualización del 30/11/2026 (D23):** la tienda se visita **una sola vez** entre dos encuentros: al salir queda cerrada hasta ganar otro rival o jefe (vale también para la mano con el maletín y no la reabre «Continuar partida»). Reemplaza el «se entra y se sale las veces que se quiera» de D20.
 
+**Actualización del 30/11/2026 (tema 1):** 29 medallas nuevas (C59–C87: 17 entre comunes, raras y épicas, 7 legendarias y 5 **icónicas**, rareza nueva con como mucho una equipada) y 10 monedas de un uso (U19–U28). Todas salen en la tienda desde el inicio. Detalle en [monedas nuevas](MONEDAS-NUEVAS.md#segunda-tanda-29-medallas-y-10-monedas-de-un-uso-30-de-noviembre-de-2026).
+
 **Actualización del 30/11/2026 (D22):** los dos rivales de cada nivel se pueden **saltear** a cambio de una ventaja al azar, anunciada antes de decidir ([Saltear](#saltear-rivales-d22-30112026-a-prueba)). Las monedas de un uso pasan a tener **dos ranuras**.
 
 **Actualización del 30/11/2026 (D21):** **un solo grupo por mano** y **ninguna categoría se anota dos veces contra el mismo rival** (rivales, jefes y La Semilla; la cuenta se limpia con el rival siguiente). La Sonda prohíbe el grupo más anotado de la partida y El Vendedor Ambulante (antes El Chamuyero), el segundo. La recompensa de un rival ofrece una mejora de número y un cambio de cara al azar, y se elige una.

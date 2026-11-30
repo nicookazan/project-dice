@@ -28,7 +28,9 @@ GOLD7 = ramp("2e1508", "5c300c", "96601a", "c98f24", "ecbc42", "ffe07a", "fff8c8
 SILVER7 = ramp("1c2038", "3a4058", "5e667e", "868fa6", "aeb8c8", "d8dfe8", "ffffff")
 COPPER7 = ramp("2a0e10", "54200f", "86391a", "b25c2a", "d8854a", "f2ae74", "ffdcb0")
 VIOLET7 = ramp("1a0c34", "381a66", "5a2c96", "8048c4", "a874e0", "d0a8f4", "f6e8ff")
-RIMS = {"common": COPPER7, "rare": SILVER7, "epic": VIOLET7, "legendary": GOLD7}
+# Icónicas (30/11/2026): plata celeste, como el cielo de la bandera.
+CELESTE7 = ramp("0c2440", "1c4a78", "3478b0", "5aa4d8", "8ccaf0", "c4e6fa", "ffffff")
+RIMS = {"common": COPPER7, "rare": SILVER7, "epic": VIOLET7, "legendary": GOLD7, "iconic": CELESTE7}
 # Campos de esmalte: colores que ya viven en el juego (paño, capitoné, fieltro del vaso, bordó del maletín).
 ENAMEL = {
     "bordo": ramp("2c0812", "5a1024", "8c1c2e", "b23040", "d85a60"),

@@ -97,6 +97,10 @@ var hand_points_bonus := 0
 var visit_discount := 0.0
 ## Escudo de jefe: suspende el poder del jefe durante la mano actual.
 var boss_shield_active := false
+## Monedas de un uso que valen como regla durante la mano actual (Coins.HAND_FLAGS). Se limpian al empezar la mano.
+var hand_flags: Array = []
+## Manos de más en este encuentro (Segunda oportunidad, U28). Se limpia al empezar el encuentro.
+var bonus_hands := 0
 ## Monedas "una vez por partida" que ya aparecieron en una oferta.
 var once_coins_seen: Array = []
 ## Paquete de monedas pagado y pendiente de elegir (vacío si no hay).
@@ -206,8 +210,12 @@ func _start_encounter() -> void:
 	shop_closed = false
 	purchase_receipts = {}
 	last_purchase_result = {}
+	bonus_hands = 0
 	for die in dice:
 		DiceState.reset_encounter(die)
+	# Instante (C81): las tiradas guardadas no pasan de un encuentro a otro.
+	for item in coin_inventory.equipped:
+		if item.coin_id == "instant": item.state.saved = 0
 	_refresh_boss_state()
 	start_hand()
 
@@ -219,6 +227,11 @@ func start_hand() -> void:
 	var active := _active_passives()
 	rolls_left = BASE_ROLLS + int(CoinEffects.sum_of(active, "extra_rolls"))
 	if hand == 1: rolls_left += int(CoinEffects.sum_of(active, "extra_rolls_first"))
+	# Instante (C81): suma las tiradas que sobraron en la mano anterior de este encuentro.
+	for item in coin_inventory.equipped:
+		if item.coin_id == "instant":
+			if "instant" in active: rolls_left += int(item.state.saved)
+			item.state.saved = 0
 	rolls_made = 0
 	double_mult = false
 	hand_mult_bonus = 0
@@ -226,9 +239,18 @@ func start_hand() -> void:
 	boss_shield_active = false
 	free_reroll_tokens = 0
 	free_reroll_used = false
+	hand_flags = []
 	groups = []
+	# Pampero (C62) y Quebracho (C67): viento y madera conservan lo acumulado entre manos del mismo encuentro.
+	var rules := CoinEffects.rules(active)
+	var kept: Dictionary = {}
+	if hand > 1:
+		for die in dice:
+			if rules.get("wind_keeps", false) and die.get("element", "") == "wind" and die.hand_effects.has("wind_multiplier"): kept[die.id] = {"wind_multiplier": die.hand_effects.wind_multiplier}
+			if rules.get("wood_keeps", false) and die.get("material", "") == "wood" and die.hand_effects.has("wood_points"): kept[die.id] = {"wood_points": die.hand_effects.wood_points}
 	for die in dice:
 		DiceState.reset_hand(die)
+		if kept.has(die.id): die.hand_effects.merge(kept[die.id])
 	if is_boss() and boss_state.has("die"): boss_state.die = BossRules.draw_hand_die(boss_rule, run_seed, level_index, rival, hand)
 	message = "Primera tirada: los cinco dados están en el vaso."
 
@@ -249,6 +271,7 @@ func snapshot() -> Dictionary:
 		"free_reroll_used": free_reroll_used, "free_renewals": free_renewals,
 		"hand_mult_bonus": hand_mult_bonus, "hand_points_bonus": hand_points_bonus, "visit_discount": visit_discount,
 		"boss_shield_active": boss_shield_active, "once_coins_seen": once_coins_seen, "pending_coin_pack": pending_coin_pack,
+		"hand_flags": hand_flags, "bonus_hands": bonus_hands,
 		"offers": offers, "reroll_prices": reroll_prices,
 		"last_score": last_score, "payout": payout, "history": history,
 		"message": message, "events": events, "event_sequence": event_sequence,
@@ -275,7 +298,9 @@ func _after_roll(event: Dictionary) -> void:
 		for id in ["steel", "copper"]:
 			if BossRules.suspended(boss_context(), "material", id): suspended_materials.append(id)
 		Materials.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, suspended_materials)
-		Elements.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids)
+		# Terruño (C61) suma a la ganancia de la tierra y Terrón (U20) la duplica.
+		var earth_bonus := CoinEffects.sum_of(_active_passives(), "earth_gain")
+		Elements.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, earth_bonus, 2.0 if "earth_double" in hand_flags else 1.0)
 
 func _breakage_roll() -> float:
 	return rng.randf()
@@ -286,17 +311,31 @@ func _active_passives() -> Array:
 	return passives.filter(func(id): return not BossRules.suspended(context, "coin", id))
 
 func active_rules() -> Dictionary:
-	return CoinEffects.rules(_active_passives())
+	var result := CoinEffects.rules(_active_passives())
+	for flag in hand_flags: result[flag] = true
+	return result
 
 ## Manos del encuentro: 2 más las de Mano extra (C52) si el jefe no la suspende. No depende de la fase,
 ## así que vale también al perder y al validar un guardado.
-static func hand_limit_of(passive_ids: Array, rule: Dictionary, boss_active: bool, state: Dictionary, current_hand: int) -> int:
+## `bonus`: manos de más del encuentro (Segunda oportunidad, U28).
+static func hand_limit_of(passive_ids: Array, rule: Dictionary, boss_active: bool, state: Dictionary, current_hand: int, bonus := 0) -> int:
 	var context := BossRules.context(rule, boss_active, state, current_hand)
 	var active: Array = passive_ids.filter(func(id): return not BossRules.suspended(context, "coin", id))
-	return BASE_HANDS + int(CoinEffects.sum_of(active, "extra_hands"))
+	return BASE_HANDS + int(CoinEffects.sum_of(active, "extra_hands")) + bonus
 
 func hand_limit() -> int:
-	return hand_limit_of(passives, boss_rule, boss_power_on(), boss_state, hand)
+	return hand_limit_of(passives, boss_rule, boss_power_on(), boss_state, hand, bonus_hands)
+
+## Contrapoder (C73): en la primera mano del encuentro el poder del jefe queda apagado, salvo que el jefe suspenda la medalla.
+static func counterpower_of(passive_ids: Array, rule: Dictionary, state: Dictionary, current_hand: int) -> bool:
+	if current_hand != 1 or "counterpower" not in passive_ids: return false
+	return not BossRules.suspended(BossRules.context(rule, true, state, current_hand), "coin", "counterpower")
+
+## Número de la suerte (C69): uno del 1 al 6 por encuentro, con un generador aparte (no toca el azar principal).
+func lucky_number() -> int:
+	var generator := RandomNumberGenerator.new()
+	generator.seed = ("%d:%d:%d:suerte" % [run_seed, level_index, rival]).hash()
+	return generator.randi_range(1, 6)
 
 ## One builder for preview and scoring, so both always agree. It only reads state.
 func coin_context() -> Dictionary:
@@ -306,7 +345,8 @@ func coin_context() -> Dictionary:
 		"equipped_count": coin_inventory.equipped.size(), "sticker_total": sticker_total,
 		"states": Coins.state_of(coin_inventory.equipped), "double_mult": double_mult,
 		"hand_mult_bonus": hand_mult_bonus, "hand_points_bonus": hand_points_bonus,
-		"scored_categories": scored_categories()}
+		"scored_categories": scored_categories(), "boss": is_boss(), "lucky_number": lucky_number(),
+		"run_categories": category_counts.keys(), "hand_flags": hand_flags.duplicate()}
 
 ## Categorías anotadas en las manos anteriores contra este rival: no se pueden volver a anotar (30/11/2026). Sale del
 ## historial del encuentro, así que se limpia sola con el rival siguiente.
@@ -394,7 +434,7 @@ func thermos_stolen() -> bool:
 ## El poder del jefe está en juego: hay jefe y el Escudo (U14) no lo apaga en esta mano.
 ## Toda consulta al poder (`boss_rule`) pasa por acá; la memoria del jefe entre manos no.
 func boss_power_on() -> bool:
-	return is_boss() and not boss_shield_active
+	return is_boss() and not boss_shield_active and not counterpower_of(passives, boss_rule, boss_state, hand)
 
 func boss_context() -> Dictionary:
 	return BossRules.context(boss_rule, boss_power_on() and phase in ["play", "hand_result"], boss_state, hand)
@@ -694,7 +734,7 @@ func form_group(ids: Array) -> bool:
 	if cat.is_empty():
 		message = "La selección exacta no forma una combinación. Podés dejarla como sobrantes."
 		return false
-	if BossRules.forbidden(boss_context(), cat):
+	if Rules.forbids(boss_context(), cat, rules):
 		message = BossRules.forbid_message(boss_context(), cat)
 		return false
 	if cat in taken:
@@ -794,6 +834,8 @@ func score_hand() -> bool:
 		if not row.get("ids", []).is_empty() and row.category != "Sin combinación": combined = true
 	Coins.advance(coin_inventory.equipped, "hand_scored")
 	Coins.advance(coin_inventory.equipped, "hand_combo" if combined else "hand_plain")
+	_after_coin_hand(last_score)
+	hand_flags = []
 	double_mult = false
 	hand_mult_bonus = 0
 	hand_points_bonus = 0
@@ -804,6 +846,29 @@ func score_hand() -> bool:
 		impulses = []
 		message = "Se terminaron las manos. El azar se queda con esta."
 	return true
+
+## Medallas de la segunda tanda que actúan al anotar: Fiado cobra, Yerba hace crecer el sticker e Instante guarda las tiradas.
+func _after_coin_hand(score: Dictionary) -> void:
+	var active := _active_passives()
+	var cost := int(CoinEffects.sum_of(active, "hand_cost"))
+	if cost > 0: cash -= mini(cost, maxi(cash, 0))
+	var combo := "Sin combinación"
+	for row in score.rows:
+		if not row.get("ids", []).is_empty() and row.category != "Sin combinación": combo = row.category
+	for item in coin_inventory.equipped:
+		if item.coin_id not in active: continue
+		if item.coin_id == "instant": item.state.saved = rolls_left
+		for effect in Coins.effects(item.coin_id):
+			if effect.kind != "sticker_growth" or thermos_stolen(): continue
+			var sticker := Rules.sticker_for(combo)
+			if combo == "Sin combinación" or sticker == "" or not Stickers.defined(sticker, sticker_catalog): continue
+			item.state[sticker] = int(item.state[sticker]) + 1
+			if int(item.state[sticker]) < int(effect.every): continue
+			item.state[sticker] = 0
+			var grown := Stickers.increased(cup.stickers, [sticker], sticker_catalog)
+			if grown.valid:
+				cup.stickers = grown.levels
+				message = "Yerba: el sticker de %s subió al nivel %d." % [Stickers.NAMES[sticker], int(cup.stickers[sticker])]
 
 ## Impuesto al kiosco: $2 por anotación, sin dejar saldo negativo por el cobro.
 func _collect_kiosk_tax() -> void:
@@ -828,7 +893,7 @@ func close_encounter() -> bool:
 	if not campaign.is_empty() and is_boss(): base_reward = Campaign.candidate(campaign[level_index], selected_bosses[str(level_index)]).base_reward
 	payout = Rules.reward(cash, points, target(), hand_limit() - hand, base_reward)
 	# Cobrador (C54): suma aparte del cobro base, solo si el jefe no la suspende (el cierre ocurre en hand_result).
-	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash"))
+	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash")) + CoinEffects.cash_per_die(_active_passives(), dice)
 	if collected > 0:
 		payout["coins"] = collected
 		payout.total += collected
@@ -1528,6 +1593,37 @@ func use_consumable(index: int = 0, target: int = -1) -> bool:
 		"use_free_reroll":
 			free_reroll_tokens += 1
 			message = "Relanzo libre: tu próximo relanzo de un solo dado no gasta tirada."
+		"use_hand_flag":
+			if phase != "play" or effect.flag in hand_flags: return false
+			hand_flags.append(effect.flag)
+			message = "%s activa en esta mano." % data.name
+		"use_face_up", "use_set_face":
+			if target < 0 or target >= dice.size() or rolls_made == 0 or is_grouped(target) or target == fixed_die():
+				message = "Elegí un dado suelto, ya tirado y no fijado por un jefe."
+				return false
+			var chosen: Dictionary = dice[target]
+			var wanted: int = mini(int(chosen.value) + 1, 6) if effect.kind == "use_face_up" else int(effect.amount)
+			if wanted == int(chosen.value) or not chosen.faces.has(wanted):
+				message = "Ese dado no tiene una cara con %d." % wanted if wanted != int(chosen.value) else "Ese dado ya muestra %d." % wanted
+				return false
+			chosen.face_index = chosen.faces.find(wanted)
+			chosen.value = wanted
+			message = "Dado %d: pasó a %d." % [target + 1, wanted]
+		"use_add_element":
+			if target < 0 or target >= dice.size() or dice[target].get("element", "") != "":
+				message = "Elegí un dado que todavía no tenga elemento."
+				return false
+			var names: Array = Elements.CATALOG.keys()
+			names.sort()
+			dice[target].element = names[rng.randi_range(0, names.size() - 1)]
+			message = "Dado %d: ganó %s." % [target + 1, Elements.CATALOG[dice[target].element].name]
+		"use_cash_per_medal":
+			cash += int(effect.amount) * coin_inventory.equipped.size()
+			message = "Propina: +$%d." % (int(effect.amount) * coin_inventory.equipped.size())
+		"use_extra_hand":
+			if phase != "play": return false
+			bonus_hands += int(effect.amount)
+			message = "Segunda oportunidad: tenés una mano más en este encuentro."
 		_: return false
 	coin_inventory.consumables.remove_at(index)
 	return true

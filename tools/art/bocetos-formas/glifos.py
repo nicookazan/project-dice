@@ -1061,3 +1061,440 @@ def _(g):
     g.rect(1, 5, 11, 10, "n")
     g.rect(1, 7, 11, 1, "o")
     g.text(3, 8, "+1", "#")
+
+
+# --------------------------------------------------------------------------------------------- segunda tanda (30/11/2026)
+# Solo juego B (insignias): elementos y materiales puntuales, números, stickers, jefes, riesgo, legendarias e icónicas.
+def centered(g, rows, dy=0):
+    """Pega `rows` centrado en la grilla (las filas se completan a lo ancho de la más larga)."""
+    w = max(len(r) for r in rows)
+    rows = [r.ljust(w, ".") for r in rows]
+    g.art((g.w - w) // 2, (g.h - len(rows)) // 2 + dy, rows)
+
+
+@glyph(B, "fire_brazier")
+def _(g):
+    centered(g, [
+        "......r......",
+        ".....rr......",
+        ".....rrr.....",
+        "....rrrr..r..",
+        "...rrrrr..rr.",
+        "...rrrnrr.rr.",
+        "..rrrnnrrrrr.",
+        "..rrnnnnrrrr.",
+        ".rrrnnynnrrr.",
+        ".rrnnyyynnrr.",
+        ".rrnyyyyynrr.",
+        ".rrnyywyynrr.",
+        "..rnyyyyynr..",
+        "..rrnnyynrr..",
+        "...rrnnnrr...",
+        "....rrrrr...."])
+
+
+@glyph(B, "water_sudestada")
+def _(g):
+    centered(g, [
+        "......b......",
+        ".....bbb.....",
+        "....bbbbb....",
+        "...bwbbbbb...",
+        "..bwbbbbbbb..",
+        "..bbbbbbbbb..",
+        "..bbbbbbbbb..",
+        "...bbbbbbb...",
+        "....bbbbb....",
+        ".............",
+        "##..###..###.",
+        "..##...##...#",
+        ".............",
+        "##..###..###.",
+        "..##...##...#"])
+
+
+@glyph(B, "earth_terruno")
+def _(g):
+    centered(g, [
+        "....g...g....",
+        "...ggg.ggg...",
+        "....gg.gg....",
+        "......g......",
+        "...nnngnnn...",
+        ".nnnnnnnnnnn.",
+        "nnnynnnnnnonn",
+        "nnnnnnnnnnnnn",
+        "nnonnnnnynnnn",
+        "nnnnnnnnnnnnn",
+        ".nnnnnonnnnn.",
+        "..nnnnnnnnn.."])
+
+
+@glyph(B, "wind_pampero")
+def _(g):
+    centered(g, [
+        "...sssss.........",
+        "..s.....s........",
+        "........s........",
+        "sssssssss........",
+        ".................",
+        "...sssssssssss...",
+        "..............s..",
+        "..........s...s..",
+        "...........sss...",
+        ".................",
+        "ssssssssss.......",
+        "..........s......",
+        "......s...s......",
+        ".......sss......."])
+
+
+@glyph(B, "electric_storm")
+def _(g):
+    centered(g, [
+        "....####.......",
+        "..##w######....",
+        ".###########...",
+        "##############.",
+        ".#############.",
+        "...yyyy........",
+        "..yyyy.........",
+        ".yyyyyyy.......",
+        "....yyy..yyyy..",
+        "...yyy..yyyy...",
+        "..yy...yyyyyyy.",
+        ".y........yyy..",
+        ".........yyy...",
+        "........yy.....",
+        ".......y......."])
+
+
+@glyph(B, "iron_forge")
+def _(g):
+    centered(g, [
+        "......y..y.......",
+        ".......yy........",
+        "sssssssssssss....",
+        "swsssssssssssssss",
+        ".sssssssssssssss.",
+        "..ssssssssssss...",
+        ".....ssssss......",
+        ".....ssssss......",
+        ".....ssssss......",
+        "....ssssssss.....",
+        "..ssssssssssss...",
+        "..ssssssssssss..."])
+
+
+@glyph(B, "copper_wire")
+def _(g):
+    centered(g, [
+        "n..............",
+        ".n.............",
+        "..nnnnnnnnnnn..",
+        ".nwn.......nnn.",
+        "..nnnnnnnnnnn..",
+        ".nnn.......nnn.",
+        "..nnnnnnnnnnn..",
+        ".nnn.......nnn.",
+        "..nnnnnnnnnnn..",
+        ".nnn.......nnn.",
+        "..nnnnnnnnnnn..",
+        ".............n.",
+        "..............n"])
+
+
+@glyph(B, "gold_fever")
+def _(g):
+    centered(g, [
+        "..........w....",
+        ".........www...",
+        "..........w....",
+        "...yyyyy.......",
+        "..yyyyyyyy.....",
+        ".yywyyyyyyy....",
+        ".ywyyyyyyyyy...",
+        "yyyyyyyyyyyyy..",
+        "yyyyyyyyoyyyyy.",
+        ".yyyyyyyyyyyy..",
+        "..yyyyyyyyyy...",
+        "....yyyyyy....."])
+
+
+@glyph(B, "wood_quebracho")
+def _(g):
+    g.disc(8.5, 8.5, 7.9, "n")
+    g.ring(8.5, 8.5, 5.0, 5.9, "#")
+    g.ring(8.5, 8.5, 2.3, 3.2, "#")
+    g.set(8, 8, "o")
+    g.line(9, 9, 15, 14, "o")
+
+
+@glyph(B, "aces")
+def _(g):
+    centered(g, [
+        "..y...y...y..",
+        "..yy.yyy.yy..",
+        "..yyyyyyyyy..",
+        "..yyyyyyyyy..",
+        ".............",
+        "....rrrrr....",
+        "...rrrrrrr...",
+        "..rrwrrrrrr..",
+        "..rwrrrrrrr..",
+        "..rrrrrrrrr..",
+        "..rrrrrrrrr..",
+        "...rrrrrrr...",
+        "....rrrrr...."])
+
+
+@glyph(B, "lucky_number")
+def _(g):
+    for cx, cy in ((5.0, 5.0), (12.0, 5.0), (5.0, 12.0), (12.0, 12.0)):
+        g.disc(cx, cy, 4.1, "g")
+    g.disc(8.5, 8.5, 2.0, "y")
+    g.set(3, 3, "w")
+
+
+@glyph(B, "full_moon")
+def _(g):
+    g.disc(8.5, 8.5, 7.9, "y")
+    for x, y in ((5, 5), (10, 4), (11, 10), (6, 11), (8, 8)):
+        g.set(x, y, "n")
+        g.set(x + 1, y, "n")
+    g.set(4, 3, "w")
+    g.set(3, 4, "w")
+
+
+@glyph(B, "long_brew")
+def _(g):
+    centered(g, [
+        "...........s.",
+        "..........s..",
+        ".........s...",
+        "...nnnnnysn..",
+        "..nggggggsgn.",
+        "..nnnnnnnnnn.",
+        ".nnwnnnnnnnnn",
+        ".nwnnnnnnnnnn",
+        ".nnnnnnnnnnnn",
+        "..nnnnnnnnnn.",
+        "...nnnnnnnn..",
+        ".....nnnn...."])
+
+
+@glyph(B, "yerba")
+def _(g):
+    centered(g, [
+        ".......g.........",
+        "......ggg........",
+        ".....ggwgg..gg...",
+        ".....gggggggggg..",
+        "......ggg.ggwg...",
+        "...gg..g.........",
+        "..gwgg.g..ggg....",
+        ".ggggggg.ggggg...",
+        "..gggg.gggggg....",
+        ".......g.........",
+        ".......g........."])
+
+
+@glyph(B, "eternal_brewer")
+def _(g):
+    centered(g, [
+        "....rr.....",
+        "..oooooo...",
+        "ssyyyyyy...",
+        "s.#wssss...",
+        "s.#wssss...",
+        "s.#wssss...",
+        "s.#wssss...",
+        "..#wssss...",
+        "..yyyyyy...",
+        "..oooooo...",
+        "...........",
+        ".yy...yy...",
+        "y..y.y..y..",
+        "y...y...y..",
+        ".yy...yy..."])
+
+
+@glyph(B, "fans")
+def _(g):
+    centered(g, [
+        "s.............s",
+        ".s...........s.",
+        "..s.........s..",
+        "...#########...",
+        "..###########..",
+        "..bbbbbbbbbbb..",
+        "..###########..",
+        "..bbbbbbbbbbb..",
+        "..###########..",
+        "..bbbbbbbbbbb..",
+        "...#########...",
+        "....yyyyyyy...."])
+
+
+@glyph(B, "counterpower")
+def _(g):
+    g.ring(8.5, 8.5, 6.4, 8.4, "r")
+    g.art(5, 4, [".#.#.#.", ".#.#.#.", "##.#.#.", "#######", "#######", ".#####.", "..###.."])
+    g.line(3, 3, 13, 13, "r", 2)
+
+
+@glyph(B, "on_credit")
+def _(g):
+    centered(g, [
+        ".###########.",
+        "s###########.",
+        ".#ooooooo###.",
+        "s###########.",
+        ".#ooooo##rr#.",
+        "s#######rrrr.",
+        ".#ooooo#rr##.",
+        "s########rr#.",
+        ".#ooo##rrrr#.",
+        "s#######rr##.",
+        ".###########.",
+        ".###########."])
+
+
+@glyph(B, "all_or_nothing")
+def _(g):
+    g.disc(8.5, 8.5, 7.9, "y")
+    for y in range(g.h):
+        for x in range(9, g.w):
+            if g.g[y][x] == "y":
+                g.set(x, y, "o")
+    g.ring(8.5, 8.5, 6.6, 7.9, "#")
+    g.set(4, 4, "w")
+
+
+@glyph(B, "the_house")
+def _(g):
+    g.disc(8.5, 8.5, 7.9, "r")
+    g.ring(8.5, 8.5, 4.2, 5.3, "#")
+    for a in range(0, 360, 60):
+        x = 8.5 + math.cos(math.radians(a)) * 6.8
+        y = 8.5 + math.sin(math.radians(a)) * 6.8
+        g.rect(int(x) - 1, int(y) - 1, 2, 2, "#")
+    g.disc(8.5, 8.5, 2.3, "y")
+
+
+@glyph(B, "napa")
+def _(g):
+    centered(g, [
+        "....y...y....",
+        ".....y.y.....",
+        "......y......",
+        "..rrrr#rrrr..",
+        ".rrrrr#rrrrr.",
+        ".rwrrr#rrrrr.",
+        ".rrrrr#rrrrr.",
+        ".#####y#####.",
+        ".rrrrr#rrrrr.",
+        ".rrrrr#rrrrr.",
+        ".rrrrr#rrrrr.",
+        "..rrrr#rrrr.."])
+
+
+@glyph(B, "orbit")
+def _(g):
+    centered(g, [
+        "..............sss",
+        "............ss...",
+        "......nnnnnsn....",
+        "....nnwnnnsnnn...",
+        "...nnwnnnsnnnnn..",
+        "...nnnnnsnnnnnn..",
+        "...nnnnsnnnnnnn..",
+        "...nnnsnnnnnnnn..",
+        "....nsnnnnnnnn...",
+        "...s..nnnnnnn....",
+        ".ss..............",
+        "s................"])
+
+
+@glyph(B, "instant")
+def _(g):
+    centered(g, [
+        "yyyyyyyyyyy",
+        ".s.......s.",
+        ".s#######s.",
+        "..s#####s..",
+        "...s###s...",
+        "....s#s....",
+        ".....s.....",
+        "....s.s....",
+        "...s..#s...",
+        "..s..###s..",
+        ".s.#######s",
+        ".s#######s.",
+        "yyyyyyyyyyy"])
+
+
+@glyph(B, "all_seeing_eye")
+def _(g):
+    poly(g, [(8.5, 0.5), (16.6, 15.5), (0.4, 15.5)], "y")
+    g.art(4, 8, ["..#####..", ".##ooo##.", "##oo#oo##", ".##ooo##.", "..#####.."])
+
+
+@glyph(B, "icon_debut")
+def _(g):
+    star(g, 8.5, 9.0, 8.8, 3.8, "y")
+    g.text(7, 6, "1", "o")
+
+
+@glyph(B, "icon_elements")
+def _(g):
+    centered(g, [
+        "...r.........b...",
+        "..rr........bbb..",
+        "..rrr......bbbbb.",
+        ".rrnrr.....bwbbb.",
+        ".rnnnr....bbbbbbb",
+        "rrnynnr...bbbbbbb",
+        "rnyyynr...bbbbbbb",
+        "rnyyynr....bbbbb.",
+        ".rnnnr......bbb..",
+        "..rrr............"])
+
+
+@glyph(B, "icon_materials")
+def _(g):
+    centered(g, [
+        "...sssssss.......",
+        "..swsssssss......",
+        ".sssssssssss.....",
+        "sssssssssssss....",
+        ".......nnnnnnn...",
+        "......nwnnnnnnn..",
+        ".....nnnnnnnnnnn.",
+        "....nnnnnnnnnnnnn"])
+
+
+@glyph(B, "icon_electrician")
+def _(g):
+    centered(g, [
+        "........yyy..",
+        ".......yyy...",
+        "......yyyyy..",
+        "........yy...",
+        ".......yy....",
+        "......y......",
+        "..s...s......",
+        "..s...s......",
+        ".sssssss.....",
+        ".swsssss.....",
+        ".sssssss.....",
+        "..sssss......",
+        "....s........",
+        "....s........"])
+
+
+@glyph(B, "icon_mixed")
+def _(g):
+    for (cx, cy), c in zip(((5.0, 5.0), (12.0, 5.0), (5.0, 12.0), (12.0, 12.0)), "rbgy"):
+        g.disc(cx, cy, 3.6, c)
+    g.disc(8.5, 8.5, 2.2, "s")

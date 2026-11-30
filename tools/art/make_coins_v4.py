@@ -195,12 +195,167 @@ EMBLEMS = dict(mf.EMBLEMS)
 EMBLEMS.update(EXISTING)
 
 
+# ---------------------------------------------------------------- segunda tanda (30/11/2026): diez monedas de un uso nuevas
+def padded(rows):
+    w = max(len(r) for r in rows)
+    return from_rows([r.ljust(w, ".") for r in rows])
+
+
+def e_downpour():  # Chaparrón: nube con lluvia
+    return padded([
+        "......####.........",
+        "....########.......",
+        "...##########.###..",
+        "..##################",
+        ".###################",
+        "..#################.",
+        "...................",
+        "..#...#...#...#....",
+        ".#...#...#...#.....",
+        "...................",
+        "....#...#...#...#..",
+        "...#...#...#...#...",
+        "...................",
+        "..#...#...#...#....",
+        ".#...#...#...#....."])
+
+
+def e_clod():  # Terrón: terrón con un brote
+    return padded([
+        "......#...#......",
+        ".....###.###.....",
+        "......##.##......",
+        "........#........",
+        "....#########....",
+        "..#############..",
+        ".######o########.",
+        "################o",
+        "####o############",
+        "#########o#######",
+        ".###############.",
+        "..#####o#######..",
+        "....#########...."])
+
+
+def e_file_up():  # Lima: dado con flecha hacia arriba
+    m = M(19, 19)
+    m.rect(0, 8, 11, 11)
+    m.rect(2, 10, 2, 2, "o")
+    m.rect(7, 15, 2, 2, "o")
+    m.rect(14, 4, 3, 15)
+    m.poly([(10.5, 6), (15.5, 0), (20.5, 6)])
+    return m
+
+
+def e_tip():  # Propina: moneda con signo $
+    m = M(19, 19)
+    m.disc(9.5, 9.5, 9.4)
+    m.disc(9.5, 9.5, 7.4, "o")
+    m.disc(9.5, 9.5, 6.4)
+    for y, row in enumerate([".#.", "###", "#..", "###", "..#", "###", ".#."]):
+        for x, v in enumerate(row):
+            if v == "#":
+                m.set(8 + x, 6 + y, "o")
+    return m
+
+
+def e_infusion():  # Infusión: taza con vapor
+    return padded([
+        "....#...#...#......",
+        "...#...#...#.......",
+        "....#...#...#......",
+        ".....#...#...#.....",
+        "...................",
+        "###############....",
+        "###############.###",
+        "#ooooooooooooo##..#",
+        "###############..#.",
+        "###############.#..",
+        ".#############.##..",
+        "..###########......",
+        "...#########.......",
+        ".################..",
+        "..##############..."])
+
+
+def e_lent_sticker():  # Sticker prestado: sticker con la punta levantada y +1
+    return padded([
+        "##########.........",
+        "##########.........",
+        "##oooooo##.........",
+        "##o####o##.........",
+        "##o####o##.........",
+        "##oooooo##....#....",
+        "##########....#....",
+        "#######o#...#####..",
+        "######o##.....#....",
+        "#####o##......#....",
+        "#####oo...........",
+        "..................."])
+
+
+def e_wild_once():  # Comodín de un uso: dado con signo de pregunta
+    m = M(17, 17)
+    m.rect(0, 0, 17, 17)
+    for x, y in ((0, 0), (16, 0), (0, 16), (16, 16)):
+        m.set(x, y, ".")
+    for y, row in enumerate([".###.", "#...#", "....#", "..##.", "..#..", ".....", "..#.."]):
+        for x, v in enumerate(row):
+            if v == "#":
+                m.rect(3 + x * 2, 2 + y * 2, 2, 2, "o")
+    return m
+
+
+def e_double_or_nothing():  # Doble o nada: «x2» arriba y una ficha mitad llena, mitad vacía
+    m = M(19, 20)
+    for i in range(6):
+        m.rect(2 + i, 2 + i, 2, 1)
+        m.rect(7 - i, 2 + i, 2, 1)
+    mf.text(m, "2", 11, 0, 2)
+    m.disc(9.5, 15.0, 4.9)
+    for y in range(20):
+        for x in range(10, 19):
+            if m.g[y][x] == "#" and y >= 10 and (x - 9.5) ** 2 + (y + .5 - 15.0) ** 2 < 3.3 ** 2:
+                m.set(x, y, "o")
+    return m
+
+
+def e_set_six():  # Al seis: flecha que entra a un dado con seis
+    m = M(20, 15)
+    m.rect(0, 6, 6, 3)
+    m.poly([(5, 3), (9, 7.5), (5, 12)])
+    m.rect(9, 2, 11, 11)
+    for x, y in ((11, 4), (16, 4), (11, 7), (16, 7), (11, 10), (16, 10)):
+        m.rect(x, y, 2, 1, "o")
+    return m
+
+
+def e_second_chance():  # Segunda oportunidad: flecha que vuelve con un 1 adentro
+    m = M(19, 19)
+    mf.ring_arrow(m)
+    mf.text(m, "1", 7, 5, 2)
+    return m
+
+
+EXISTING.update({
+    "downpour": e_downpour, "clod": e_clod, "file_up": e_file_up, "tip": e_tip, "infusion": e_infusion,
+    "lent_sticker": e_lent_sticker, "wild_once": e_wild_once, "double_or_nothing": e_double_or_nothing,
+    "set_six": e_set_six, "second_chance": e_second_chance,
+})
+EMBLEMS.update(EXISTING)
+
+
+def on_chip_sheet(code):
+    """Las de un uso y las pasivas de la primera tanda (C01–C57). C58 en adelante solo existen como medalla."""
+    return code.startswith("U") or int(code[1:]) <= 57
+
+
 # ---------------------------------------------------------------- catálogo
 def catalog():
     """Todas las monedas de Coins.DATA, en su orden: (id, rareza, familia)."""
     src = open(os.path.join(ROOT, "scripts", "coins.gd"), encoding="utf-8").read()
-    rows = re.findall(r'^\s*"(\w+)": \{"code": "[CU]\d+", "name": "[^"]+", "description": "[^"]+", "rarity": "(\w+)", "family": "(\w+)"', src, re.M)
-    return rows
+    rows = re.findall(r'^\s*"(\w+)": \{"code": "([CU]\d+)", "name": "[^"]+", "description": "[^"]+", "rarity": "(\w+)", "family": "(\w+)"', src, re.M)
+    return [(r[0], r[2], r[3]) for r in rows if on_chip_sheet(r[1])]
 
 
 def render(rarity, family, em):
