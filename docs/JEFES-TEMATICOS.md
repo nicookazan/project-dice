@@ -40,7 +40,7 @@ Tipo de poder: **E** = ya existe en `boss_rules.gd`; **E+** = existe pero hay qu
 | | Jefe (mano) | Textura y objeto | Poder | Tipo | Sev. | Obj. | $ |
 |---|---|---|---|---|---|---|---|
 | A | **Don Cebador** (desde el 25/11/2026 *cambia* el termo: el suyo, liso, baja a la mesa y el tuyo queda junto a su mano; animación de ida y vuelta en `backdrop.gd`) | Yerba mate pegada a la piel; sostiene tu termo flotando entre los dedos | *Robo del termo*: te roba el termo, que flota hacia el cielo y queda suspendido mientras dura el jefe; sin termo, los stickers no aportan | N | ●●● | 160 | 8 |
-| B | **El Vendedor Ambulante** (antes El Chamuyero) | Anillos y cadenas doradas de bijouterie, un cartel de «oferta» | *No te vendo dos veces lo mismo*: repetir en la mano 2 la categoría de la mano 1 vale 50 % | N | ●● | 175 | 10 |
+| B | **El Vendedor Ambulante** (antes El Chamuyero) | Anillos y cadenas doradas de bijouterie, un cartel de «oferta» | *No te vendo dos veces lo mismo*: el segundo grupo más anotado en la partida no se puede anotar (D21, 30/11/2026) | N | ●● | 175 | 10 |
 | C | **El Referí del Domingo** | Césped en los nudillos, silbato y tarjeta roja | *Tarjeta roja*: una moneda al azar (sorteada al entrar al jefe) queda expulsada | E | ●● | 170 | 9 |
 
 ### Nivel 3 — Noche (P = 230)
@@ -62,7 +62,7 @@ Tipo de poder: **E** = ya existe en `boss_rules.gd`; **E+** = existe pero hay qu
 |---|---|---|---|---|---|---|---|
 | A | **El Visitante** (alien) | Piel verde lisa y brillante, tres dedos largos con ventosas, luz de rayo tractor en la palma | *Abducción*: un dado por mano es abducido y no cuenta (juegan cuatro) | N | ●●●● | 375 | 6 |
 | B | **El Farolero Cósmico** (portador de anillo linterna) | Mano con un anillo que brilla en verde y crea construcciones de luz sólida (un farol) | *Carga del anillo*: solo se pueden conservar hasta 3 dados | N | ●●● | 420 | 7 |
-| C | **La Sonda** (antes La Computadora de Bordo; nombre provisional) | Placas metálicas y cables; una lente roja en la palma que mira fijo | *Lo siento, no puedo permitirlo*: la categoría anotada en la mano 1 queda bloqueada en la mano 2 | N | ●● | 460 | 9 |
+| C | **La Sonda** (antes La Computadora de Bordo; nombre provisional) | Placas metálicas y cables; una lente roja en la palma que mira fijo | *Lo siento, no puedo permitirlo*: el grupo más anotado en la partida no se puede anotar (D21, 30/11/2026) | N | ●● | 460 | 9 |
 
 ### Nivel 6 — Agujero negro (P = 600)
 | | Jefe (mano) | Textura y objeto | Poder | Tipo | Sev. | Obj. | $ |

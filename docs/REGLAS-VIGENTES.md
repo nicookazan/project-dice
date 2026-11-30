@@ -2,6 +2,8 @@
 
 Fecha: 25 de octubre de 2026. Este documento guía la implementación; no afirma que todos los sistemas estén programados. El estado comprobado está en [DESARROLLO.md](DESARROLLO.md).
 
+**Actualización del 30/11/2026 (D21):** **un solo grupo por mano** y **ninguna categoría se anota dos veces contra el mismo rival** (rivales, jefes y La Semilla; la cuenta se limpia con el rival siguiente). La Sonda prohíbe el grupo más anotado de la partida y El Vendedor Ambulante (antes El Chamuyero), el segundo. La recompensa de un rival ofrece una mejora de número y un cambio de cara al azar, y se elige una.
+
 **Actualización del 28/11/2026:** las monedas pasivas pasan a llamarse **medallas** (se equipan y quedan); **monedas** son solo las de un uso. Cambia el nombre y el arte, no las reglas ([MONEDAS-E-INVENTARIO](MONEDAS-E-INVENTARIO.md)). Donde este documento diga «moneda pasiva», es una medalla.
 
 **Actualización del 25/11/2026 (D20):** la interfaz dice «partida» (antes «jugada») y el metaprogreso se llama «progreso». Flujo entre encuentros: al ganar se ve solo el total cobrado («+$total») y «Continuar» (la reparación, si hace falta, va antes, como siempre); después viene la **selección de encuentro**: «Jugar contra el siguiente rival» o «Ir a la tienda». A la tienda se entra y se sale las veces que se quiera antes de jugar; el stock, lo vendido, los precios de renovación y los descuentos se conservan entre entradas y se descartan al jugar. La tienda está cerrada antes del primer encuentro de cada nivel, así que **después de vencer al jefe ya no hay tienda**: «Continuar» lleva al nivel siguiente (`Game.SHOP_AFTER_BOSS`, hoy falso, por si se cambia). «Continuar partida» guarda también en la selección de encuentro. Detalle en `docs/pasos/PS-pantallas.md`.
@@ -40,9 +42,10 @@ El nivel 8/CMD, otros vasos, logros, rescates, activas con cooldown, ferromagnet
 
 - Dos manos base por encuentro, tres tiradas base por mano. Excepción: Mano extra (C52, Legendaria) suma una mano: tres por encuentro (ver [monedas nuevas](MONEDAS-NUEVAS.md)).
 - La primera tirada lanza los cinco dados. Los relanzamientos solo afectan a los dados enviados al vaso.
-- Selección manual exacta: un dado no puede pertenecer a dos grupos. Los sueltos se pueden conservar sin agrupar.
-- Enviar un dado al vaso bloquea los grupos ya armados. Retirarlo no los desbloquea.
-- Los grupos sin bloquear pueden desarmarse; los bloqueados no pueden ampliarse ni convertirse.
+- Selección manual exacta, con **un solo grupo por mano**. Los dados que no entran quedan sueltos.
+- **Contra el mismo rival no se anota dos veces la misma categoría**: lo anotado en una mano queda prohibido en las siguientes del encuentro. Los sueltos no son una categoría y se puntúan siempre.
+- Enviar un dado al vaso bloquea el grupo ya armado. Retirarlo no lo desbloquea.
+- El grupo sin bloquear puede desarmarse; el bloqueado no puede ampliarse ni convertirse.
 - Anotar termina la mano y acredita todos los puntos juntos. Los sobrantes forman un único grupo sin combinación.
 - Servida requiere anotar después de la primera tirada sin ningún relanzamiento, aunque se haya conservado un grupo.
 - Los puntos se acumulan dentro del encuentro. Alcanzado el objetivo, se puede cerrar o usar la mano restante.
@@ -60,7 +63,7 @@ El nivel 8/CMD, otros vasos, logros, rescates, activas con cooldown, ferromagnet
 | Póker | Cuatro iguales | 40 | 45 |
 | Generala | Cinco iguales | 50 | 100 |
 
-Doble par 2-2-5-5 = 15 + 14 = 29. Si sobra un 6, la mano da 35. También se pueden formar dos pares separados: 9 + 15 + 6 = 30. Seleccionar los cinco dados de 2-2-5-5-6 no forma una combinación válida.
+Doble par 2-2-5-5 = 15 + 14 = 29. Si sobra un 6, la mano da 35. Dos pares separados ya no se pueden armar (D21). Seleccionar los cinco dados de 2-2-5-5-6 no forma una combinación válida.
 
 Los valores numéricos mejorados no cambian la identidad de la cara: un 4 que aporta 19 sigue siendo un 4 para combinaciones y paridad.
 
@@ -138,7 +141,7 @@ Renovar actúa solo sobre la sección elegida, repone vacíos y vuelve a sortear
 - Puntos de guardado, formato versionado y reanudación exacta de estado y azar.
 - Sonido, animación y arte final; balance y diversión por validar jugando.
 
-El jefe disponible prohíbe generala; cinco iguales se pueden dividir en trío y par. Doble par sigue permitido si la selección cumple su regla.
+El jefe disponible prohíbe generala; con cinco iguales se puede anotar póker, trío o par y el resto queda suelto. Doble par sigue permitido si la selección cumple su regla.
 
 Etapa de monedas (noviembre de 2026): el cuarto espacio de monedas de la tienda es un paquete de 2 (se elige 1) o de 5 (se eligen 2) y se compra aun con el inventario lleno, reemplazando monedas propias si no hay lugar. U09 Relanzo total, U12 Voltear dado y U14 Escudo de jefe (una vez por partida) están en juego. Detalle y valores provisionales en [monedas nuevas](MONEDAS-NUEVAS.md).
 
@@ -146,7 +149,7 @@ Etapa de monedas (noviembre de 2026): el cuarto espacio de monedas de la tienda 
 
 Después del cobro, cada encuentro ganado (menos el último de la versión) da una recompensa gratis, en una ventana propia (fase `bonus`, entre el cobro y la selección o la tienda del jefe):
 
-- **Rival:** una mejora de número o un cambio de cara, sorteada con los mismos pesos que la tienda. El cambio de cara pide elegir dado y cara.
+- **Rival:** se ofrecen **una mejora de número y un cambio de cara**, los dos al azar (cada uno con los pesos de rareza de su tipo), y **el jugador elige uno** (30/11/2026). El cambio de cara pide elegir dado y cara. Se puede cambiar de idea antes de tomarla.
 - **Jefe (también el guardián):** una gema (esmeralda, zafiro, rubí o diamante, al azar), que va al dado que se elija.
 
-Se puede **tomar** o **dejar**. El sorteo usa un azar propio (semilla de la partida, nivel y encuentro): no cambia los dados ni la tienda y es el mismo al recargar. Ni las gemas ni las mejoras de número ni los cambios de cara se venden en la tienda: solo salen como recompensa. No hay recompensas en el tutorial ni en partidas sin tablas de balance. Código: `Game.pending_reward`, `_draw_reward`, `take_reward`, `skip_reward`; ventana: `main.gd: render_reward_choice`.
+Se puede **tomar** o **dejar**. El sorteo usa un azar propio (semilla de la partida, nivel y encuentro): no cambia los dados ni la tienda y es el mismo al recargar. Ni las gemas ni las mejoras de número ni los cambios de cara se venden en la tienda: solo salen como recompensa. No hay recompensas en el tutorial ni en partidas sin tablas de balance. Código: `Game.pending_reward`, `_draw_reward`, `choose_reward`, `take_reward`, `skip_reward`; ventana: `main.gd: render_reward_choice`.

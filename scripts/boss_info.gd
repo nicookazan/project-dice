@@ -31,6 +31,9 @@ static func draw_text(game, rule: Dictionary) -> String:
 		var coin: String = game.boss_state.get("coin", "")
 		if coin == "": return "Expulsada: ninguna (no tenés medallas equipadas)."
 		return "Expulsada: " + str(Coins.definition(coin).get("name", coin))
+	if (BossRules.is_power(rule, "board_lock") or BossRules.is_power(rule, "no_repeat")) and game.is_boss():
+		var locked: String = game.boss_state.get("locked", "")
+		return "Prohibido: " + (locked if locked != "" else "nada (no anotaste suficientes grupos distintos)")
 	return ""
 
 static func boss_lines(game, entry: Dictionary) -> Array[String]:

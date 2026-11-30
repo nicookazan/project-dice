@@ -2,6 +2,8 @@ extends "res://scripts/game.gd"
 ## Deterministic risk boundary injection; never used by the playable game.
 var draws: Array = []
 var draw_count := 0
+## Deja repetir categoría: el riesgo se mide en dos manos con la misma jugada.
+func scored_categories() -> Array: return []
 var credited_before_draw := true
 
 func _breakage_roll() -> float:

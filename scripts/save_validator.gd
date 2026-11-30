@@ -29,6 +29,14 @@ static func plain(value: Variant, depth := 0) -> bool:
 		return true
 	return false
 
+## Recompensa pendiente: una sola oferta (jefe) o las opciones del rival con la elegida (o vacía).
+static func reward(pending: Dictionary, stickers: Dictionary) -> bool:
+	if pending.get("section") not in ["numbers", "components"] or not pending.get("target") is Dictionary or pending.get("source") not in ["rival", "boss"] or not pending.get("offer") is Dictionary: return false
+	if not pending.has("choices"): return Purchases.valid_offer(pending.section, pending.offer, stickers)
+	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > 2: return false
+	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer(pending.section, choice, stickers)): return false
+	return pending.offer.is_empty() or pending.offer in pending.choices
+
 static func ids(value: Variant) -> bool:
 	if not value is Array or value.size() > 5: return false
 	var seen: Array = []
@@ -79,7 +87,7 @@ static func validate(data: Variant) -> String:
 	if g.once_coins_seen.size() > 100 or not g.once_coins_seen.all(func(id): return id is String and Coins.DATA.has(id)): return "monedas de una vez inválidas"
 	if (g.phase == "coin_choice") != (not g.pending_coin_pack.is_empty()): return "paquete de monedas pendiente inconsistente"
 	if (g.phase == "bonus" and g.pending_reward.is_empty()) or (not g.pending_reward.is_empty() and g.phase not in ["reward", "repair", "bonus"]): return "recompensa pendiente inconsistente"
-	if not g.pending_reward.is_empty() and (g.pending_reward.get("section") not in ["numbers", "components"] or not Purchases.valid_offer(g.pending_reward.section, g.pending_reward.get("offer", {}), g.sticker_catalog) or not g.pending_reward.get("target") is Dictionary or g.pending_reward.get("source") not in ["rival", "boss"]): return "recompensa inválida"
+	if not g.pending_reward.is_empty() and not reward(g.pending_reward, g.sticker_catalog): return "recompensa inválida"
 	if not BossRules.valid_state(g.boss_rule, g.boss_state, BossRules.has_power(g.level_encounters[g.rival].kind)): return "estado del jefe inválido"
 	for key in ["event_sequence", "coin_instance_sequence", "shop_offer_sequence", "sticker_offer_sequence"]:
 		if g[key] < 0: return "secuencia negativa"
@@ -112,6 +120,17 @@ static func validate(data: Variant) -> String:
 	for group in g.groups:
 		if not group is Dictionary or not ids(group.get("ids")) or not group.get("category") is String or not group.get("locked") is bool: return "grupo inválido"
 	if not g.groups.is_empty() and not Rules.validate_groups(g.dice, g.groups, CoinEffects.rules(g.passives)).is_empty(): return "agrupación inconsistente"
+	# Cada categoría se anota una sola vez contra el mismo rival.
+	var taken: Array = []
+	for entry in g.history:
+		if not entry is Dictionary or not entry.get("hand") is int or entry.hand >= g.hand or not entry.get("score") is Dictionary or not score(entry.score): continue
+		for row in entry.score.rows:
+			if row.category in BossRules.CATEGORIES: taken.append(row.category)
+	if g.phase == "play" and g.groups.size() > 1: return "más de un grupo en la mano"
+	for group in (g.groups if g.phase == "play" else []):
+		if group.category in taken: return "categoría repetida contra el rival"
+	for key in g.category_counts:
+		if not key is String or key not in BossRules.CATEGORIES or not g.category_counts[key] is int or g.category_counts[key] < 1: return "conteo de categorías inválido"
 	# Escudo de jefe (U14): solo vive durante la mano en juego contra un jefe, y apaga la regla de categorías prohibidas.
 	if g.boss_shield_active and (g.phase != "play" or not BossRules.has_power(g.level_encounters[g.rival].kind)): return "escudo de jefe fuera de lugar"
 	if BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active:

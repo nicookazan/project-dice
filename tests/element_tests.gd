@@ -104,9 +104,8 @@ static func _test_electricity(check: Callable) -> Dictionary:
 	separate.dice[0].element = "electricity"
 	separate.dice[3].element = "electricity"
 	Fixture.set_values(separate, [2, 2, 2, 2, 2])
-	separate.form_group([0, 1, 2])
-	separate.form_group([3, 4])
-	check.call(separate.preview().rows[0].die_rows[0].points == 8 and separate.preview().rows[1].die_rows[0].points == 5 and separate.preview().total == 34, "electricity: separate trio/pair do not share coincidences")
+	var apart: Dictionary = Fixture.multi_score(separate, [Fixture.group([0, 1, 2], "Trío"), Fixture.group([3, 4], "Par")])
+	check.call(apart.rows[0].die_rows[0].points == 8 and apart.rows[1].die_rows[0].points == 5 and apart.total == 34, "electricity: separate trio/pair do not share coincidences")
 	var unique = Game.new(12)
 	for die in unique.dice: die.element = "electricity"
 	Fixture.set_values(unique, [1, 2, 3, 4, 5])
@@ -182,7 +181,6 @@ static func _test_purity_and_lifetime(check: Callable) -> void:
 	game.roll()
 	Fixture.set_results(game, [4, 4, 2, 2, 2])
 	game.form_group([0, 1])
-	game.form_group([2, 3, 4])
 	var before: Dictionary = game.snapshot()
 	var prediction: Dictionary = game.preview()
 	var reference := RandomNumberGenerator.new()
@@ -202,9 +200,8 @@ static func _test_purity_and_lifetime(check: Callable) -> void:
 	check.call(game.next_hand() and game.dice[0].element == "fire" and game.dice[1].element == "water" and game.dice[2].element == "electricity", "elements: all three element identities survive hand reset")
 	game.roll()
 	Fixture.set_results(game, [4, 4, 2, 2, 2])
-	game.form_group([0, 1])
 	game.form_group([2, 3, 4])
-	check.call(game.preview().rows[0].die_rows[0].element_effect.points == 5 and game.preview().rows[1].die_rows[0].element_effect.points == 6, "elements: next hand evaluates fresh conditions with no decay or consumption")
+	check.call(game.preview().rows[0].die_rows[0].element_effect.points == 6 and not game.preview().rows[1].die_rows[0].element_effect.active, "elements: next hand evaluates fresh conditions with no decay or consumption")
 	game.score_hand()
 	check.call(game.history[0].score == first_hand, "elements: later evaluations do not rewrite old hands")
 	check.call(game.close_encounter() and game.open_shop() and game.leave_shop() and game.dice[0].element == "fire" and game.dice[1].element == "water" and game.dice[2].element == "electricity", "elements: all powers remain equipped through reward/shop and next rival")

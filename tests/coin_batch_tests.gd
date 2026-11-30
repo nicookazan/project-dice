@@ -51,7 +51,7 @@ static func _test_scoring(check: Callable) -> void:
 	check.call(_total(["pair_pts"], pair, [[0, 1]]) == 32, "C10 pair +10 points")
 	check.call(_total(["generala_pts"], [3, 3, 3, 3, 3], [[0, 1, 2, 3, 4]]) == 95, "C16 generala +30 points")
 	check.call(_total(["flat_mult"], pair, [[0, 1]]) == 31, "C17 +1 mult on a combination")
-	check.call(_total(["flat_mult"], [2, 2, 5, 5, 5], [[0, 1], [2, 3, 4]]) == 68, "C17 applies to every combination group")
+	check.call(_total(["flat_mult"], [2, 2, 5, 5, 5], [[0, 1, 2, 3, 4]]) == 98, "C17 applies to a five-die combination")
 	check.call(_total(["flat_mult"], pair, []) == 17 and _total(["flat_mult"], [1, 2, 3, 4, 6], []) == 16, "C17 never touches the leftovers group")
 	var metal := _hand(["metal"], pair, [[0, 1]], func(g):
 		g.dice[0].material = "steel"

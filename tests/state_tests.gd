@@ -113,11 +113,10 @@ static func _test_two_hands_and_encounter(check: Callable) -> Dictionary:
 	game.move_die(3, "reserve")
 	check.call(game.groups[0].locked and not game.ungroup(0), "state: persistent group ids retain cup-triggered locking")
 	check.call(not game.form_group([0, 1]) and not game.move_die(0, "cup"), "state: grouped persistent die cannot be reused or rerolled")
-	game.form_group([3, 4])
 	var before: Dictionary = game.snapshot()
 	var preview: Dictionary = game.preview()
 	check.call(game.snapshot() == before, "state: grouped preview also leaves all scopes and RNG unchanged")
-	check.call(preview.total == 48, "state: steel and fire apply while numeric upgrades to four do not affect sixes")
+	check.call(preview.total == 43, "state: steel and fire apply while numeric upgrades to four do not affect sixes")
 	game.score_hand()
 	var first: Dictionary = {"hand": game.hand, "score": game.last_score.total, "ids": [0, 1, 2, 3, 4], "die": game.dice[0].duplicate(true)}
 	check.call(game.next_hand(), "state: controlled example starts its second hand")
@@ -135,7 +134,7 @@ static func _test_two_hands_and_encounter(check: Callable) -> Dictionary:
 	Fixture.set_values(game, [6, 6, 6, 6, 6])
 	check.call(game.form_group([0, 1, 2, 3, 4]), "state: same five ids can regroup in next hand")
 	game.score_hand()
-	check.call(game.points == 139 and game.last_score.total == 91, "state: two-hand example includes steel and fire each hand without consuming either")
+	check.call(game.points == 134 and game.last_score.total == 91, "state: two-hand example includes steel and fire each hand without consuming either")
 	var second: Dictionary = {"hand": game.hand, "score": game.last_score.total, "accumulated": game.points, "die": game.dice[0].duplicate(true)}
 	var closed: bool = game.close_encounter()
 	if game.phase == "repair": game.resolve_repairs([])

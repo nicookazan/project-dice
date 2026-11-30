@@ -34,7 +34,7 @@ static func run(scene, check: Callable) -> Dictionary:
 	var banned = game_for(Boss.NONE, 1, 99)
 	check.call(banned.is_boss() and banned.target() == 99 and banned.boss_rule.id == "sin_generala", "Boss: definition, encounter position and target are independent")
 	Fixture.set_values(banned, [4, 4, 4, 4, 4])
-	check.call(not banned.form_group([0, 1, 2, 3, 4]) and banned.form_group([0, 1, 2]) and banned.form_group([3, 4]), "Boss: non-final boss forbids generala but permits explicit trio+pair")
+	check.call(not banned.form_group([0, 1, 2, 3, 4]) and banned.form_group([0, 1, 2, 3]), "Boss: non-final boss forbids generala but permits poker")
 	var bad_group := [{"ids": [0, 1, 2, 3, 4], "category": "Generala", "locked": false}]
 	check.call(not Rules.score(banned.dice, bad_group, [], false, false, {}, {}, {}, banned.boss_context()).valid, "Boss: pure scoring enforces prohibition even when groups bypass UI")
 	banned.groups = bad_group
@@ -122,11 +122,10 @@ static func run(scene, check: Callable) -> Dictionary:
 
 	var shells = game_for(rule("suspend_shell", "all"))
 	for i in range(4): shells.dice[i].shell = ["emerald", "sapphire", "ruby", "diamond"][i]
-	Fixture.set_values(shells, [4, 4, 4, 2, 2])
-	shells.form_group([0, 1, 2])
-	shells.form_group([3, 4])
+	Fixture.set_values(shells, [4, 4, 4, 4, 2])
+	shells.form_group([0, 1, 2, 3])
 	var score: Dictionary = shells.preview()
-	check.call(score.total == 31 and score.rows[0].die_rows[0].shell_effect.active == false, "Boss: all four shell powers suppressed with explicit inactive detail")
+	check.call(score.total == 58 and score.rows[0].die_rows[0].shell_effect.active == false, "Boss: all four shell powers suppressed with explicit inactive detail")
 	var rng_before: int = shells.rng.state
 	shells.score_hand()
 	check.call(shells.rng.state == rng_before and shells.breakage_by_hand["1"].is_empty() and shells.dice.all(func(die): return not die.shell_broken), "Boss: complete shell suspension performs no risk draws and preserves shells")
@@ -137,7 +136,6 @@ static func run(scene, check: Callable) -> Dictionary:
 	single.dice[1].shell = "diamond"
 	Fixture.set_values(single, [4, 4, 4, 2, 2])
 	single.form_group([0, 1, 2])
-	single.form_group([3, 4])
 	single.score_hand()
 	check.call(single.breakage_by_hand["1"].size() == 1 and single.breakage_by_hand["1"][0].id == 1, "Boss: targeted shell suspension leaves other shells' powers and risks intact")
 	var restored_shells = game_for(rule("suspend_shell", "all"), 1, 1)
@@ -146,17 +144,15 @@ static func run(scene, check: Callable) -> Dictionary:
 	restored_shells.dice[1].shell_broken = true
 	Fixture.set_values(restored_shells, [4, 4, 4, 2, 2])
 	restored_shells.form_group([0, 1, 2])
-	restored_shells.form_group([3, 4])
 	restored_shells.score_hand()
 	restored_shells.close_encounter()
-	check.call(restored_shells.phase == "repair" and restored_shells.boss_context().is_empty() and restored_shells.preview().total == 42, "Boss: shell powers restore after closure even before optional repairs")
+	check.call(restored_shells.phase == "repair" and restored_shells.boss_context().is_empty() and restored_shells.preview().total == 37, "Boss: shell powers restore after closure even before optional repairs")
 	check.call(restored_shells.dice[0].shell == "ruby" and not restored_shells.dice[0].shell_broken and restored_shells.dice[1].shell_broken, "Boss: suspension neither breaks intact shells nor repairs old broken shells")
 	restored_shells.resolve_repairs([])
 	restored_shells.open_shop()
 	restored_shells.leave_shop()
 	Fixture.set_values(restored_shells, [4, 4, 4, 2, 2])
 	restored_shells.form_group([0, 1, 2])
-	restored_shells.form_group([3, 4])
 	restored_shells.score_hand()
 	check.call(restored_shells.breakage_by_hand["1"].size() == 1 and restored_shells.breakage_by_hand["1"][0].id == 0, "Boss: normal shell risk resumes next encounter, old broken shell stays inactive")
 	var transition = game_for(Boss.NONE, 1, 12)

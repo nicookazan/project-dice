@@ -112,8 +112,8 @@ static func _test_bosses(check: Callable) -> void:
 	var second: float = Boss.hand_factor(clock.boss_context())
 	clock.hand = 3
 	check.call(clock.boss_state.has("roulette") and Boss.hand_factor(clock.boss_context()) == second and second != 1.0, "C52 la tercera mano repite la ruleta de la segunda")
-	# Chamuyero: la memoria sigue siendo la de la mano 1 y vale en la tercera.
-	var talker = CatalogTests.forced_boss("l2_chamuyero", true, 9)
+	# Con tres manos las categorías anotadas se acumulan y ninguna se puede repetir.
+	var talker = CatalogTests.forced_boss("l6_relojero", true, 9)
 	talker.passives = ["extra_hand"]
 	Fixture.set_values(talker, PAIR)
 	talker.form_group([0, 1])
@@ -121,8 +121,9 @@ static func _test_bosses(check: Callable) -> void:
 	talker.next_hand()
 	Fixture.set_values(talker, LOW)
 	talker.score_hand()
-	var remembered: Array = talker.boss_state.get("scored", [])
-	check.call(talker.next_hand() and talker.hand == 3 and "Par" in remembered and Boss.repeat_factor(talker.boss_context(), "Par") == 0.5, "C52 Chamuyero recuerda la mano 1 también en la tercera mano")
+	check.call(talker.next_hand() and talker.hand == 3 and talker.scored_categories() == ["Par"], "C52 la tercera mano sigue sin poder repetir lo anotado contra el rival")
+	Fixture.set_values(talker, PAIR)
+	check.call(not talker.form_group([0, 1]) and talker.groups.is_empty(), "C52 el par de la mano 1 no se vuelve a armar en la tercera")
 	# Impuesto al kiosco: hasta $6 con tres manos, y el guardado lo acepta.
 	var rule := {"kind": "boss_power", "target": "kiosk_tax"}
 	check.call(Boss.valid_state(rule, {"tax": 6}, true) and not Boss.valid_state(rule, {"tax": 7}, true), "C52 el impuesto al kiosco admite hasta $6")

@@ -29,16 +29,11 @@ static func best_groups(game) -> Dictionary:
 				ids.append(id)
 				values.append(game.dice[id].value)
 		var category: String = Rules.category(values)
-		if category == "" or preload("res://scripts/boss_rules.gd").forbidden(game.boss_context(), category): continue
+		if category == "" or category in game.scored_categories() or preload("res://scripts/boss_rules.gd").forbidden(game.boss_context(), category): continue
 		candidates.append({"ids": ids, "category": category, "locked": false})
 	var plans: Array = [[]]
 	for a in candidates:
 		plans.append([a])
-		for b in candidates:
-			var overlap := false
-			for id in a.ids:
-				if id in b.ids: overlap = true
-			if not overlap: plans.append([a, b])
 	var best := {"groups": [], "total": -1}
 	for plan in plans:
 		var score: Dictionary = Rules.score(game.dice, plan, game.passives, game.boost, game.rolls_made == 1, game.global_points, game.cup.stickers, game.sticker_catalog, game.boss_context())
@@ -124,7 +119,7 @@ static func run(scene, check: Callable) -> Dictionary:
 	UI.find_button(scene.ui, "Seguir jugando").pressed.emit()
 	check.call(not scene.ui.has_node("GameMenu") and scene.game.snapshot() == before, "Flow: closing the menu panel keeps the game untouched")
 	click(scene, "Recorrido · M")
-	check.call("40 → 70 → 110" in scene.detail_text and "trío + par" in scene.detail_text and scene.game.snapshot() == before, "Flow: route consultable during play without changing RNG or state")
+	check.call("40 → 70 → 110" in scene.detail_text and "anotar póker" in scene.detail_text and scene.game.snapshot() == before, "Flow: route consultable during play without changing RNG or state")
 	scene.detail.hide()
 	click(scene, "Abandonar partida")
 	check.call(scene.confirmation.visible and scene.game.snapshot() == before, "Flow: active abandonment asks before changing state")
@@ -194,7 +189,7 @@ static func run(scene, check: Callable) -> Dictionary:
 	var boss = Game.new(9)
 	boss.rival = 2
 	Fixture.set_values(boss, [6, 6, 6, 6, 6])
-	check.call(not boss.form_group([0, 1, 2, 3, 4]) and boss.form_group([0, 1, 2]) and boss.form_group([3, 4]), "Flow: boss rejects generala and accepts explicit trio plus pair")
+	check.call(not boss.form_group([0, 1, 2, 3, 4]) and boss.form_group([0, 1, 2, 3]) and not boss.form_group([4]), "Flow: boss rejects generala and accepts poker as the only group")
 	boss.cash = -20
 	boss.passives = ["even"]
 	boss.consumable = "boost"

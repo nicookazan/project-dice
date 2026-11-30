@@ -65,6 +65,7 @@ static func _suspensions(check: Callable) -> void:
 	spin.score_hand()
 	check.call(spin.last_score.total == first_forecast, "Boss power Ruleta: forecast equals the final score")
 	spin.next_hand()
+	spin.history = [] # Mide solo la ruleta: se rearma el mismo trío.
 	Fixture.set_values(spin, [3, 3, 3, 5, 2])
 	spin.form_group([0, 1, 2])
 	check.call(abs(spin.preview().total - reference * 1.5) <= 1.0 and "×1,5" in Boss.description(spin.boss_rule, spin.boss_state, spin.hand), "Boss power Ruleta: hand 2 uses its own multiplier")
@@ -113,31 +114,27 @@ static func _forbidden_and_value(check: Callable) -> void:
 	var horizon_forecast: int = horizon.preview().total
 	horizon.score_hand()
 	check.call(horizon.last_score.total == horizon_forecast, "Boss power Horizonte: forecast equals the final score")
-	# 2B Chamuyero: repetir la categoría de la mano 1 en la mano 2 vale 50 %.
-	var talker = prepared("l2_chamuyero", true, [3, 3, 3, 5, 2], [[0, 1, 2]])
-	check.call(talker.boss_state == {"scored": []} and talker.boss_context().is_empty(), "Boss power Chamuyero: nothing remembered in hand 1")
-	talker.score_hand()
-	check.call(talker.boss_state == {"scored": ["Trío"]}, "Boss power Chamuyero: hand 1 categories are remembered")
-	var memory: Dictionary = talker.boss_state.duplicate(true)
-	talker.next_hand()
+	# 2B Chamuyero: prohíbe el segundo grupo más anotado de la partida.
+	check.call(Boss.ranked({"Par": 3, "Trío": 5, "Full": 3, "Póker": 0}) == ["Trío", "Full", "Par"], "Boss: categories rank by times scored, ties to the stronger one")
+	var talker = counted("l2_chamuyero", {"Trío": 3, "Par": 2, "Full": 1})
+	check.call(talker.boss_state == {"locked": "Par"}, "Boss power Chamuyero: the second most scored category is banned on entry")
+	Fixture.set_values(talker, [4, 4, 1, 2, 3])
+	check.call(not talker.form_group([0, 1]) and "par" in talker.message, "Boss power Chamuyero: the banned category cannot be formed and the player is told why")
 	Fixture.set_values(talker, [4, 4, 4, 1, 2])
-	talker.form_group([0, 1, 2])
-	var repeated: int = talker.preview().total
-	var fresh = prepared("l4_tahur", true, [4, 4, 4, 1, 2], [[0, 1, 2]])
-	fresh.hand = 2
-	check.call(repeated < fresh.preview().total and talker.boss_state == memory, "Boss power Chamuyero: the repeated trio is worth less in hand 2")
+	check.call(talker.form_group([0, 1, 2]), "Boss power Chamuyero: the most scored category stays available")
+	var forecast: int = talker.preview().total
 	var reloaded = SaveTests.roundtrip(talker, check)
-	check.call(reloaded.boss_state == memory and reloaded.preview().total == repeated, "Boss power Chamuyero: memory survives saving and loading")
+	check.call(reloaded.boss_state == {"locked": "Par"} and reloaded.preview().total == forecast, "Boss power Chamuyero: the ban survives saving and loading")
 	talker.score_hand()
-	check.call(talker.last_score.total == repeated, "Boss power Chamuyero: forecast equals the final score")
-	var different = prepared("l2_chamuyero", true, [3, 3, 3, 5, 2], [[0, 1, 2]])
-	different.score_hand()
-	different.next_hand()
-	Fixture.set_values(different, [6, 6, 6, 6, 2])
-	different.form_group([0, 1, 2, 3])
-	check.call(different.groups[0].category == "Póker" and not Boss.repeat_factor(different.boss_context(), "Póker") < 1.0, "Boss power Chamuyero: a different category is not penalised")
-	var reset = BossPanel.forced_boss("l2_chamuyero", true)
-	check.call(reset.boss_state == {"scored": []}, "Boss power Chamuyero: a new encounter starts with no memory")
+	check.call(talker.last_score.total == forecast and talker.boss_state == {"locked": "Par"} and talker.category_counts.Trío == 4, "Boss power Chamuyero: forecast equals the score and the ban stays fixed while the tally grows")
+	check.call(counted("l2_chamuyero", {"Trío": 3}).boss_state == {"locked": ""}, "Boss power Chamuyero: with a single category scored nothing is banned")
+
+## Jefe `id` al que se llega con `counts` como historial de categorías de la partida.
+static func counted(id: String, counts: Dictionary):
+	var game = BossPanel.forced_boss(id, true)
+	game.category_counts = counts.duplicate()
+	game._refresh_boss_state()
+	return game
 
 static func bare(id: String, at_boss: bool, values: Array, groups: Array):
 	var game = prepared(id, at_boss, values, groups)
@@ -232,25 +229,28 @@ static func _dice(check: Callable) -> void:
 	check.call(alien.last_score.total == forecast and SaveTests.roundtrip(BossPanel.bare_boss("l5_visitante", [3, 3, 3, 5, 2]), check) != null, "Boss power Visitante: forecast equals the final score")
 
 static func _memory_economy_info(check: Callable) -> void:
-	# 5C Computadora de Bordo: la categoría anotada en la mano 1 queda bloqueada en la mano 2.
-	var computer = prepared("l5_computadora", true, [3, 3, 3, 5, 2], [[0, 1, 2]])
-	check.call(computer.boss_state == {"locked": ""} and computer.boss_context().is_empty(), "Boss power Computadora: nothing locked during hand 1")
-	computer.score_hand()
-	check.call(computer.boss_state == {"locked": "Trío"}, "Boss power Computadora: the category scored in hand 1 is remembered")
-	computer.next_hand()
+	# 5C La Sonda: prohíbe el grupo más anotado de la partida, en todas las manos.
+	var computer = counted("l5_computadora", {"Trío": 3, "Par": 2})
+	check.call(computer.boss_state == {"locked": "Trío"}, "Boss power Computadora: the most scored category is banned on entry")
 	Fixture.set_values(computer, [4, 4, 4, 1, 1])
-	check.call(not computer.form_group([0, 1, 2]) and computer.form_group([3, 4]), "Boss power Computadora: the trio is blocked in hand 2, other categories are not")
-	check.call("trío" in computer.message or computer.message != "", "Boss power Computadora: the player is told why")
+	check.call(not computer.form_group([0, 1, 2]) and "trío" in computer.message and computer.form_group([3, 4]), "Boss power Computadora: the trio is blocked from hand 1, other categories are not")
 	var reloaded = SaveTests.roundtrip(computer, check)
-	check.call(reloaded.boss_state == {"locked": "Trío"} and not reloaded.form_group([0, 1, 2]), "Boss power Computadora: the block survives saving and loading")
+	check.call(reloaded.boss_state == {"locked": "Trío"}, "Boss power Computadora: the block survives saving and loading")
 	var tampered := SaveTests.payload(computer)
 	tampered.game.groups = [{"ids": [0, 1, 2], "category": "Trío", "locked": false}]
 	check.call(Validator.validate(tampered) != "", "Boss power Computadora: a saved blocked group is rejected")
-	var best = prepared("l5_computadora", true, [6, 6, 6, 2, 2], [[0, 1, 2], [3, 4]])
-	best.score_hand()
-	check.call(best.boss_state.locked == "Trío", "Boss power Computadora: with several groups the best-scoring one is locked")
-	var fresh = BossPanel.forced_boss("l5_computadora", true)
-	check.call(fresh.boss_state == {"locked": ""}, "Boss power Computadora: a new encounter starts with nothing locked")
+	computer.score_hand()
+	computer.next_hand()
+	Fixture.set_values(computer, [4, 4, 4, 1, 2])
+	check.call(not computer.form_group([0, 1, 2]), "Boss power Computadora: the block also holds in hand 2")
+	check.call(counted("l5_computadora", {}).boss_state == {"locked": ""}, "Boss power Computadora: with nothing scored nothing is banned")
+	check.call("Prohibido: Trío" in Boss.description(computer.boss_rule, computer.boss_state, computer.hand), "Boss power Computadora: the banned category is announced")
+	# La cuenta de la partida sale de lo anotado.
+	var tally = Game.new(77)
+	Fixture.set_values(tally, [3, 3, 3, 5, 2])
+	tally.form_group([0, 1, 2])
+	tally.score_hand()
+	check.call(tally.category_counts == {"Trío": 1}, "Boss: scoring a group adds it to the run tally, loose dice do not")
 	# 1A Kioskero: cada anotación cuesta $2, sin dejar saldo negativo por el cobro.
 	var kiosk = prepared("l1_kioskero", true, [3, 3, 3, 5, 2], [[0, 1, 2]])
 	kiosk.cash = 10

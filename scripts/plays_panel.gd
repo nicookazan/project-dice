@@ -18,8 +18,7 @@ const HOVER_FILL := Color("2c4a9a")
 ## La ficha del dado va debajo de la lista, a partir de acá: la lista no puede bajar de este límite.
 const LIMIT := 546.0
 const CARD_TOP := 552.0
-const TOP_FREE := 322.0
-const GROUP_STEP := 103.0
+const TOP := 322.0
 const ORDER := BossRules.CATEGORIES
 
 ## Dados de la jugada bajo el mouse (la mesa los resalta).
@@ -31,29 +30,29 @@ var rows: Array = []
 ## La mejor jugada de cada categoría con los dados libres (en el vaso o ya agrupados no cuentan), de más a menos puntos.
 ## Cada entrada: {category, ids, values, total}. Usa las mismas reglas y la misma puntuación que "Armar grupo".
 static func best_plays(game) -> Array:
-	if game.phase != "play" or game.rolls_made == 0: return []
+	if game.phase != "play" or game.rolls_made == 0 or not game.groups.is_empty(): return [] # un solo grupo por mano
 	var rules: Dictionary = game.active_rules()
 	var context: Dictionary = game.boss_context()
 	var abducted: int = BossRules.abducted(context)
 	var available: Array = []
 	for id in range(game.dice.size()):
-		if not game.is_grouped(id) and game.dice[id].zone == "reserve" and id != abducted: available.append(id)
+		if game.dice[id].zone == "reserve" and id != abducted: available.append(id)
+	var taken: Array = game.scored_categories()
 	var best: Dictionary = {}
 	for mask in range(1, 1 << available.size()):
 		var ids: Array = []
 		for bit in range(available.size()):
 			if mask & (1 << bit): ids.append(available[bit])
-		var resolved := Rules.resolve_wildcards(game.dice, ids, rules)
+		var resolved := Rules.resolve_wildcards(game.dice, ids, rules, taken)
 		var category: String = resolved.category
-		if category.is_empty() or BossRules.forbidden(context, category): continue
+		if category.is_empty() or category in taken or BossRules.forbidden(context, category): continue
 		var candidate := {"ids": ids.duplicate(), "category": category, "locked": false}
 		if not resolved.assigned.is_empty(): candidate["assigned"] = resolved.assigned
-		var groups: Array = game.groups.duplicate(true)
-		groups.append(candidate)
+		var groups: Array = [candidate]
 		if not Rules.validate_groups(game.dice, groups, rules).is_empty(): continue
 		var score := Rules.score(game.dice, groups, game.passives, game.impulses, game.rolls_made == 1, game.global_points, game.cup.stickers, game.sticker_catalog, context, game.coin_context())
 		if not score.valid: continue
-		var total: float = score.rows[game.groups.size()].total
+		var total: float = score.rows[0].total
 		if best.has(category) and best[category].total >= total: continue
 		var values: Array = []
 		for id in ids: values.append(resolved.assigned.get(id, game.dice[id].value))
@@ -66,25 +65,20 @@ static func best_plays(game) -> Array:
 		plays.sort_custom(func(a, b): return a.total > b.total or (a.total == b.total and ORDER.find(a.category) < ORDER.find(b.category)))
 	return plays
 
-## y de arranque del título según cuántos grupos ya hay armados (los grupos ocupan el costado de arriba).
-static func top_for(group_count: int) -> float:
-	return TOP_FREE if group_count == 0 else 371.0 + GROUP_STEP * group_count
-
 # ---------- vista ----------
 
 ## `format` pasa un puntaje a texto. `drop_zone` recibe los dados soltados sobre las filas.
-func setup(plays: Array, group_count: int, hide_points: bool, format: Callable, drop_zone = null) -> void:
+func setup(plays: Array, hide_points: bool, format: Callable, drop_zone = null) -> void:
 	name = "PlaysPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := top_for(group_count)
-	var available := LIMIT - (top + 28.0)
+	var available := LIMIT - (TOP + 28.0)
 	var step := 44.0 if plays.size() * 44.0 <= available else 36.0
 	var count := mini(plays.size(), int(floor(available / step)))
 	if count <= 0: return
 	var title := Label.new()
-	title.text = "JUGADAS POSIBLES" if group_count == 0 else "SIGUEN POSIBLES"
-	title.position = Vector2(FeltLayout.left(top) + 30.0, top - 2.0)
-	title.size = Vector2(FeltLayout.RIGHT - FeltLayout.left(top) - 60.0, 24.0)
+	title.text = "JUGADAS POSIBLES"
+	title.position = Vector2(FeltLayout.left(TOP) + 30.0, TOP - 2.0)
+	title.size = Vector2(FeltLayout.RIGHT - FeltLayout.left(TOP) - 60.0, 24.0)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 17)
@@ -92,7 +86,7 @@ func setup(plays: Array, group_count: int, hide_points: bool, format: Callable, 
 	add_child(title)
 	for i in range(count):
 		var play: Dictionary = plays[i]
-		var y0 := top + 28.0 + i * step
+		var y0 := TOP + 28.0 + i * step
 		var y1 := y0 + step - 6.0
 		var row := Row.new()
 		row.setup(play, y0, y1, "?" if hide_points else format.call(play.total))

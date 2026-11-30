@@ -1,6 +1,20 @@
 extends RefCounted
 ## Controlled results for tests only; never loaded by the playable game.
 const DiceState = preload("res://scripts/dice_state.gd")
+const Rules = preload("res://scripts/rules.gd")
+
+## Partida de prueba que deja repetir categoría: para medir poderes que se arrastran entre manos sin cambiar la jugada.
+class RepeatGame extends "res://scripts/game.gd":
+	func scored_categories() -> Array: return []
+
+static func group(ids: Array, category: String) -> Dictionary:
+	return {"ids": ids, "category": category, "locked": false}
+
+## Cuenta de varios grupos a la vez (la mesa anota uno solo por mano): prueba la aritmética y el alcance de cada grupo.
+static func multi_score(game, groups: Array) -> Dictionary:
+	var context: Dictionary = game.coin_context()
+	context.erase("scored_categories")
+	return Rules.score(game.dice, groups, game.passives, game.impulses, game.rolls_made == 1, game.global_points, game.cup.stickers, game.sticker_catalog, game.boss_context(), context)
 
 static func dice_with_values(values: Array) -> Array:
 	var result: Array = []

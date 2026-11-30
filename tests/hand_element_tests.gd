@@ -91,7 +91,7 @@ static func _test_triggers(check: Callable) -> void:
 	check.call(together.preview().rows[0].die_rows[0].points == 31 and together.preview().rows[0].die_rows[1].points == 31, "earth: own accumulation composes with global upgrades on both matching dice")
 
 static func _test_mixed_lifetime(check: Callable) -> Dictionary:
-	var game = Game.new(63)
+	var game = Fixture.RepeatGame.new(63)
 	game.dice[0].material = "steel"
 	game.dice[0].element = "earth"
 	game.dice[2].material = "copper"
@@ -105,20 +105,21 @@ static func _test_mixed_lifetime(check: Callable) -> Dictionary:
 	check.call(game.groups[0].locked and Elements.earth_points(game.dice[0]) == 12 and game.dice[0].encounter_effects.steel_points == 6, "earth/steel: grouped and loose companions count, gaining six earth plus three steel per reroll")
 	check.call(Elements.wind_multiplier(game.dice[2]) == 1 and game.dice[2].encounter_effects.copper_multiplier == 1, "wind/copper: two own rerolls gain one in each scope")
 	Fixture.set_results(game, [4, 4, 2, 2, 6])
-	game.form_group([2, 3])
-	var preview: Dictionary = game.preview()
+	var both := func(): return Fixture.multi_score(game, game.groups + [Fixture.group([2, 3], "Par")])
+	var preview: Dictionary = both.call()
 	check.call(preview.rows[0].die_rows[0].points == 22 and preview.rows[0].total == 31, "earth/steel: independent own-point additions, no extra synergy")
 	check.call(preview.rows[1].multiplier == 3 and preview.rows[1].total == 27 and preview.total == 64, "wind/copper: separate additions and exact hand total")
 	var sources: Array = []
 	for entry in preview.rows[1].multiplier_additions: sources.append(entry.source)
 	check.call("element:wind:2" in sources and "material:copper:2" in sources, "hand elements: breakdown distinguishes encounter and hand origins")
 	var before := game.snapshot()
-	for iteration in range(20): game.preview()
+	for iteration in range(20): both.call()
 	check.call(game.snapshot() == before, "hand elements: repeated previews preserve counters, groups, RNG and events")
 	var reference := RandomNumberGenerator.new()
 	reference.seed = 63
 	for draw in range(7): reference.randi_range(0, 5)
 	check.call(game.rng.state == reference.state and game.events.size() == 3, "hand elements: exactly seven random draws and three roll events")
+	preview = game.preview()
 	check.call(game.score_hand() and game.last_score == preview and game.events[-1].payload.score == preview, "hand elements: preview is credited unchanged and recorded once")
 	before = game.snapshot()
 	check.call(not game.score_hand() and game.snapshot() == before, "hand elements: duplicate scoring cannot earn or consume a bonus")

@@ -52,6 +52,8 @@ var dice: Array = []
 var global_points: Dictionary = {}
 var cup: Dictionary = {}
 var groups: Array = []
+## Veces que se anotó cada categoría en toda la partida (La Sonda y El Chamuyero prohíben las más repetidas).
+var category_counts: Dictionary = {}
 var coin_inventory: Dictionary = Coins.empty_inventory()
 var coin_instance_sequence := 0
 # Compatibility ID views; equipped/stored instances are authoritative.
@@ -127,9 +129,10 @@ var sticker_offers: Dictionary = {}
 var sticker_offer_sequence := 0
 var pending_sticker_pack: Dictionary = {}
 var pending_purchase: Dictionary = {}
-## Recompensa del encuentro ganado (25/11/2026, a prueba): un rival da una mejora de número o un cambio de cara; un jefe,
-## una gema. Es gratis y se toma (o se deja) en la fase «bonus», entre el cobro y lo que sigue. {} si no hay.
-## {"section", "offer", "target", "source": "rival" | "boss"}.
+## Recompensa del encuentro ganado (25/11/2026, a prueba): un rival ofrece una mejora de número y un cambio de cara, los
+## dos al azar, y el jugador elige uno (30/11/2026); un jefe da una gema. Es gratis y se toma (o se deja) en la fase
+## «bonus», entre el cobro y lo que sigue. {} si no hay.
+## {"section", "offer", "target", "source": "rival" | "boss"} y, la de un rival, "choices" (con "offer" vacía hasta elegir).
 var pending_reward: Dictionary = {}
 var purchase_receipts: Dictionary = {}
 var last_purchase_result: Dictionary = {}
@@ -162,6 +165,7 @@ func restart(seed_value: int = -1) -> void:
 	seeded = false
 	dice = DiceState.create_dice()
 	global_points = {}
+	category_counts = {}
 	cup = {"material": "leather", "stickers": {}}
 	sticker_catalog = Stickers.catalog()
 	sticker_offers = {}
@@ -198,7 +202,7 @@ func _start_encounter() -> void:
 	start_hand()
 
 func _refresh_boss_state() -> void:
-	boss_state = BossRules.draw_state(boss_rule, run_seed, level_index, rival, passives) if is_boss() else {}
+	boss_state = BossRules.draw_state(boss_rule, run_seed, level_index, rival, passives, category_counts) if is_boss() else {}
 
 func start_hand() -> void:
 	# Solo cuentan las monedas que el jefe no suspende (C20 también: una suspendida no da tiradas).
@@ -229,7 +233,7 @@ func snapshot() -> Dictionary:
 		"hand": hand, "points": points,
 		"rolls_left": rolls_left, "rolls_made": rolls_made,
 		"dice": dice, "global_points": global_points, "cup": cup,
-		"groups": groups, "passives": passives, "consumable": consumable,
+		"groups": groups, "category_counts": category_counts, "passives": passives, "consumable": consumable,
 		"impulses": impulses, "double_mult": double_mult, "free_reroll_tokens": free_reroll_tokens,
 		"free_reroll_used": free_reroll_used, "free_renewals": free_renewals,
 		"hand_mult_bonus": hand_mult_bonus, "hand_points_bonus": hand_points_bonus, "visit_discount": visit_discount,
@@ -290,7 +294,18 @@ func coin_context() -> Dictionary:
 	return {"hand": hand, "level": level_index + 1, "rolls_made": rolls_made, "rolls_left": rolls_left, "cash": cash,
 		"equipped_count": coin_inventory.equipped.size(), "sticker_total": sticker_total,
 		"states": Coins.state_of(coin_inventory.equipped), "double_mult": double_mult,
-		"hand_mult_bonus": hand_mult_bonus, "hand_points_bonus": hand_points_bonus}
+		"hand_mult_bonus": hand_mult_bonus, "hand_points_bonus": hand_points_bonus,
+		"scored_categories": scored_categories()}
+
+## Categorías anotadas en las manos anteriores contra este rival: no se pueden volver a anotar (30/11/2026). Sale del
+## historial del encuentro, así que se limpia sola con el rival siguiente.
+func scored_categories() -> Array:
+	var result: Array = []
+	for entry in history:
+		if entry.hand >= hand: continue
+		for row in entry.score.rows:
+			if row.get("category", "") in BossRules.CATEGORIES and row.category not in result: result.append(row.category)
+	return result
 
 func credit_limit() -> int:
 	return int(CoinEffects.sum_of(passives, "credit"))
@@ -648,6 +663,9 @@ func _throw(rolled_ids: Array, kept_ids: Array, mode: String) -> void:
 
 func form_group(ids: Array) -> bool:
 	if phase != "play" or rolls_made == 0 or ids.is_empty(): return false
+	if not groups.is_empty():
+		message = "Solo se anota un grupo por mano."
+		return false
 	var unique: Dictionary = {}
 	for index in ids:
 		if not index is int or index < 0 or index >= dice.size() or unique.has(index) or is_grouped(index) or dice[index].zone != "reserve": return false
@@ -656,13 +674,17 @@ func form_group(ids: Array) -> bool:
 		message = "Ese dado fue abducido y no cuenta esta mano."
 		return false
 	var rules := active_rules()
-	var resolved := Rules.resolve_wildcards(dice, ids, rules)
+	var taken := scored_categories()
+	var resolved := Rules.resolve_wildcards(dice, ids, rules, taken)
 	var cat: String = resolved.category
 	if cat.is_empty():
 		message = "La selección exacta no forma una combinación. Podés dejarla como sobrantes."
 		return false
 	if BossRules.forbidden(boss_context(), cat):
 		message = BossRules.forbid_message(boss_context(), cat)
+		return false
+	if cat in taken:
+		message = "%s no se puede anotar dos veces contra el mismo rival." % cat
 		return false
 	var candidate := {"ids": ids.duplicate(), "category": cat, "locked": false}
 	if not resolved.assigned.is_empty(): candidate["assigned"] = resolved.assigned
@@ -743,7 +765,8 @@ func score_hand() -> bool:
 	last_score = calculation
 	points += last_score.total
 	history.append({"hand": hand, "score": last_score.duplicate(true), "accumulated": points})
-	if is_boss(): boss_state = BossRules.after_hand(boss_rule, boss_state, last_score, hand)
+	for row in last_score.rows:
+		if row.get("category", "") in BossRules.CATEGORIES: category_counts[row.category] = int(category_counts.get(row.category, 0)) + 1
 	phase = "hand_result"
 	message = "Mano anotada en azul."
 	var event := _record_event(HAND_SCORED, {"score": last_score, "accumulated": points})
@@ -903,7 +926,7 @@ func continue_after_reward() -> bool:
 	# Primero la recompensa del encuentro (si hay): se toma o se deja y después sigue el camino de siempre.
 	if not pending_reward.is_empty():
 		phase = "bonus"
-		message = "Recompensa: tomala gratis o dejala."
+		message = "Recompensa: elegí una gratis o dejala." if pending_reward.has("choices") else "Recompensa: tomala gratis o dejala."
 		return true
 	return _leave_reward(after_boss)
 
@@ -923,21 +946,49 @@ func _draw_reward() -> Dictionary:
 	var draw := RandomNumberGenerator.new()
 	draw.seed = hash([run_seed, level_index, rival, "recompensa"])
 	var boss: bool = is_boss()
-	var offer: Dictionary = {}
-	if boss:
-		var gems: Array = shop_tables.get("gems", [])
-		if gems.is_empty(): return {}
-		offer = Shop.pick(gems, draw)
-		offer.erase("weight")
-	else:
-		var generated := Shop.generate("numbers", shop_tables, sticker_catalog, passives, draw.state, 0)
-		if not generated.get("valid", false) or generated.section.slots.is_empty() or generated.section.slots[0].is_empty(): return {}
-		offer = generated.section.slots[0]
+	if not boss:
+		var choices := _draw_number_choices(draw.state)
+		if choices.is_empty(): return {}
+		return {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "rival"}
+	var gems: Array = shop_tables.get("gems", [])
+	if gems.is_empty(): return {}
+	var offer: Dictionary = Shop.pick(gems, draw)
+	offer.erase("weight")
 	offer["offer_id"] = "recompensa_%d_%d" % [level_index, rival]
-	return {"section": "components" if boss else "numbers", "offer": offer, "target": {}, "source": "boss" if boss else "rival"}
+	return {"section": "components", "offer": offer, "target": {}, "source": "boss"}
+
+## Una mejora de número y un cambio de cara, en ese orden, cada uno sorteado entre los de su tipo con los pesos de rareza.
+func _draw_number_choices(state: int) -> Array:
+	var result: Array = []
+	var next_state := state
+	for kind in ["global", "face"]:
+		var pool: Array = shop_tables.get("numbers", []).filter(func(item): return item is Dictionary and item.get("kind") == kind)
+		if pool.is_empty(): continue
+		var weights: Dictionary = shop_tables.get("numeric_rarity_weights", {}).duplicate()
+		for rarity in weights.keys():
+			if not pool.any(func(item): return item.get("rarity") == rarity): weights.erase(rarity)
+		var tables: Dictionary = shop_tables.duplicate()
+		tables["numbers"] = pool
+		tables["numeric_rarity_weights"] = weights
+		var generated := Shop.generate("numbers", tables, sticker_catalog, passives, next_state, 0)
+		if not generated.get("valid", false) or generated.section.slots[0].is_empty(): continue
+		next_state = generated.rng_state
+		var offer: Dictionary = generated.section.slots[0]
+		offer["offer_id"] = "recompensa_%d_%d_%s" % [level_index, rival, kind]
+		result.append(offer)
+	return result
+
+## Elige cuál de las dos recompensas del rival tomar; se puede cambiar de idea mientras no se tome.
+func choose_reward(index: int) -> bool:
+	if phase != "bonus" or index < 0 or index >= pending_reward.get("choices", []).size(): return false
+	var chosen: Dictionary = pending_reward.choices[index]
+	if pending_reward.offer == chosen: return true
+	pending_reward.offer = chosen.duplicate(true)
+	pending_reward.target = {}
+	return true
 
 func set_reward_target(target: Dictionary) -> bool:
-	if phase != "bonus" or pending_reward.is_empty(): return false
+	if phase != "bonus" or pending_reward.is_empty() or pending_reward.offer.is_empty(): return false
 	var id = target.get("die_id")
 	if not id is int or id < 0 or id >= dice.size(): return false
 	if target.has("face_index") and (not target.face_index is int or target.face_index < 0 or target.face_index >= 6): return false
@@ -947,6 +998,7 @@ func set_reward_target(target: Dictionary) -> bool:
 ## Lo que haría tomar la recompensa con el dado (y la cara) elegidos; gratis.
 func reward_preview() -> Dictionary:
 	if phase != "bonus" or pending_reward.is_empty(): return Purchases.error("invalid_context", "No hay una recompensa pendiente.")
+	if pending_reward.offer.is_empty(): return Purchases.error("invalid_target", "Elegí una de las dos recompensas.")
 	return Purchases.prepare(pending_reward.section, pending_reward.offer, pending_reward.target, dice, global_points, cup.stickers, sticker_catalog, coin_inventory, coin_instance_sequence, cash, debug_mode, credit_limit(), 0)
 
 func take_reward() -> Dictionary:

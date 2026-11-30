@@ -48,7 +48,7 @@ El cobro es una operación atómica dentro de `close_encounter()`: no existe una
 
 Si ya se alcanzó el objetivo en la primera mano, aparecen Cerrar y cobrar y Jugar segunda mano. La pantalla explica que jugar consume el premio de $2 por la mano sobrante. La recompensa se calcula con manos realmente no gastadas. Perder no acredita plata ni abre tienda. Consultar recorrido, cerrar diálogos o redibujar no vuelve a cobrar, resolver reparaciones ni generar stock.
 
-Generala prohibida impide agrupar cinco iguales como generala. Se permite seleccionarlos como trío + par; no se agrupan automáticamente.
+Generala prohibida impide agrupar cinco iguales como generala. Se pueden anotar como póker (un solo grupo por mano); no se agrupan automáticamente.
 
 ## Evidencia
 

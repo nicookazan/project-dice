@@ -53,3 +53,5 @@ Clave opcional `seed_finale_seen` (sí/no): se escribe al ver entero el final de
 ## Guardado v12 (25/11/2026)
 
 `save_migrations.gd: rewards_v12`: el stock de monedas guardado se recorta a tres (sin re-sortear), las tablas guardadas pierden el paquete y pasan sus gemas a `gems`, y se agrega `pending_reward` vacío. Fase nueva `bonus` (recompensa pendiente).
+
+`save_migrations.gd: one_group_v13` (D21, 30/11/2026): agrega `category_counts` a partir del encuentro guardado y vacía la memoria vieja de El Chamuyero. Las reglas de un grupo y sin repetir solo se validan con la mano en juego.

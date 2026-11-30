@@ -40,7 +40,7 @@ Esta es la copia de desarrollo en **C:/Users/Kazan/Documents/ChatGPT/Dios no jue
 
 Los stickers comprados aparecen sobre el mismo termo plateado tanto en la tienda como durante los encuentros, con compresión y sombreado según su curvatura. En la mesa, pasar el mouse por cada sticker muestra su nivel y su efecto total, y un clic abre el álbum de stickers; en la tienda el termo no abre ningún panel. El contador de monedas de la mesa muestra solo la fracción de capacidad. 
 
-**Nuevo: doble par.** Seleccioná cuatro dados de dos números distintos, por ejemplo 2-2-5-5. Aportan base 15 + dados 14 = **29**. Si sobra un 6, la mano da **35**. También podés elegir dos pares separados. Todavía no hay un bono adicional de servida definido para doble par.
+**Nuevo: doble par.** Seleccioná cuatro dados de dos números distintos, por ejemplo 2-2-5-5. Aportan base 15 + dados 14 = **29**. Si sobra un 6, la mano da **35**. Se anota un solo grupo por mano y no se repite categoría contra el mismo rival. Todavía no hay un bono adicional de servida definido para doble par.
 
 ## Alcance disponible
 
