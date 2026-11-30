@@ -47,6 +47,7 @@ static func _test_risk(check: Callable) -> void:
 	var event: Dictionary = game.events[-1].duplicate(true)
 	game._after_hand_scored(event)
 	check.call(not game.score_hand() and game.snapshot() == before and game.draw_count == 1, "risk: repeated hook and score cannot repeat risk or credit")
+	Fixture.keep_playing(game)
 	game.next_hand()
 	Fixture.set_values(game, [4, 4, 1, 2, 3])
 	game.form_group([0, 1])

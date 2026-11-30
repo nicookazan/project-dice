@@ -17,7 +17,9 @@ const RENEWABLE = ["coins", "single_use", "components", "numbers", "stickers"]
 ## Secciones que venden monedas sueltas y de qué tipo son las sueltas de cada una.
 const COIN_TYPES = {"coins": "passive", "single_use": "consumable"}
 ## Tamaños del paquete de monedas (D15): se muestran `shown`, se eligen `picks` y el grande trae al menos 2 pasivas.
-const COIN_PACK_SIZES = {"small": {"shown": 2, "picks": 1, "min_passives": 0}, "large": {"shown": 5, "picks": 2, "min_passives": 2}}
+## Los «gift_*» no se venden: son las ventajas por saltear (SkipPerks).
+const COIN_PACK_SIZES = {"small": {"shown": 2, "picks": 1, "min_passives": 0}, "large": {"shown": 5, "picks": 2, "min_passives": 2},
+	"gift_medal": {"shown": 1, "picks": 1, "min_passives": 1}, "gift_uses": {"shown": 5, "picks": 2, "min_passives": 0}}
 
 static func default_tables() -> Dictionary:
 	var coins: Array = []

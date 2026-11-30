@@ -51,11 +51,14 @@ static func _test_transactions(check: Callable) -> void:
 	before = game.snapshot()
 	check.call(not game.buy(0) and game.snapshot() == before, "coins: duplicate remains forbidden even if an offer supplies it")
 	check.call(game.buy(1) and game.cash == 94 and game.consumable == "boost", "coins: consumable gets its own stored instance")
+	# Son dos ranuras de un uso (D22): se llena la segunda antes de probar la tienda sin lugar.
+	game.coin_instance_sequence += 1
+	game.coin_inventory.consumables.append(Coins.instance("even_boost", game.coin_instance_sequence))
 	Fixture.set_coin_offer(game, 1, "roll")
 	before = game.snapshot()
 	check.call(not game.buy(1) and game.snapshot() == before, "coins: occupied single-use slot rejects purchase without charge or replacement")
-	check.call(game.sell("boost") and game.cash == 95 and game.consumable == "", "coins: provisional consumable resale is one and frees the slot")
-	check.call(game.buy(1) and game.consumable == "roll", "coins: freed single-use slot accepts later offer")
+	check.call(game.sell("boost") and game.cash == 95 and Coins.ids(game.coin_inventory.consumables) == ["even_boost"], "coins: provisional consumable resale is one and frees the slot")
+	check.call(game.buy(1) and Coins.ids(game.coin_inventory.consumables) == ["even_boost", "roll"], "coins: freed single-use slot accepts later offer")
 	var retained: int = game.coin_inventory.equipped[0].instance_id
 	Fixture.set_coin_offer(game, 0, "even")
 	game.buy(0)
@@ -124,6 +127,7 @@ static func _test_effects_and_contexts(check: Callable) -> Dictionary:
 	check.call(not boosted.use_consumable() and boosted.snapshot() == before, "U01: consumed instance never fires twice")
 	boosted.score_hand()
 	var first: Dictionary = boosted.history[0].score.duplicate(true)
+	Fixture.keep_playing(boosted)
 	boosted.next_hand()
 	check.call(boosted.boost and boosted.consumable == "", "U01: boost survives hand reset; consumed instance stays gone")
 	Fixture.set_values(boosted, [6, 6, 6, 6, 6])
@@ -143,6 +147,7 @@ static func _test_effects_and_contexts(check: Callable) -> Dictionary:
 	Fixture.set_results(extra, [6, 6, 6, 6, 6])
 	extra.form_group([0, 1, 2, 3, 4])
 	extra.score_hand()
+	Fixture.keep_playing(extra)
 	extra.next_hand()
 	check.call(extra.rolls_left == 3 and extra.consumable == "", "U02: next hand returns to three without restoring coin")
 	extra.consumable = "unknown"

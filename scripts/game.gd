@@ -14,6 +14,7 @@ const BossRules = preload("res://scripts/boss_rules.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Tutorial = preload("res://scripts/tutorial_script.gd")
+const SkipPerks = preload("res://scripts/skip_perks.gd")
 const INITIAL_ROLL := "initial_roll"
 const REROLL := "reroll"
 const HAND_SCORED := "hand_scored"
@@ -37,6 +38,12 @@ var campaign: Array = []
 var level_index := 0
 var selected_bosses: Dictionary = {}
 var completed_encounters: Array = []
+## Rivales salteados (ids; también cuentan en `completed_encounters` para el recorrido).
+var skipped_encounters: Array = []
+## La visita a la tienda es una sola: al salir (o al saltear sin visita ganada) queda cerrada hasta ganar otro encuentro.
+var shop_closed := false
+## Ventaja por saltear que se está resolviendo (fase «perk»): {"kind", "level", "index", "step"}; {} si no hay.
+var pending_perk: Dictionary = {}
 var cash := 0
 var debug_mode := false
 ## Jugada de tutorial (docs/TUTORIAL.md): un nivel guiado con tiradas guionadas, tienda fija y el jefe vendedor.
@@ -156,6 +163,7 @@ func restart(seed_value: int = -1) -> void:
 	level_index = 0
 	selected_bosses = {}
 	completed_encounters = []
+	skipped_encounters = []
 	cash = 0
 	coin_inventory = Coins.empty_inventory()
 	coin_instance_sequence = 0
@@ -194,6 +202,8 @@ func _start_encounter() -> void:
 	sticker_offers = {}
 	pending_purchase = {}
 	pending_reward = {}
+	pending_perk = {}
+	shop_closed = false
 	purchase_receipts = {}
 	last_purchase_result = {}
 	for die in dice:
@@ -230,6 +240,7 @@ func snapshot() -> Dictionary:
 		"phase": phase, "rival": rival, "cash": cash, "debug_mode": debug_mode,
 		"level_encounters": level_encounters, "boss_rule": boss_rule, "boss_state": boss_state,
 		"campaign": campaign, "level_index": level_index, "selected_bosses": selected_bosses, "completed_encounters": completed_encounters,
+		"skipped_encounters": skipped_encounters, "shop_closed": shop_closed, "pending_perk": pending_perk,
 		"hand": hand, "points": points,
 		"rolls_left": rolls_left, "rolls_made": rolls_made,
 		"dice": dice, "global_points": global_points, "cup": cup,
@@ -422,8 +433,8 @@ func _choose_level_boss(index: int) -> void:
 			if not forced_row.is_empty() and forced_row.level == index + 1 and Campaign.candidate(level, forced).size() > 0 and selected_bosses[key] != forced:
 				selected_bosses[key] = forced
 
-## Fases en las que se puede saltar a otro nivel: no en el menú ni con una compra o un paquete pagado a medio resolver.
-const LEVEL_JUMP_BLOCKED := ["menu", "purchase_target", "sticker_choice", "coin_choice"]
+## Fases en las que se puede saltar a otro nivel: no en el menú ni con una compra, un paquete o una ventaja a medio resolver.
+const LEVEL_JUMP_BLOCKED := ["menu", "purchase_target", "sticker_choice", "coin_choice", "perk"]
 
 func can_jump_to_level(index: int) -> bool:
 	return not campaign.is_empty() and index >= 0 and index < campaign.size() and phase not in LEVEL_JUMP_BLOCKED
@@ -440,6 +451,7 @@ func jump_to_level(index: int) -> bool:
 		_choose_level_boss(skipped)
 		for encounter in Campaign.encounters(campaign[skipped], Campaign.candidate(campaign[skipped], selected_bosses[str(skipped)]), skipped == campaign.size() - 1):
 			completed_encounters.append(encounter.id)
+	skipped_encounters = skipped_encounters.filter(func(id): return id in completed_encounters)
 	level_index = index
 	_enter_campaign_level()
 	message = "Saltaste al nivel %d / %d. %s" % [index + 1, campaign.size(), BossRules.description(boss_rule)]
@@ -470,7 +482,8 @@ func campaign_route() -> Array:
 			var id: String = campaign[level].id + "_r%d" % (stop + 1) if stop < 2 else chosen.get("id", campaign[level].id + "_boss")
 			if stop == 3: id = Campaign.SEED_ID
 			var status := "Pendiente"
-			if id in completed_encounters: status = "Superado"
+			if id in skipped_encounters: status = "Salteado"
+			elif id in completed_encounters: status = "Superado"
 			elif level == level_index and stop == rival: status = "Derrota" if phase == "lost" else "Actual"
 			if stop == 3:
 				result.append({"level": level + 1, "position": 4, "status": status, "name": Campaign.SEED_NAME, "target": Campaign.seed_target(chosen.target) if not chosen.is_empty() else 0, "rule": "Uno de los poderes de los jefes de la partida"})
@@ -517,7 +530,8 @@ func route() -> Array:
 	var result: Array = []
 	for i in range(level_encounters.size()):
 		var status := "Pendiente"
-		if i < rival or phase == "won": status = "Superado"
+		if level_encounters[i].id in skipped_encounters: status = "Salteado"
+		elif i < rival or phase == "won": status = "Superado"
 		elif i == rival:
 			status = "Derrota" if phase == "lost" else "Actual"
 			if phase in ["reward", "repair", "bonus", "lobby", "shop", "purchase_target", "sticker_choice", "coin_choice"]: status = "Superado"
@@ -744,10 +758,14 @@ func buy_sticker_offer(id: String) -> bool:
 	return true
 
 func choose_sticker(id: String) -> bool:
-	if phase != "sticker_choice" or pending_sticker_pack.is_empty() or id not in pending_sticker_pack.items: return false
+	var gift := perk_is("stickers")
+	if (phase != "sticker_choice" and not gift) or pending_sticker_pack.is_empty() or id not in pending_sticker_pack.items: return false
 	var upgraded := Stickers.increased(cup.stickers, [id], sticker_catalog)
 	if not upgraded.valid: return false
 	cup.stickers = upgraded.levels
+	if gift:
+		_next_sticker_pack()
+		return true
 	if pending_sticker_pack.get("source", "") == "shop":
 		purchase_receipts[pending_sticker_pack.offer_id]["selected"] = [id]
 	else: sticker_offers[pending_sticker_pack.offer_id]["selected"] = [id]
@@ -795,8 +813,9 @@ func _collect_kiosk_tax() -> void:
 	boss_state.tax = int(boss_state.get("tax", 0)) + charge
 	message = "Mano anotada en azul. Impuesto al kiosco: −$%d." % charge
 
+## Solo si todavía falta para el objetivo: al alcanzarlo el encuentro se termina (D24).
 func next_hand() -> bool:
-	if phase != "hand_result" or hand >= hand_limit(): return false
+	if phase != "hand_result" or hand >= hand_limit() or points >= target(): return false
 	hand += 1
 	phase = "play"
 	start_hand()
@@ -902,7 +921,7 @@ func charged_price(offer: Dictionary) -> int:
 
 ## Pantalla de selección de encuentro (D20). «level_intro»: al empezar un nivel, con el primer encuentro preparado y la
 ## tienda cerrada. «lobby»: entre dos encuentros del mismo nivel, después del cobro; `rival` sigue siendo el encuentro
-## ganado y la tienda se puede abrir las veces que se quiera.
+## ganado y la tienda se puede visitar una vez.
 ## Después de vencer al jefe la próxima parada es sí o sí la tienda (pedido del autor, 25/11/2026): el cobro del jefe
 ## entra directo a la tienda; al salir queda la selección con el primer encuentro del nivel siguiente.
 const SHOP_AFTER_BOSS := true
@@ -915,9 +934,124 @@ func lobby_next_index() -> int:
 	if phase == "level_intro": return rival
 	return rival + 1 if rival + 1 < level_encounters.size() else -1
 
-## La tienda solo se abre desde la selección entre encuentros, nunca antes del primer encuentro de un nivel.
+## La tienda solo se abre desde la selección entre encuentros, nunca antes del primer encuentro de un nivel, ni después
+## de haber salido de ella o de saltear sin una visita ganada.
 func shop_available() -> bool:
-	return phase == "lobby"
+	return phase == "lobby" and not shop_closed
+
+## Saltear (D22): solo los rivales comunes, desde la selección. Devuelve el índice que se saltearía, o -1.
+func _skip_index() -> int:
+	if tutorial or not in_lobby(): return -1
+	if phase == "level_intro": return rival if level_encounters[rival].kind == "normal" else -1
+	var index := lobby_next_index()
+	if index < 0: return 0 if level_index + 1 < campaign.size() else -1
+	return index if level_encounters[index].kind == "normal" else -1
+
+## Ventaja que se cobra al saltear el próximo encuentro (id de SkipPerks), o "" si no se puede saltear.
+func skip_perk_preview() -> String:
+	var index := _skip_index()
+	if index < 0: return ""
+	var level := level_index + (1 if phase == "lobby" and lobby_next_index() < 0 else 0)
+	return SkipPerks.draw_kind(shop_tables, sticker_catalog, SkipPerks.generator(run_seed, level, index, "tipo"))
+
+func can_skip() -> bool:
+	return skip_perk_preview() != ""
+
+## Saltea el próximo rival: sin cobro, sin recompensa y sin tienda nueva (una visita ganada y todavía sin usar se
+## conserva). Queda en la fase «perk» hasta resolver la ventaja.
+func skip_encounter() -> bool:
+	var kind := skip_perk_preview()
+	if kind == "": return false
+	var visit_open := shop_available()
+	if phase == "lobby" and not _advance_encounter(): return false
+	shop_closed = not visit_open
+	var id: String = level_encounters[rival].id
+	skipped_encounters.append(id)
+	if not campaign.is_empty(): completed_encounters.append(id)
+	phase = "perk"
+	pending_perk = {"kind": kind, "level": level_index, "index": rival, "step": 0}
+	message = "Salteaste al rival. Premio: %s." % SkipPerks.NAMES[kind]
+	_open_perk()
+	return true
+
+func perk_is(kind: String) -> bool:
+	return phase == "perk" and pending_perk.get("kind", "") == kind
+
+## Sortea lo que trae la ventaja (la plata espera a «Continuar»).
+func _open_perk() -> void:
+	var kind: String = pending_perk.kind
+	var rng_perk := SkipPerks.generator(run_seed, level_index, rival, "premio")
+	match kind:
+		"stickers": _open_sticker_pack()
+		"medal", "uses":
+			var drawn := SkipPerks.draw_coins(kind, shop_tables, passives, once_coins_seen, unlocked_coins, rng_perk)
+			once_coins_seen = drawn.once_seen
+			if drawn.items.is_empty():
+				_finish_perk()
+				return
+			var size: String = SkipPerks.COIN_PACKS[kind]
+			var picks: int = Shop.COIN_PACK_SIZES[size].picks
+			pending_coin_pack = {"offer_id": "saltear_%d_%d" % [level_index, rival], "size": size, "paid": 0, "items": drawn.items,
+				"picks": picks, "picks_left": picks, "received": [], "received_instances": []}
+			_settle_coin_pack()
+		"dice":
+			var choices: Array = []
+			var kinds: Array = ["global", "face"]
+			while kinds.size() < SkipPerks.DICE_OPTIONS: kinds.append(["global", "face"][rng_perk.randi_range(0, 1)])
+			var state := rng_perk.state
+			var seen: Array = []
+			for offer_kind in kinds:
+				# Sin dos opciones iguales (con tablas chicas se corta tras unos intentos).
+				for attempt in range(30):
+					var drawn := _draw_number_offer(offer_kind, state)
+					if drawn.is_empty(): break
+					state = drawn.state
+					var key := [offer_kind, drawn.offer.effect]
+					if key in seen: continue
+					seen.append(key)
+					drawn.offer["offer_id"] = "saltear_%d_%d_%d" % [level_index, rival, choices.size()]
+					choices.append(drawn.offer)
+					break
+			if choices.is_empty():
+				_finish_perk()
+				return
+			pending_reward = {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "skip", "picks_left": mini(SkipPerks.DICE_PICKS, choices.size())}
+
+func _open_sticker_pack() -> void:
+	var rng_pack := SkipPerks.generator(run_seed, level_index, rival, "paquete %d" % pending_perk.step)
+	pending_sticker_pack = {"offer_id": "saltear_%d_%d_%d" % [level_index, rival, pending_perk.step], "kind": "choose_one",
+		"items": SkipPerks.draw_stickers(sticker_catalog, rng_pack), "paid": 0, "source": "skip"}
+
+func _next_sticker_pack() -> void:
+	pending_perk.step += 1
+	if pending_perk.step >= SkipPerks.STICKER_PACKS: _finish_perk()
+	else: _open_sticker_pack()
+
+## «Continuar» de la ventaja en plata.
+func claim_cash_perk() -> bool:
+	if not perk_is("cash"): return false
+	cash += SkipPerks.CASH
+	_finish_perk()
+	return true
+
+## Deja lo que se está ofreciendo: un paquete de stickers (sigue el otro) o todo lo que falte elegir.
+func skip_perk() -> bool:
+	if phase != "perk" or pending_perk.kind == "cash": return false
+	if pending_perk.kind == "stickers": _next_sticker_pack()
+	else: _finish_perk()
+	return true
+
+func _finish_perk() -> void:
+	pending_perk = {}
+	pending_reward = {}
+	pending_coin_pack = {}
+	pending_sticker_pack = {}
+	phase = "lobby"
+	message = "Elegí: seguir jugando o pasar por la tienda."
+
+## Hay una recompensa o unas mejoras de ventaja para elegir.
+func _reward_open() -> bool:
+	return not pending_reward.is_empty() and (phase == "bonus" or perk_is("dice"))
 
 ## Del cobro (+$total) a la selección de encuentro. La reparación, si hacía falta, ya pasó antes del cobro.
 func continue_after_reward() -> bool:
@@ -962,25 +1096,30 @@ func _draw_number_choices(state: int) -> Array:
 	var result: Array = []
 	var next_state := state
 	for kind in ["global", "face"]:
-		var pool: Array = shop_tables.get("numbers", []).filter(func(item): return item is Dictionary and item.get("kind") == kind)
-		if pool.is_empty(): continue
-		var weights: Dictionary = shop_tables.get("numeric_rarity_weights", {}).duplicate()
-		for rarity in weights.keys():
-			if not pool.any(func(item): return item.get("rarity") == rarity): weights.erase(rarity)
-		var tables: Dictionary = shop_tables.duplicate()
-		tables["numbers"] = pool
-		tables["numeric_rarity_weights"] = weights
-		var generated := Shop.generate("numbers", tables, sticker_catalog, passives, next_state, 0)
-		if not generated.get("valid", false) or generated.section.slots[0].is_empty(): continue
-		next_state = generated.rng_state
-		var offer: Dictionary = generated.section.slots[0]
-		offer["offer_id"] = "recompensa_%d_%d_%s" % [level_index, rival, kind]
-		result.append(offer)
+		var drawn := _draw_number_offer(kind, next_state)
+		if drawn.is_empty(): continue
+		next_state = drawn.state
+		drawn.offer["offer_id"] = "recompensa_%d_%d_%s" % [level_index, rival, kind]
+		result.append(drawn.offer)
 	return result
+
+## {"offer", "state"} de una mejora del tipo pedido; {} si no hay tablas.
+func _draw_number_offer(kind: String, state: int) -> Dictionary:
+	var pool: Array = shop_tables.get("numbers", []).filter(func(item): return item is Dictionary and item.get("kind") == kind)
+	if pool.is_empty(): return {}
+	var weights: Dictionary = shop_tables.get("numeric_rarity_weights", {}).duplicate()
+	for rarity in weights.keys():
+		if not pool.any(func(item): return item.get("rarity") == rarity): weights.erase(rarity)
+	var tables: Dictionary = shop_tables.duplicate()
+	tables["numbers"] = pool
+	tables["numeric_rarity_weights"] = weights
+	var generated := Shop.generate("numbers", tables, sticker_catalog, passives, state, 0)
+	if not generated.get("valid", false) or generated.section.slots[0].is_empty(): return {}
+	return {"offer": generated.section.slots[0], "state": generated.rng_state}
 
 ## Elige cuál de las dos recompensas del rival tomar; se puede cambiar de idea mientras no se tome.
 func choose_reward(index: int) -> bool:
-	if phase != "bonus" or index < 0 or index >= pending_reward.get("choices", []).size(): return false
+	if not _reward_open() or index < 0 or index >= pending_reward.get("choices", []).size(): return false
 	var chosen: Dictionary = pending_reward.choices[index]
 	if pending_reward.offer == chosen: return true
 	pending_reward.offer = chosen.duplicate(true)
@@ -988,7 +1127,7 @@ func choose_reward(index: int) -> bool:
 	return true
 
 func set_reward_target(target: Dictionary) -> bool:
-	if phase != "bonus" or pending_reward.is_empty() or pending_reward.offer.is_empty(): return false
+	if not _reward_open() or pending_reward.offer.is_empty(): return false
 	var id = target.get("die_id")
 	if not id is int or id < 0 or id >= dice.size(): return false
 	if target.has("face_index") and (not target.face_index is int or target.face_index < 0 or target.face_index >= 6): return false
@@ -997,7 +1136,7 @@ func set_reward_target(target: Dictionary) -> bool:
 
 ## Lo que haría tomar la recompensa con el dado (y la cara) elegidos; gratis.
 func reward_preview() -> Dictionary:
-	if phase != "bonus" or pending_reward.is_empty(): return Purchases.error("invalid_context", "No hay una recompensa pendiente.")
+	if not _reward_open(): return Purchases.error("invalid_context", "No hay una recompensa pendiente.")
 	if pending_reward.offer.is_empty(): return Purchases.error("invalid_target", "Elegí una de las dos recompensas.")
 	return Purchases.prepare(pending_reward.section, pending_reward.offer, pending_reward.target, dice, global_points, cup.stickers, sticker_catalog, coin_inventory, coin_instance_sequence, cash, debug_mode, credit_limit(), 0)
 
@@ -1005,6 +1144,13 @@ func take_reward() -> Dictionary:
 	var plan := reward_preview()
 	if not plan.ok: return plan
 	_apply_changes(plan.changes)
+	if pending_reward.source == "skip":
+		pending_reward.choices.erase(pending_reward.offer)
+		pending_reward.offer = {}
+		pending_reward.target = {}
+		pending_reward.picks_left -= 1
+		if pending_reward.picks_left <= 0 or pending_reward.choices.is_empty(): _finish_perk()
+		return plan.duplicate(true)
 	var after_boss: bool = pending_reward.source == "boss"
 	pending_reward = {}
 	_leave_reward(after_boss)
@@ -1012,7 +1158,10 @@ func take_reward() -> Dictionary:
 	return plan.duplicate(true)
 
 func skip_reward() -> bool:
-	if phase != "bonus" or pending_reward.is_empty(): return false
+	if not _reward_open(): return false
+	if pending_reward.source == "skip":
+		_finish_perk()
+		return true
 	var after_boss: bool = pending_reward.source == "boss"
 	pending_reward = {}
 	_leave_reward(after_boss)
@@ -1028,25 +1177,21 @@ func play_next() -> bool:
 	if new_level and phase == "level_intro": begin_level()
 	return true
 
-## Salir de la tienda a la selección de encuentro, sin avanzar. El stock queda para volver a entrar.
+## Salir de la tienda a la selección de encuentro, sin avanzar. No se puede volver a entrar hasta ganar otro encuentro.
 func exit_shop() -> bool:
 	if phase != "shop" or not has_next_encounter(): return false
 	phase = "lobby"
-	message = "Podés volver a la tienda o jugar contra el siguiente rival."
+	shop_closed = true
+	message = "La tienda cerró. Vuelve después de tu próxima victoria."
 	return true
 
-## Se abre desde la selección (`lobby`) o, como antes, desde el cobro (`reward`, lo usan las pruebas). La primera vez
-## entre dos encuentros genera el stock; al volver a entrar se reutiliza, con lo vendido, los precios de renovación y
-## los descuentos de esa visita: entrar y salir no consume azar.
+## Se abre desde la selección (`lobby`) o, como antes, desde el cobro (`reward`, lo usan las pruebas), y genera el
+## stock de esa visita.
 func open_shop() -> bool:
-	if phase not in ["reward", "lobby"]: return false
+	if phase not in ["reward", "lobby"] or (phase == "lobby" and shop_closed): return false
 	# Abrir desde el cobro (camino viejo, lo usan las pruebas) deja la recompensa sin tomar.
 	if phase == "reward": pending_reward = {}
 	var from_lobby := phase == "lobby"
-	if from_lobby and not shop_state.is_empty():
-		phase = "shop"
-		message = "Volviste a la tienda."
-		return true
 	var generated := _generated_shop()
 	if not generated.valid: return false
 	shop_state = generated.state if not is_seed_shop_visit() else seed_shop_cut(generated.state)
@@ -1060,7 +1205,7 @@ func open_shop() -> bool:
 	visit_discount = 0.0
 	reroll_prices = {"coins": 1, "single_use": 1, "components": 1, "numbers": 1, "stickers": 1}
 	free_renewals = int(CoinEffects.sum_of(passives, "free_renewals"))
-	if from_lobby: message = "Comprá mejoras. Podés salir a la mesa y volver a entrar."
+	if from_lobby: message = "Comprá mejoras. Al salir, la tienda se cierra."
 	return true
 
 func generate_offers() -> bool:
@@ -1224,7 +1369,7 @@ func coin_choice_options() -> Array:
 ## Elige una moneda del paquete. Si no hay lugar hay que decir cuál se reemplaza (por instancia): una sola operación
 ## que aplica la elección y el reemplazo juntos, y la que sale paga su reventa.
 func choose_coin(id: String, replace_instance_id: int = 0) -> bool:
-	if phase != "coin_choice" or pending_coin_pack.is_empty() or id not in pending_coin_pack.items or id in pending_coin_pack.received: return false
+	if (phase != "coin_choice" and phase != "perk") or pending_coin_pack.is_empty() or id not in pending_coin_pack.items or id in pending_coin_pack.received: return false
 	var data := Coins.definition(id)
 	var direct := Coins.can_store(coin_inventory, id)
 	if not direct:
@@ -1257,7 +1402,8 @@ func _settle_coin_pack() -> void:
 	if purchase_receipts.has(pending_coin_pack.offer_id): purchase_receipts[pending_coin_pack.offer_id]["selected"] = pending_coin_pack.received.duplicate()
 	if pending_coin_pack.picks_left > 0: message = "No quedan elecciones posibles: el paquete se cierra."
 	pending_coin_pack = {}
-	phase = "shop"
+	if phase == "perk": _finish_perk()
+	else: phase = "shop"
 
 func buy(slot: int, expected_offer_id: String = "") -> bool:
 	if phase != "shop" or slot < 0 or slot >= offers.size(): return false

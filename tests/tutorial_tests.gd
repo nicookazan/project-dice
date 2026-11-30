@@ -238,7 +238,7 @@ static func _test_tutorial_steps(check: Callable) -> void:
 	var lobby := Tutorial.step({"phase": "lobby", "rival": 0, "shop_visited": false})
 	check.call(lobby.id == "lobby_shop_1" and Tutorial.allows(lobby, "open_shop") and not Tutorial.allows(lobby, "play_next"), "Guion: la tienda es obligatoria antes del segundo encuentro")
 	var back := Tutorial.step({"phase": "lobby", "rival": 0, "shop_visited": true})
-	check.call(back.id == "lobby_play_1" and Tutorial.allows(back, "play_next") and Tutorial.allows(back, "open_shop") and Tutorial.ZONES.has("lobby_play") and Tutorial.ZONES.has("lobby_shop") and Tutorial.ZONES.has("payout_continue"), "Guion: después de la tienda se puede jugar o volver a entrar")
+	check.call(back.id == "lobby_play_1" and Tutorial.allows(back, "play_next") and not Tutorial.allows(back, "open_shop") and Tutorial.ZONES.has("lobby_play") and Tutorial.ZONES.has("lobby_shop") and Tutorial.ZONES.has("payout_continue"), "Guion: después de la tienda solo queda jugar")
 	var shop := Tutorial.step({"phase": "shop", "rival": 0})
 	var zones_ok := true
 	for entry in shop.notes: zones_ok = zones_ok and Tutorial.ZONES.has(entry.zone)

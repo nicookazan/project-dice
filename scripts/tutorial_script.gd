@@ -55,7 +55,7 @@ static func step(ctx: Dictionary) -> Dictionary:
 	if rival == 0 and phase == "lobby" and not ctx.get("shop_visited", false):
 		return {"id": "lobby_shop_1", "notes": [note("Antes de seguir, pasá por la tienda: ahí se compran las mejoras.", "lobby_shop", "above")], "allow": ["open_shop"], "select": []}
 	if rival == 0 and phase == "lobby":
-		return {"id": "lobby_play_1", "notes": [note("Podés volver a la tienda las veces que quieras. Cuando estés listo, jugá contra el siguiente rival.", "lobby_play", "above")], "allow": ["play_next", "open_shop"], "select": []}
+		return {"id": "lobby_play_1", "notes": [note("La tienda se cierra al salir y vuelve después de tu próxima victoria. Ahora jugá contra el siguiente rival.", "lobby_play", "above")], "allow": ["play_next"], "select": []}
 	if phase == "shop" and rival == 0: return _shop()
 	if rival == 2 and phase == "play" and int(ctx.get("hand", 1)) == 1 and int(ctx.get("rolls_made", 0)) == 0:
 		return {"id": "boss_intro", "notes": [
@@ -89,7 +89,7 @@ static func _first_encounter(ctx: Dictionary) -> Dictionary:
 
 static func _shop() -> Dictionary:
 	return {"id": "shop", "notes": [
-		note("Acá comprás mejoras con la plata que cobraste. Tenés $%d." % SHOP_CASH, "cash", "below"),
+		note("Acá comprás mejoras con la plata que cobraste. Tenés $%d. Al salir, la tienda se cierra." % SHOP_CASH, "cash", "below"),
 		note("Stickers: potencian una categoría y se pegan en el termo.", "stickers", "above"),
 		note("Componentes: elementos y materiales, para uno de tus cinco dados.", "components", "left"),
 		note("Medallas: cambian las reglas mientras las tenés. Podés vender las tuyas arrastrándolas al maletín.", "coins", "left"),

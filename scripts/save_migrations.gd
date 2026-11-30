@@ -178,3 +178,15 @@ static func one_group_v13(game: Dictionary) -> String:
 		game["category_counts"] = counts
 	if game.boss_state.has("scored"): game["boss_state"] = {"locked": ""}
 	return ""
+
+## v14 (30/11/2026, D22): saltear rivales (nada salteado todavía) y la segunda ranura de monedas de un uso.
+static func skip_v14(game: Dictionary) -> String:
+	var inventory = game.get("coin_inventory")
+	if not inventory is Dictionary or not inventory.get("equipped") is Array or not inventory.get("consumables") is Array: return "inventario anterior inválido"
+	for item in inventory.equipped:
+		if not item is Dictionary or not item.get("coin_id") is String: return "inventario anterior inválido"
+	if not game.has("skipped_encounters"): game["skipped_encounters"] = []
+	if not game.has("shop_closed"): game["shop_closed"] = false
+	if not game.has("pending_perk"): game["pending_perk"] = {}
+	preload("res://scripts/coins.gd").refresh_capacity(inventory)
+	return ""

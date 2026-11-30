@@ -25,6 +25,8 @@ const ThiefPigeon = preload("res://scripts/thief_pigeon.gd")
 const UiSkin = preload("res://scripts/ui_skin.gd")
 const ItemTooltip = preload("res://scripts/item_tooltip.gd")
 const CoinPackPanel = preload("res://scripts/coin_pack_panel.gd")
+const SkipPerks = preload("res://scripts/skip_perks.gd")
+const ConfirmPopup = preload("res://scripts/confirm_popup.gd")
 const HoverButton = preload("res://scripts/hover_button.gd")
 const HoverPanel = preload("res://scripts/hover_panel.gd")
 const StartMenu = preload("res://scripts/start_menu.gd")
@@ -123,7 +125,9 @@ var hover_description_body: Label
 var detail: AcceptDialog
 var detail_body: RichTextLabel
 var detail_text := ""
-var confirmation: ConfirmationDialog
+var confirmation: ConfirmPopup
+## Alto de la franja del título en la ventana de fichas.
+const DIALOG_TITLE_HEIGHT := 60
 var pending_navigation := ""
 var windowed_mode := DisplayServer.WINDOW_MODE_WINDOWED
 var ink := Color("423d38")
@@ -192,18 +196,26 @@ func _ready() -> void:
 	detail_body.selection_enabled = true
 	detail_body.bbcode_enabled = false
 	detail_body.focus_mode = Control.FOCUS_ALL
+	detail_body.add_theme_color_override("default_color", cream)
+	detail_body.add_theme_color_override("font_shadow_color", Color("190a10"))
 	detail.add_child(detail_body)
-	confirmation = ConfirmationDialog.new()
-	confirmation.theme = pixel_theme
-	confirmation.title = "Abandonar partida"
-	confirmation.exclusive = true
-	confirmation.ok_button_text = "Abandonar"
-	confirmation.cancel_button_text = "Seguir jugando"
-	skin_dialog(confirmation)
+	# La mesa se oscurece mientras hay una ficha abierta.
+	var shade_layer := CanvasLayer.new()
+	shade_layer.name = "DetailShade"
+	shade_layer.layer = 19
+	shade_layer.visible = false
+	var shade := ColorRect.new()
+	shade.size = Vector2(1440, 900)
+	shade.color = Color(0.04, 0.06, 0.07, 0.84)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade_layer.add_child(shade)
+	add_child(shade_layer)
+	detail.visibility_changed.connect(func(): shade_layer.visible = detail.visible)
+	confirmation = ConfirmPopup.new()
+	add_child(confirmation)
+	confirmation.setup(pixel_theme)
 	confirmation.confirmed.connect(confirm_navigation)
 	confirmation.canceled.connect(cancel_navigation)
-	confirmation.get_cancel_button().pressed.connect(cancel_navigation)
-	add_child(confirmation)
 	get_tree().auto_accept_quit = false
 	game.phase = "menu"
 	render()
@@ -214,24 +226,38 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://test-results/mesa.png")
 		get_tree().quit()
 
-func skin_dialog(window: Window) -> void:
-	# Pixel-v3 card for Godot's embedded dialogs. The decoration is left empty and the framed panel carries the look;
-	# the title floats above it in gold with a dark outline so it reads over any background.
-	window.add_theme_stylebox_override("embedded_border", StyleBoxEmpty.new())
-	window.add_theme_stylebox_override("embedded_unfocused_border", StyleBoxEmpty.new())
-	window.add_theme_stylebox_override("panel", UiSkin.panel(Vector4(20, 20, 20, 20)))
+## La ventana de fichas con el mismo estilo que las de premios y confirmaciones: marco bordó con el título adentro,
+## sin cruz y con un botón grande para cerrar (Escape también cierra).
+func skin_dialog(window: AcceptDialog) -> void:
+	window.transparent = true
+	window.transparent_bg = true
+	var frame := ItemTooltip.skin()
+	frame.grow_top = DIALOG_TITLE_HEIGHT
+	window.add_theme_stylebox_override("embedded_border", frame)
+	window.add_theme_stylebox_override("embedded_unfocused_border", frame)
+	var body := StyleBoxEmpty.new()
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]: body.set_content_margin(side, 20)
+	window.add_theme_stylebox_override("panel", body)
 	window.add_theme_color_override("title_color", gold)
-	window.add_theme_color_override("title_outline_modulate", Color("0d1728"))
-	window.add_theme_constant_override("title_height", 40)
-	window.add_theme_constant_override("title_outline_size", 10)
-	window.add_theme_font_size_override("title_font_size", 22)
+	window.add_theme_constant_override("title_height", DIALOG_TITLE_HEIGHT)
+	window.add_theme_constant_override("title_outline_size", 0)
+	window.add_theme_font_size_override("title_font_size", 28)
 	window.add_theme_font_override("title_font", ItemTooltip.pixel_font())
+	var no_icon := ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	for icon in ["close", "close_pressed"]: window.add_theme_icon_override(icon, no_icon)
+	window.ok_button_text = "Cerrar"
+	window.add_theme_constant_override("buttons_min_width", 240)
+	window.add_theme_constant_override("buttons_min_height", 46)
+	var close := window.get_ok_button()
+	close.custom_minimum_size = Vector2(240, 46)
+	close.add_theme_font_size_override("font_size", 20)
 
 func present_detail(title: String, text: String, compact := false) -> void:
-	detail.add_theme_stylebox_override("panel", UiSkin.panel(Vector4(20, 20, 20, 20)))
-	if is_instance_valid(settings_panel): settings_panel.hide()
-	if is_instance_valid(dice_gallery): dice_gallery.hide()
-	if is_instance_valid(profiles_panel): profiles_panel.hide()
+	# Los paneles de otras fichas quedan ocultos y sin tamaño: si no, la ventana siguiente heredaba su medida.
+	for old in [settings_panel, dice_gallery, profiles_panel]:
+		if is_instance_valid(old):
+			old.hide()
+			old.custom_minimum_size = Vector2.ZERO
 	detail_body.show()
 	detail.title = title
 	detail_text = text
@@ -240,7 +266,7 @@ func present_detail(title: String, text: String, compact := false) -> void:
 	detail_body.text = text
 	detail_body.custom_minimum_size = Vector2(500, 180) if compact else Vector2(760, 460)
 	detail_body.scroll_to_line(0)
-	detail.popup_centered(Vector2i(540, 270) if compact else Vector2i(820, 560))
+	detail.popup_centered(Vector2i(540, 290) if compact else Vector2i(820, 560))
 
 ## Voltear dado: primer toque en la moneda elige el modo, segundo toque lo cancela; la moneda se gasta al elegir el dado.
 func start_flip(slot: int) -> void:
@@ -821,11 +847,11 @@ func request_navigation(destination: String) -> void:
 	var in_progress: bool = session_started and game.phase not in ["menu", "won", "lost"]
 	pending_navigation = destination
 	if destination == "quit" or in_progress:
-		confirmation.title = {"quit": "Salir del juego", "menu": "Abandonar partida", "new": "Nueva partida", "new_debug": "Nueva partida debug", "tutorial": "Jugar el tutorial"}[destination]
+		confirmation.title = {"quit": "¿Salir del juego?", "menu": "Abandonar partida", "new": "Nueva partida", "new_debug": "Nueva partida debug", "tutorial": "Jugar el tutorial"}[destination]
 		confirmation.ok_button_text = {"quit": "Salir", "menu": "Abandonar", "new": "Empezar de nuevo", "new_debug": "Empezar de nuevo", "tutorial": "Empezar el tutorial"}[destination]
 		confirmation.cancel_button_text = "Seguir jugando" if in_progress else "Cancelar"
-		confirmation.dialog_text = "¿Salir del juego?" + ("\nLa partida en curso no cuenta para tus estadísticas." + resume_hint() if in_progress else "") if destination == "quit" else ("Abandonar la partida no cuenta para tus estadísticas." + resume_hint() if destination == "menu" else "Hay una partida en curso: empezar otra la pierde y no cuenta para tus estadísticas.")
-		confirmation.popup_centered(Vector2i(620, 220))
+		confirmation.dialog_text = ("La partida en curso no cuenta para tus estadísticas." + resume_hint() if in_progress else "") if destination == "quit" else ("Abandonar la partida no cuenta para tus estadísticas." + resume_hint() if destination == "menu" else "Hay una partida en curso: empezar otra la pierde y no cuenta para tus estadísticas.")
+		confirmation.open()
 		return
 	confirm_navigation()
 
@@ -845,7 +871,7 @@ func confirm_navigation() -> void:
 		confirmation.ok_button_text = "Sí, borrar"
 		confirmation.cancel_button_text = "No, conservarla"
 		confirmation.dialog_text = "¿Estás muy, muy seguro?\nSe pierden las estadísticas, los logros y las medallas desbloqueadas del Progreso %d." % slot
-		confirmation.popup_centered(Vector2i(620, 220))
+		confirmation.open()
 	elif destination.begins_with("delete2_"): delete_profile(int(destination.trim_prefix("delete2_")))
 	elif destination == "menu":
 		clear_picks()
@@ -871,7 +897,7 @@ func request_load_profile(slot: int) -> void:
 	confirmation.ok_button_text = "Cargar"
 	confirmation.cancel_button_text = "Seguir jugando"
 	confirmation.dialog_text = "Hay una partida en curso: cargar otro progreso la pierde y no cuenta para tus estadísticas."
-	confirmation.popup_centered(Vector2i(620, 220))
+	confirmation.open()
 
 func load_profile(slot: int) -> void:
 	if not profiles_enabled or not ProfileStore.valid_slot(slot): return
@@ -900,7 +926,7 @@ func request_delete_profile(slot: int) -> void:
 	confirmation.ok_button_text = "Borrar"
 	confirmation.cancel_button_text = "Conservarla"
 	confirmation.dialog_text = "¿Seguro que querés borrar este progreso?\nProgreso %d." % slot
-	confirmation.popup_centered(Vector2i(620, 220))
+	confirmation.open()
 
 func delete_profile(slot: int) -> void:
 	var result: Dictionary = profile_store.delete(slot)
@@ -1203,7 +1229,7 @@ func update_hover_description() -> void:
 	if not is_instance_valid(hover_description): return
 	sync_sticker_zones()
 	var hovered := get_viewport().gui_get_hovered_control()
-	var blocked: bool = get_viewport().gui_is_dragging() or detail.visible or confirmation.visible or is_instance_valid(sticker_book) or die_panel_open() or game.phase in ["purchase_target", "sticker_choice", "coin_choice"]
+	var blocked: bool = get_viewport().gui_is_dragging() or detail.visible or confirmation.visible or is_instance_valid(sticker_book) or die_panel_open() or game.phase in ["purchase_target", "sticker_choice", "coin_choice", "perk"]
 	var hovered_die: Die = hovered if hovered != null and hovered.get_script() == Die and hovered.die_index >= 0 and hovered.die_index < game.dice.size() and not blocked else null
 	var text := ""
 	if hovered != null and hovered is Control and hovered_die == null and not blocked:
@@ -1338,7 +1364,7 @@ func render() -> void:
 	save_shop_checkpoint()
 	background.stickers = game.cup.stickers.duplicate()
 	background.menu_mode = game.phase == "menu"
-	background.quiet = game.phase == "menu" or game.in_lobby()
+	background.quiet = game.phase == "menu" or game.in_lobby() or game.phase == "perk"
 	if is_instance_valid(background): background.configure(profile, preferences)
 	_update_finale(profile)
 	if is_instance_valid(audio): audio.configure(preferences, Presentation.music_for(profile))
@@ -1380,7 +1406,9 @@ func render() -> void:
 		render_tutorial_layer()
 		return
 	# Selección de encuentro (D20): la mesa sin libreta ni botonera, con la bandeja de abajo.
-	if game.in_lobby():
+	# La ventaja por saltear (D22) se resuelve encima de la selección.
+	if game.in_lobby() or game.phase == "perk":
+		if game.phase != "perk": coin_pack_replacing = ""
 		EncounterLobby.build(self)
 		render_inventory()
 		render_seed()
@@ -1417,7 +1445,7 @@ func finish_render() -> void:
 	if background.shop_mode and not game.thermos_stolen(): thermos_button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if not background.shop_mode and background.finale_stage != "matrix":
 		# En la selección de encuentro y el cobro, bandera y sifones no responden (D20).
-		for prop in ([] if game.in_lobby() or game.phase == "reward" else ["flag", "soda_left", "soda_right"]):
+		for prop in ([] if game.in_lobby() or game.phase in ["reward", "perk"] else ["flag", "soda_left", "soda_right"]):
 			var zone := BarProps.make_zone(prop, background.props)
 			zone.clicked.connect(func(): background.props.play(prop))
 			ui.add_child(zone)
@@ -1443,6 +1471,7 @@ func finish_render() -> void:
 	if game.phase in ["reward", "won", "lost", "repair"] and not (game.phase == "won" and background.finale_stage == "ending"): render_result()
 	elif game.phase == "purchase_target": render_purchase_target()
 	elif game.phase == "bonus": render_reward_choice()
+	elif game.phase == "perk": render_perk()
 	elif game.phase == "sticker_choice":
 		if pack_panel_open: render_pack_choice()
 		else: button(ui, "Elegir sticker pendiente", Rect2(1045, 748, 355, 40), func():
@@ -1777,13 +1806,12 @@ func render_actions() -> void:
 	button(ui, "TIRAR (%d)" % game.rolls_left, Rect2(1082, 681, 312, 47), func(): act(game.roll), not playing or game.rolls_left <= 0 or not tutorial_allows("roll"), true)
 	button(ui, "ANOTAR MANO", Rect2(40, 681, 292, 47), func(): act(game.score_hand), not playing or game.rolls_made == 0 or not tutorial_allows("score"), true)
 	if game.phase == "hand_result":
+		# Con el objetivo alcanzado el encuentro se termina: solo queda cobrar (D24).
 		if game.points >= game.target():
 			button(ui, "Cerrar y cobrar", Rect2(375, 626, 236, 42), func(): act(game.close_encounter), not tutorial_allows("close"), true)
-		if game.hand < game.hand_limit():
+		elif game.hand < game.hand_limit():
 			var next_name: String = ["", "primera", "segunda", "tercera", "cuarta"][mini(game.hand + 1, 4)]
 			button(ui, "Jugar %s mano" % next_name, Rect2(725, 626, 262, 42), func(): act(game.next_hand), not tutorial_allows("next_hand"))
-			if game.points >= game.target():
-				label(ui, "Otra mano consume el premio de $2 por mano sobrante.", Vector2(375, 593), 16, cream, 690)
 
 ## Manda al vaso los dados elegidos.
 func move_to_cup() -> void:
@@ -1825,7 +1853,7 @@ func render_inventory() -> void:
 			use.tooltip_text = "Suspendida por el jefe. No se consume y conserva su espacio."
 	# El menú de la partida (Recorrido, Opciones, Abandonar…) en la esquina de la libreta (25/11, pedido del autor).
 	# En la selección de encuentro ya están Opciones y Abandonar sobre la libreta: no se repite.
-	if not game.in_lobby(): button(ui, "Menú", Rect2(1273, 748, 120, 60), show_game_menu).name = "TableMenu"
+	if not game.in_lobby() and game.phase != "perk": button(ui, "Menú", Rect2(1273, 748, 120, 60), show_game_menu).name = "TableMenu"
 
 ## Línea «Total: …» para la ayuda de una moneda propia que suma algo que cambia; vacía para las demás.
 ## `instance`: id de la instancia equipada o de un uso.
@@ -1894,7 +1922,7 @@ func inspect_coin(coin: String) -> void:
 	present_detail(Coins.noun(coin).capitalize() + " · " + data.name, "%s\n\n%s%s · %s · %s\nDuración: %s\n%s\nPrecio: $%d · Reventa: $%d" % [data.description, progress, data.code, Coins.RARITY_NAMES[data.rarity], "Pasiva equipada" if data.type == "passive" else "Un uso", duration, context, data.price, data.resale], true)
 
 func show_help() -> void:
-	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás un grupo exacto por mano. Cada categoría se anota una sola vez contra el mismo rival. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija el grupo; retirarlos no lo desbloquea.\n4. Anotás el grupo y los sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida, cinco iguales se pueden anotar como póker. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo podés cobrar o jugar otra mano disponible.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Con un clic marcás varios dados y se arrastran juntos. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
+	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás un grupo exacto por mano. Cada categoría se anota una sola vez contra el mismo rival. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija el grupo; retirarlos no lo desbloquea.\n4. Anotás el grupo y los sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida, cinco iguales se pueden anotar como póker. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo el encuentro termina y cobrás; cada mano sin usar paga $2.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Con un clic marcás varios dados y se arrastran juntos. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
 
 func shop_offer_text(offer: Dictionary) -> Array:
 	var effect: Dictionary = offer.effect
@@ -2140,7 +2168,7 @@ func render_shop() -> void:
 		retry_icon.position = Vector2(2, 0)
 		retry_icon.size = Vector2(28, 30)
 		renew.add_child(retry_icon)
-	# Salir de la tienda vuelve a la selección de encuentro (D20): ahí se elige jugar o volver a entrar.
+	# Salir de la tienda vuelve a la selección de encuentro (D20) y la visita se termina (D23).
 	var next_label := "Volver a la mesa →"
 	if game.is_seed_shop_visit():
 		# La mano con el maletín: un regalo por sección; la tanda nueva cuesta siempre lo mismo y ya se paga.
@@ -2151,6 +2179,7 @@ func render_shop() -> void:
 		shop_caption(ui, "UN REGALO POR SECCIÓN" if not game.shop_gifts.is_empty() else "LA MANO YA NO REGALA", Rect2(1025, 214, 380, 22), 13, gold)
 	var next_button := button(ui, next_label, Rect2(1025, 25, 380, 93), func(): act(game.exit_shop), game.phase != "shop", true)
 	next_button.name = "ShopAdvance"
+	next_button.tooltip_text = "Al salir, la tienda se cierra hasta tu próxima victoria."
 	next_button.add_theme_font_size_override("font_size", 18)
 	var game_menu_button := button(ui, "Menú", Rect2(1025, 126, 380, 36), show_game_menu)
 	game_menu_button.add_theme_font_size_override("font_size", 16)
@@ -2319,6 +2348,7 @@ func render_reward_choice() -> void:
 	var choices: Array = reward.get("choices", [])
 	var kind: String = offer.get("kind", "")
 	var targeted: bool = kind in Purchases.TARGETED
+	var gift: bool = reward.source == "skip"
 	# Sin dado que elegir (nada elegido todavía o mejora de número) la ventana es más baja.
 	var frame := Rect2(290, 225, 860, 420)
 	if targeted: frame = Rect2(290, 80, 860, 740) if not choices.is_empty() else Rect2(290, 105, 860, 690)
@@ -2328,9 +2358,13 @@ func render_reward_choice() -> void:
 	modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shop_caption(modal, "RECOMPENSA", Rect2(32, 20, 796, 34), 28, gold)
 	var heading: String = "Elegí una" if not choices.is_empty() else shop_offer_text(offer)[0]
-	shop_caption(modal, "%s · gratis por vencer %s" % [heading, "al jefe" if reward.source == "boss" else "al rival"], Rect2(32, 58, 796, 28), 18)
+	var subtitle: String = "%s · gratis por vencer %s" % [heading, "al jefe" if reward.source == "boss" else "al rival"]
+	if gift: subtitle = "Premio por saltear · te %s %d %s" % ["falta" if reward.picks_left == 1 else "faltan", reward.picks_left, "elección" if reward.picks_left == 1 else "elecciones"]
+	shop_caption(modal, subtitle, Rect2(32, 58, 796, 28), 18)
 	for index in range(choices.size()):
-		reward_option(modal, index, choices[index], Rect2(64 + index * 372, 92, 360, 196), offer == choices[index])
+		var place := Rect2(64 + index * 372, 92, 360, 196)
+		if gift: place = Rect2(430 - choices.size() * 81 + 3 + index * 162, 92, 156, 196)
+		reward_option(modal, index, choices[index], place, offer == choices[index], gift)
 	if choices.is_empty():
 		var icon_holder := Control.new()
 		icon_holder.position = Vector2(380, 92)
@@ -2370,16 +2404,16 @@ func render_reward_choice() -> void:
 		purchase_error = "" if result.ok else result.message
 		act(func(): pass), not preview.ok, true)
 	take.name = "TakeReward"
-	var skip := button(modal, "Dejarla", Rect2(64, frame.size.y - 58, 732, 38), func(): act(game.skip_reward))
+	var skip := button(modal, "Dejar lo que falta" if gift else "Dejarla", Rect2(64, frame.size.y - 58, 732, 38), func(): act(game.skip_reward))
 	skip.name = "SkipReward"
 	if preview.ok: take.grab_focus()
 
-## Una de las dos recompensas del rival: se toca para elegirla.
-func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, picked: bool) -> void:
+## Una de las opciones de recompensa: se toca para elegirla. `narrow`: las cinco de la ventaja, con el texto corto.
+func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, picked: bool, narrow := false) -> void:
 	var choice := button(parent, "", rect, func():
 		game.choose_reward(index)
 		render())
-	choice.name = "RewardOption_" + offer.kind
+	choice.name = "RewardOption_%d" % index if narrow else "RewardOption_" + offer.kind
 	for mode in ["normal", "hover", "pressed"]:
 		choice.add_theme_stylebox_override(mode, box(Color("153c50") if picked else Color("091923"), Color("68d8ef") if picked else gold if mode != "normal" else Color("785335"), 4 if picked else 2))
 	var icon_holder := Control.new()
@@ -2390,7 +2424,9 @@ func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, 
 	shop_icon(icon_holder, offer, Rect2(0, 0, 100, 91))
 	var text: Array = shop_offer_text(offer)
 	shop_caption(choice, text[0], Rect2(8, 106, rect.size.x - 16, 26), 18, Color("8ae6f2") if picked else gold)
-	var detail := label(choice, text[1], Vector2(12, 136), 16, cream, rect.size.x - 24)
+	var body: String = text[1]
+	if narrow: body = "+%d puntos\nal número %d." % [offer.effect.amount, offer.effect.number] if offer.kind == "global" else text[1]
+	var detail := label(choice, body, Vector2(6 if narrow else 12, 140 if narrow else 136), 14 if narrow else 16, cream, rect.size.x - (12 if narrow else 24))
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -2456,7 +2492,9 @@ func render_pack_choice() -> void:
 	modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
 	modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shop_caption(modal, "ELEGÍ UN STICKER", Rect2(32, 24, 796, 44), 28, gold)
-	shop_caption(modal, "Paquete pagado: $%d · Tocá el sticker que querés llevar al termo." % game.pending_sticker_pack.paid, Rect2(32, 80, 796, 36), 17)
+	var gift: bool = game.phase == "perk"
+	var origin: String = "Premio por saltear · paquete %d de %d" % [game.pending_perk.step + 1, SkipPerks.STICKER_PACKS] if gift else "Paquete pagado: $%d" % game.pending_sticker_pack.paid
+	shop_caption(modal, origin + " · Tocá el sticker que querés llevar al termo.", Rect2(32, 80, 796, 36), 17)
 	var index := 0
 	for id in game.pending_sticker_pack.items:
 		var sticker_id: String = id
@@ -2466,7 +2504,8 @@ func render_pack_choice() -> void:
 			if not game.choose_sticker(sticker_id): return
 			purchase_error = ""
 			render()
-			show_sticker_reveal([sticker_id], previous))
+			# La animación vuela al termo de la tienda: en la selección de encuentro no está.
+			if not gift: show_sticker_reveal([sticker_id], previous))
 		choice.name = "Sticker_" + id
 		for mode in ["normal", "hover", "pressed"]:
 			choice.add_theme_stylebox_override(mode, box(Color("091923") if mode == "normal" else Color("153c50"), gold if mode != "normal" else Color("785335"), 2))
@@ -2478,9 +2517,12 @@ func render_pack_choice() -> void:
 		effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		choice.tooltip_text = "Por nivel: +%s puntos y +%s al multiplicador. Categorías: %s." % [number(growth.points_per_level), number(growth.multiplier_per_level), ", ".join(Stickers.CATEGORIES[id])]
 		index += 1
-	button(modal, "Cerrar panel", Rect2(64, 506, 732, 42), func():
-		pack_panel_open = false
-		render())
+	var close := button(modal, "Dejar este paquete" if gift else "Cerrar panel", Rect2(64, 506, 732, 42), func():
+		if gift: act(game.skip_perk)
+		else:
+			pack_panel_open = false
+			render())
+	close.name = "PackClose"
 
 ## Vuelo (o aviso de nivel) de un sticker suelto recién comprado. No bloquea la tienda: se corta solo si cambia la pantalla.
 func show_sticker_flight(sticker_id: String, level_before: int, from: Vector2) -> void:
@@ -2504,6 +2546,24 @@ func show_sticker_reveal(items: Array, previous: Dictionary) -> void:
 	ui.add_child(sticker_animation)
 	skin_shop_button(sticker_animation.get_node("Continue"))
 	hover_description.hide()
+
+## Ventaja por saltear (D22): cada una usa la ventana que ya existe para lo mismo; la plata tiene la suya.
+func render_perk() -> void:
+	match game.pending_perk.kind:
+		"dice": render_reward_choice()
+		"stickers": render_pack_choice()
+		"medal", "uses": CoinPackPanel.build(self)
+		"cash":
+			panel(ui, Rect2(0, 0, 1440, 900), Color(0.04, 0.06, 0.07, 0.84))
+			var modal := panel(ui, Rect2(470, 290, 500, 300), Color.TRANSPARENT)
+			modal.name = "SkipCash"
+			modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
+			modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			shop_caption(modal, "PREMIO POR SALTEAR", Rect2(32, 24, 436, 34), 28, gold)
+			shop_caption(modal, "+$%d" % SkipPerks.CASH, Rect2(32, 90, 436, 80), 56, gold)
+			var take := button(modal, "Continuar", Rect2(64, 214, 372, 46), func(): act(game.claim_cash_perk), false, true)
+			take.name = "TakeCash"
+			take.grab_focus()
 
 func render_result() -> void:
 	if game.phase == "reward":

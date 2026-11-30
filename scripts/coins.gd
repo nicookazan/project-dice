@@ -26,7 +26,7 @@ const PASSIVE_PRICES = {"common": [4, 2], "rare": [6, 3], "epic": [9, 4], "legen
 const CONSUMABLE_PRICES = {"common": [2, 1], "rare": [3, 1], "epic": [5, 2]}
 const EVENTS = ["hand_scored", "hand_combo", "hand_plain", "encounter_won", "boss_won"]
 const BASE_SHARED := 5
-const BASE_CONSUMABLE := 1
+const BASE_CONSUMABLE := 2
 const SHORT = {
 	"pair_mult": "P+", "twopair_mult": "DP+", "trio_mult": "T+",
 	"pair_pts": "P", "twopair_pts": "DP", "trio_pts": "T", "straight_pts": "E", "full_pts": "F", "poker_pts": "PK", "generala_pts": "G",

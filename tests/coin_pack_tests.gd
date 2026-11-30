@@ -13,8 +13,8 @@ const INVENTORIES = {
 	"lleno": {"passives": ["full", "straight", "poker", "even", "odd"], "consumables": []},
 	"lleno con un uso": {"passives": ["full", "straight", "poker", "even", "odd"], "consumables": ["boost"]},
 	"con Bolsillo": {"passives": ["pocket", "full", "straight", "poker", "even", "odd", "generala"], "consumables": []},
-	"con Bolsillo chico": {"passives": ["pocket_small", "full", "straight", "poker", "even"], "consumables": ["boost", "roll"]},
-	"una ranura de un uso": {"passives": ["full", "straight"], "consumables": ["boost"]},
+	"con Bolsillo chico": {"passives": ["pocket_small", "full", "straight", "poker", "even"], "consumables": ["boost", "roll", "boost_36"]},
+	"ranuras de un uso llenas": {"passives": ["full", "straight"], "consumables": ["boost", "roll"]},
 	"vacío": {"passives": [], "consumables": []}}
 
 static func _payload(game) -> Dictionary:
@@ -184,7 +184,7 @@ static func _test_replacement(check: Callable) -> void:
 	# Una moneda de un uso no puede reemplazar a una pasiva ni al revés.
 	var mixed = null
 	for seed_value in range(1, 80):
-		mixed = _shop_game(seed_value, passives, ["boost"])
+		mixed = _shop_game(seed_value, passives, ["boost", "roll"])
 		var items: Array = _pack(mixed).effect.items
 		if items.any(func(id): return Coins.definition(id).type == "consumable") and items.any(func(id): return id in Coins.PASSIVES): break
 	_buy_pack(mixed)
@@ -211,12 +211,12 @@ static func _test_replacement(check: Callable) -> void:
 	Coins.refresh_capacity(pocket)
 	check.call(pocket.equipped.size() == 7 and pocket.shared_capacity == 7, "MON7 (preparación) siete pasivas con Bolsillo")
 	check.call(not Coins.can_replace(pocket, 1, "metal") and Coins.can_replace(pocket, 2, "metal"), "MON7: Bolsillo no se puede reemplazar si quedarían más monedas que ranuras")
-	var small_slot := {"equipped": [], "consumables": [Coins.instance("boost", 90), Coins.instance("roll", 91)], "shared_capacity": 5, "consumable_capacity": 2}
+	var small_slot := {"equipped": [], "consumables": [Coins.instance("boost", 90), Coins.instance("roll", 91), Coins.instance("boost_36", 92)], "shared_capacity": 5, "consumable_capacity": 3}
 	for id in INVENTORIES["con Bolsillo chico"].passives:
 		serial += 1
 		small_slot.equipped.append(Coins.instance(id, 100 + serial))
 	Coins.refresh_capacity(small_slot)
-	check.call(small_slot.consumable_capacity == 2 and not Coins.can_replace(small_slot, small_slot.equipped[0].instance_id, "metal"), "MON7: Bolsillo chico no se puede reemplazar con dos monedas de un uso")
+	check.call(small_slot.consumable_capacity == 3 and not Coins.can_replace(small_slot, small_slot.equipped[0].instance_id, "metal"), "MON7: Bolsillo chico no se puede reemplazar con tres monedas de un uso")
 	check.call(Coins.can_replace(small_slot, 90, "boost_25") and not Coins.can_replace(small_slot, 90, "metal"), "MON7: una de un uso reemplaza a una de un uso y no a una pasiva")
 	check.call(not Coins.can_replace(pocket, 3, "full"), "MON7: no se reemplaza por una pasiva que ya está equipada")
 

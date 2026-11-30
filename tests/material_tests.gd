@@ -177,6 +177,7 @@ static func _test_lifetime(check: Callable) -> Dictionary:
 	game.score_hand()
 	check.call(game.points == 104, "materials: global upgrades plus steel/copper credit 104 in first hand")
 	var first_score: Dictionary = game.last_score.duplicate(true)
+	Fixture.keep_playing(game)
 	check.call(game.next_hand() and Materials.steel_points(game.dice[0]) == 6 and Materials.copper_multiplier(game.dice[1]) == 1, "materials: both accumulations survive hand reset")
 	check.call(game.roll() and Materials.steel_points(game.dice[0]) == 6 and Materials.copper_multiplier(game.dice[1]) == 1, "materials: next hand initial throw neither wipes steel nor increments copper")
 	_send_and_roll(game, [1])

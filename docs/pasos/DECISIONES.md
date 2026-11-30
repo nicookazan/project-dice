@@ -330,3 +330,28 @@ Pedido del autor al probar el juego:
 4. La recompensa de un rival muestra una mejora de número y un cambio de cara, ambos al azar, y se elige uno. La del jefe sigue siendo una gema.
 
 Reemplaza los poderes anteriores de esos dos jefes y los «dos pares separados». Objetivos de puntos sin recalibrar (queda para el paso 20, D11).
+
+## D22 — Saltear rivales a cambio de una ventaja (30/11/2026)
+
+Pedido del autor, con las propuestas aprobadas («Sí, así»):
+
+1. Se saltean solo los dos rivales de cada nivel. La ventaja es al azar y se ve antes de decidir.
+2. Saltear pierde el cobro, la recompensa del rival y la visita nueva a la tienda.
+3. Ventajas: +$10; dos paquetes de stickers (1 de 3 cada uno); una medalla al azar («moneda aleatoria» se interpretó como medalla); 2 monedas de un uso entre 5; 2 mejoras de dados entre 5.
+4. La ranura de monedas de un uso pasa de 1 a 2 para toda la partida. Bolsillo chico suma la tercera.
+
+Quedan como ideas sin aprobar: gema o componente de regalo, duplicar plata, primer ítem gratis en la tienda, subir el sticker más usado, tirada o mano extra en el próximo encuentro y jefe con menos objetivo. Montos y pesos sin balancear (paso 20, D11).
+
+## D23 — Una sola visita a la tienda (30/11/2026)
+
+Pedido del autor: «al salir de la tienda no se puede volver a entrar hasta no derrotar otro rival/jefe».
+
+1. Salir de la tienda la cierra hasta ganar otro encuentro. Reemplaza el punto 6 de D20.
+2. En D22, saltear conserva solo una visita ganada y sin usar.
+3. Al implementar: el botón de salida avisa en su ayuda que la tienda se cierra; el tutorial lo dice en el cartel de la tienda y ya no ofrece volver a entrar.
+
+## D24 — Ganado el encuentro, se termina (30/11/2026)
+
+Pedido del autor: «al derrotar al rival en la primera tirada no permitas que se siga jugando, ya con eso se termina».
+
+Se interpretó «primera tirada» como la primera **mano**: apenas una mano anotada alcanza el objetivo no se juega otra, solo «Cerrar y cobrar» (vale para rivales, jefes, La Semilla y la tercera mano de Mano extra). Cambia la ficha 14. Las manos sin usar siguen pagando $2, y las medallas que crecen por mano anotada ya no suman con manos de más.

@@ -4,15 +4,18 @@ extends RefCounted
 ## Las reglas viven en Game (`lobby_next_index`, `shop_available`, `play_next`, `open_shop`, `continue_after_reward`).
 const Campaign = preload("res://scripts/campaign.gd")
 const StartMenu = preload("res://scripts/start_menu.gd")
+const SkipPerks = preload("res://scripts/skip_perks.gd")
 
 const PLAY_RECT := Rect2(380, 430, 292, 58)
-const SKIP_RECT := Rect2(434, 572, 176, 42)
+const SKIP_RECT := Rect2(434, 548, 176, 42)
 ## Centrados en el eje del paño del medio (`StartMenu.pano2_axis`, x 884: el borde derecho sigue la perspectiva).
 const SHOP_RECT := Rect2(748, 430, 272, 58)
 const OPTIONS_RECT := Rect2(60, 300, 236, 50)
 const ABANDON_RECT := Rect2(60, 366, 236, 50)
 const CONTINUE_RECT := Rect2(768, 510, 232, 56)
 const SHOP_CLOSED_TEXT := "Se abre después de ganar\nel primer encuentro del nivel."
+const SHOP_USED_TEXT := "Se abre después de ganar\nun encuentro."
+const SKIP_TOOLTIP := "Al saltear no cobrás ni hay recompensa o tienda nueva."
 
 ## Lo que muestra la selección del próximo encuentro: objetivo, a quién se enfrenta y la línea de nivel/rival/jefe.
 static func next_encounter(game) -> Dictionary:
@@ -37,10 +40,8 @@ static func _boss_name(game) -> String:
 	return Campaign.candidate(game.campaign[game.level_index], game.selected_bosses[str(game.level_index)]).name
 
 static func shop_caption(game) -> String:
-	if not game.shop_available(): return SHOP_CLOSED_TEXT
-	if game.is_seed_shop_visit() and not game.shop_state.is_empty(): return "La mano con el maletín te espera.\nPodés volver las veces que quieras."
+	if not game.shop_available(): return SHOP_USED_TEXT if game.shop_closed else SHOP_CLOSED_TEXT
 	if game.is_seed_shop_visit(): return "La mano con el maletín regala\nuno de cada sección."
-	if not game.shop_state.is_empty(): return "Podés volver a entrar\nlas veces que quieras."
 	return "Comprá mejoras para tus dados."
 
 static func build(host) -> void:
@@ -60,17 +61,22 @@ static func build(host) -> void:
 	play.name = "PlayNext"
 	play.add_theme_font_size_override("font_size", 15)
 	_centered(host, lobby, next.line, Rect2(x - 16, 498, w + 32, 44), 15, host.cream).name = "LobbyInfo"
-	var skip: Button = host.button(lobby, "Saltear", SKIP_RECT, func(): pass, true)
+	var perk: String = game.skip_perk_preview()
+	var skip: Button = host.button(lobby, "Saltear", SKIP_RECT, func(): host.act(game.skip_encounter), perk == "")
 	skip.name = "Skip"
-	skip.tooltip_text = "Próximamente."
+	if perk != "":
+		skip.tooltip_text = SKIP_TOOLTIP
+		_centered(host, lobby, "Premio por saltear:\n" + SkipPerks.NAMES[perk], Rect2(x - 30, SKIP_RECT.end.y + 8, w + 60, 44), 15, host.gold).name = "SkipPerk"
+	elif game.phase != "perk": skip.tooltip_text = "En el tutorial no se saltea." if game.tutorial else "Solo se saltean los rivales."
 	var shop: Button = host.button(lobby, "Ir a la tienda", SHOP_RECT, func(): host.act(game.open_shop), not game.shop_available() or not host.tutorial_allows("open_shop"), game.shop_available())
 	shop.name = "OpenShop"
-	if not game.shop_available(): shop.tooltip_text = "La tienda se abre después de ganar el primer encuentro del nivel."
+	if not game.shop_available(): shop.tooltip_text = SHOP_USED_TEXT.replace("\n", " ") if game.shop_closed else "La tienda se abre después de ganar el primer encuentro del nivel."
 	_centered(host, lobby, shop_caption(game), StartMenu.pano2_row(500, SHOP_RECT.size.x + 40, 50), 15, host.cream).name = "ShopCaption"
 	_centered(host, lobby, "Tenés %s" % host.money_text(game.cash), StartMenu.pano2_row(380, SHOP_RECT.size.x, 30), 20, host.gold).name = "LobbyCash"
 	host.button(lobby, "Opciones", OPTIONS_RECT, host.show_options).name = "LobbyOptions"
 	host.button(lobby, "Abandonar partida", ABANDON_RECT, func(): host.request_navigation("menu")).name = "LobbyAbandon"
-	if not play.disabled: play.grab_focus()
+	# Con la ventana de un premio encima, el foco no queda en un botón tapado.
+	if not play.disabled and game.phase != "perk": play.grab_focus()
 
 ## Al ganar: solo lo cobrado (neto de la reparación de gemas) sobre la mesa y «Continuar», que lleva a la selección de encuentro.
 static func build_payout(host) -> void:

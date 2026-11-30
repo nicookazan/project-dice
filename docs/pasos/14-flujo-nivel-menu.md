@@ -19,7 +19,7 @@ PRD IA §3, §12–13; PRD-PROTOTIPO §4–5. Las decisiones posteriores del pro
 2. Nueva partida comienza con cuero, cinco dados base, cero monedas y plata cero; no hay tienda inicial.
 3. Mantener el nivel de prueba 40 → 70 → 110. Anunciar generala prohibida desde el comienzo del nivel y mantener la regla consultable.
 4. Permitir únicamente el siguiente encuentro; la selección del recorrido sirve para consultar y continuar, no para saltar.
-5. Al llegar al objetivo después de anotar, ofrecer cerrar/cobrar o jugar otra mano disponible. Recompensa usa manos realmente no gastadas.
+5. Al llegar al objetivo después de anotar, solo cerrar/cobrar (D24, 30/11/2026; antes se podía jugar otra mano). Recompensa usa manos realmente no gastadas.
 6. Resolver cobro una vez, reparación opcional y luego tienda antes del siguiente encuentro. Vencer al jefe cierra este nivel de prueba.
 7. Mostrar victoria/derrota y nueva partida. Continuar se conectará con el guardado real en 15; no presentar un botón que no hace nada.
 8. Propuesta de menú mínimo: Nueva partida, Continuar cuando exista guardado, Opciones y Salir. Colección se difiere hasta tener contenido.

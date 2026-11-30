@@ -134,6 +134,7 @@ static func _test_mixed(check: Callable) -> Dictionary:
 	check.call(game.rng.state == expected_rng.state and game.events.size() == events_before + 1 and game.events[-1].payload.score == score, "gems: scoring adds one event and exactly five shell checks, not one per copy")
 	before = game.snapshot()
 	check.call(not game.score_hand() and game.snapshot() == before, "gems: repeated scoring cannot duplicate credits or copies")
+	Fixture.keep_playing(game)
 	check.call(game.next_hand() and game.dice[0].shell == "emerald", "gems: next hand preserves equipped shells after risk checks")
 	game.roll()
 	Fixture.set_results(game, [4, 4, 2, 2, 2])
