@@ -112,7 +112,7 @@ static func run(scene, check: Callable) -> Dictionary:
 			check.call(scene.background.environment_id == scene.game.campaign[scene.game.level_index].environment, "Campaign UI: environment changes with new level")
 		else:
 			Flow.click(scene, "Continuar")
-			check.call(scene.game.phase == "bonus" and scene.game.pending_reward.source == "rival" and scene.game.pending_reward.offer.kind in ["global", "face"], "Campaign: beating a rival gives a number upgrade or face change as reward")
+			check.call(scene.game.phase == "bonus" and scene.game.pending_reward.source == "rival" and scene.game.pending_reward.offer.is_empty() and scene.game.pending_reward.choices.map(func(choice): return choice.kind) == ["global", "face"], "Campaign: beating a rival offers a number upgrade and a face change to choose from")
 			var cash_before_reward: int = scene.game.cash
 			take_reward_ui(scene)
 			check.call(scene.game.cash == cash_before_reward, "Campaign: taking the reward is free")
@@ -244,6 +244,8 @@ static func first_campaign_state():
 ## Toma la recompensa del encuentro por la interfaz: el primer dado y, si es un cambio de cara, su primera cara.
 static func take_reward_ui(scene) -> void:
 	if scene.game.phase != "bonus": return
+	# La recompensa de un rival se elige primero: se toma la mejora de número.
+	if scene.game.pending_reward.offer.is_empty(): Flow.click_named(scene, "RewardOption_" + scene.game.pending_reward.choices[0].kind)
 	var target := first_valid_target(scene.game)
 	if target.has("die_id"): Flow.click_named(scene, "RewardDie_%d" % target.die_id)
 	if target.has("face_index"): Flow.click_named(scene, "RewardFace_%d" % target.face_index)
@@ -267,6 +269,7 @@ static func first_valid_target(game) -> Dictionary:
 static func take_reward_model(game) -> void:
 	game.continue_after_reward()
 	if game.phase != "bonus": return
+	if game.pending_reward.offer.is_empty(): game.choose_reward(0)
 	var target := first_valid_target(game)
 	if not target.is_empty(): game.set_reward_target(target)
 	game.take_reward()

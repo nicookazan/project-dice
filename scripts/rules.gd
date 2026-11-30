@@ -48,23 +48,26 @@ static func effective_value(die: Dictionary, group: Dictionary, rules: Dictionar
 
 ## Deterministic wildcard assignment for a chosen set: best category base, then highest face sum,
 ## ties to the lowest numbers. The result is stored in the group so preview == score == save.
-static func resolve_wildcards(dice: Array, ids: Array, rules: Dictionary) -> Dictionary:
+## `taken`: categorías que ya no se pueden anotar contra este rival; el comodín busca otra antes que devolver una de esas.
+static func resolve_wildcards(dice: Array, ids: Array, rules: Dictionary, taken: Array = []) -> Dictionary:
 	var wild: Array = []
 	var fixed: Array = []
 	for id in ids:
 		if rules.get("wildcard", false) and dice[id].value == 1: wild.append(id)
 		else: fixed.append(dice[id].value)
 	if wild.is_empty(): return {"category": category(fixed, rules), "assigned": {}}
-	var best := {"category": "", "assigned": {}, "key": -1}
+	var best := {"category": "", "assigned": {}, "key": -1, "taken": taken}
 	var picks: Array = []
 	_assign(wild, 0, 1, fixed, picks, rules, best)
+	# Si solo salen categorías ya usadas se devuelve igual la mejor, para poder decir cuál está repetida.
+	if best.category.is_empty() and not taken.is_empty(): return resolve_wildcards(dice, ids, rules)
 	return {"category": best.category, "assigned": best.assigned}
 
 static func _assign(wild: Array, at: int, minimum: int, fixed: Array, picks: Array, rules: Dictionary, best: Dictionary) -> void:
 	if at == wild.size():
 		var values: Array = fixed + picks
 		var cat := category(values, rules)
-		if cat.is_empty(): return
+		if cat.is_empty() or cat in best.taken: return
 		var total := 0
 		for value in values: total += value
 		var key: int = BASES[cat] * 100 + total
@@ -175,6 +178,13 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 	for group in groups:
 		if group is Dictionary and BossRules.forbidden(boss_context, group.get("category", "")): errors.append("El jefe prohíbe " + group.category + ".")
 		if group is Dictionary and group.get("ids") is Array and BossRules.abducted(boss_context) in group.ids: errors.append("El dado abducido no puede agruparse.")
+	# Un solo grupo por mano, y contra un mismo rival cada categoría se anota una sola vez. La partida pasa las ya
+	# anotadas en `scored_categories`; sin esa clave (cálculos sueltos) no se controla.
+	if coin_context.has("scored_categories"):
+		if groups.size() > 1: errors.append("Solo se anota un grupo por mano.")
+		for group in groups:
+			if group is Dictionary and group.get("category", "") in coin_context.scored_categories:
+				errors.append(group.category + " no se puede anotar dos veces contra el mismo rival.")
 	if not Stickers.valid_levels(sticker_levels, sticker_catalog):
 		errors.append("Sticker sin datos de nivel o balance válidos.")
 	if not NumberUpgrades.valid_points(global_points):
@@ -284,8 +294,6 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 			var mult_bonus: int = 0 if BossRules.suspended(boss_context, "coin", "mult_plus2") else int(context.get("hand_mult_bonus", 0))
 			if mult_bonus > 0: multiplier_additions.append({"source": "consumable:mult_plus2", "amount": float(mult_bonus)})
 			if double_mult: multiplier_factors.append({"source": "consumable:double_mult", "amount": 2.0})
-		var repeat_factor := BossRules.repeat_factor(boss_context, cat)
-		if repeat_factor != 1.0: multiplier_factors.append({"source": "boss:repeat", "amount": repeat_factor})
 		var hand_factor := BossRules.hand_factor(boss_context)
 		if hand_factor != 1.0: multiplier_factors.append({"source": "boss:roulette", "amount": hand_factor})
 		var row := resolve_group(base, face_points, own_points - face_points + sticker_points + _sum(coin_points), 1.0, multiplier_additions, multiplier_factors, copies)

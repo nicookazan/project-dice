@@ -21,7 +21,7 @@ static func _random_hands(check: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 281126
 	var bosses := [{}, {"id": "a", "name": "a", "kind": "face_scale", "target": "5,6=0.5"}, {"id": "b", "name": "b", "kind": "face_scale", "target": "6=0"},
-		{"id": "c", "name": "c", "kind": "repeat_half", "target": "Par,Full,Trío"}, {"id": "d", "name": "d", "kind": "hand_factor", "target": "1.5"},
+		{"id": "d", "name": "d", "kind": "hand_factor", "target": "1.5"},
 		{"id": "e", "name": "e", "kind": "suspend_shell", "target": "all"}]
 	var scored := 0
 	var wrong: Array = []
@@ -139,14 +139,13 @@ static func _view(scene, check: Callable) -> void:
 	game.hand = 2
 	scene.render()
 	check.call(_find(scene, "BoxPoints").get_meta("value") == Breakdown.number(game.preview().rows[0].subtotal), "Libreta: la elección de grupo no pasa a la mano siguiente")
-	# Tres grupos y filas de monedas aparte: la lista se desplaza en vez de pisar las cajas.
+	# Un grupo, los sueltos y filas de monedas aparte: la lista se desplaza en vez de pisar las cajas.
 	scene.game = Game.new(43)
 	scene.game.passives = ["unused_rolls", "interest"]
 	scene.game.cash = 30
 	scene.game.roll()
 	Fixture.set_results(scene.game, [4, 4, 2, 2, 6])
 	scene.game.form_group([0, 1])
-	scene.game.form_group([2, 3])
 	scene.render()
 	var scroll: ScrollContainer = _find(scene, "NotebookGroups")
 	var page: Control = scroll.get_child(0)
@@ -154,6 +153,7 @@ static func _view(scene, check: Callable) -> void:
 	check.call(_find(scene, "GroupSelect_%d" % (scene.game.preview().rows.size() - 1)) == null, "Libreta: los renglones planos de monedas no se eligen para las cajas")
 	# Diamante: sello de copia en la caja roja.
 	scene.game = Game.new(44)
+	scene.notebook_group = "" # Sin la elección de la prueba anterior.
 	scene.game.dice[0].shell = "diamond"
 	scene.game.roll()
 	Fixture.set_results(scene.game, [4, 4, 2, 2, 6])

@@ -58,8 +58,7 @@ static func _test_individual(check: Callable) -> void:
 	var fractional = _pair("ruby")
 	Fixture.set_results(fractional, [1, 1, 2, 2, 3])
 	fractional.dice[2].shell = "ruby"
-	fractional.form_group([2, 3])
-	var score: Dictionary = fractional.preview()
+	var score: Dictionary = Fixture.multi_score(fractional, fractional.groups + [Fixture.group([2, 3], "Par")])
 	check.call(score.rows[0].total == 10.5 and score.rows[1].total == 13.5 and score.raw_total == 27 and score.total == 27, "gems: fractional groups sum before rounding, not twenty-eight")
 	for sample in [
 		{"values": [2, 2, 2, 4, 5], "ids": [0, 1, 2]},

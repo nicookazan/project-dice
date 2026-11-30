@@ -164,3 +164,17 @@ static func rewards_v12(game: Dictionary) -> String:
 		var slots: Array = game.shop_state.coins.get("slots", [])
 		while slots.size() > 3: slots.pop_back()
 	return ""
+
+## v13 (30/11/2026, D21): cuenta de categorías de la partida (arranca con lo anotado en el encuentro guardado, que es lo
+## único que quedaba) y El Chamuyero deja de recordar la mano 1.
+static func one_group_v13(game: Dictionary) -> String:
+	if not game.get("history") is Array or not game.get("boss_state") is Dictionary: return "partida anterior incompleta"
+	if not game.has("category_counts"):
+		var counts: Dictionary = {}
+		for entry in game.history:
+			if not entry is Dictionary or not entry.get("score") is Dictionary or not entry.score.get("rows") is Array: return "historial anterior inválido"
+			for row in entry.score.rows:
+				if row is Dictionary and row.get("category", "") in preload("res://scripts/boss_rules.gd").CATEGORIES: counts[row.category] = int(counts.get(row.category, 0)) + 1
+		game["category_counts"] = counts
+	if game.boss_state.has("scored"): game["boss_state"] = {"locked": ""}
+	return ""

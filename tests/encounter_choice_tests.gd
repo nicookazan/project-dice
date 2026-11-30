@@ -60,21 +60,59 @@ static func _payout(scene, check: Callable) -> void:
 	go = scene.ui.find_child("ContinueReward", true, false)
 	var cash: int = scene.game.cash
 	go.pressed.emit()
-	# Recompensa del rival (25/11): mejora de número o cambio de cara, gratis; se puede tomar o dejar.
+	# Recompensa del rival (30/11): una mejora de número y un cambio de cara al azar; se elige uno, gratis, o se deja.
 	var reward: Dictionary = scene.game.pending_reward
-	check.call(scene.game.phase == "bonus" and reward.source == "rival" and reward.offer.kind in ["global", "face"] and scene.ui.find_child("RewardChoice", true, false) != null and scene.game.cash == cash, "Recompensa: vencer a un rival da una mejora de número o un cambio de cara, sin cobrar de nuevo")
+	var kinds: Array = reward.choices.map(func(choice): return choice.kind)
+	check.call(scene.game.phase == "bonus" and reward.source == "rival" and reward.offer.is_empty() and kinds == ["global", "face"] and scene.ui.find_child("RewardChoice", true, false) != null and scene.game.cash == cash, "Recompensa: vencer a un rival ofrece una mejora de número y un cambio de cara, sin cobrar de nuevo")
+	check.call(scene.ui.find_child("TakeReward", true, false).disabled and not scene.game.take_reward().ok and not scene.game.set_reward_target({"die_id": 0}) and scene.game.phase == "bonus", "Recompensa: sin elegir una no se puede tomar")
 	var again = reward_game()
-	check.call(again.pending_reward == reward, "Recompensa: misma partida, misma recompensa (azar propio, reproducible)")
+	check.call(again.pending_reward == reward, "Recompensa: misma partida, mismas opciones (azar propio, reproducible)")
+	var other = reward_game()
+	other.run_seed += 1
+	var numbers: Dictionary = {}
+	for seed_offset in range(40):
+		other.run_seed += 1
+		var drawn: Array = other._draw_reward().choices
+		numbers["global %d +%d" % [drawn[0].effect.number, drawn[0].effect.amount]] = true
+		numbers["face %d" % drawn[1].effect.number] = true
+	check.call(numbers.keys().filter(func(k): return k.begins_with("face")).size() >= 4 and numbers.keys().filter(func(k): return k.begins_with("global")).size() >= 6, "Recompensa: el número de la mejora y el de la cara cambian con la partida")
+	scene.ui.find_child("RewardOption_face", true, false).pressed.emit()
+	check.call(scene.game.pending_reward.offer.kind == "face" and scene.ui.find_child("RewardDie_0", true, false) != null and scene.ui.find_child("TakeReward", true, false).disabled, "Recompensa: el cambio de cara pide dado y cara")
+	scene.ui.find_child("RewardDie_1", true, false).pressed.emit()
+	check.call(scene.ui.find_child("RewardFace_0", true, false) != null, "Recompensa: con el dado elegido se muestran sus caras")
+	scene.ui.find_child("RewardOption_global", true, false).pressed.emit()
+	check.call(scene.game.pending_reward.offer.kind == "global" and scene.game.pending_reward.target.is_empty() and scene.ui.find_child("RewardDie_0", true, false) == null and not scene.ui.find_child("TakeReward", true, false).disabled, "Recompensa: se puede cambiar de idea y la mejora de número no pide dado")
+	var service = Store.new("res://test-results/encounter-choice/reward-" + str(Time.get_ticks_usec()) + ".json")
+	check.call(service.start(SaveTests.payload(scene.game)).ok and service.restore_game(service.inspect().data).pending_reward == scene.game.pending_reward, "Recompensa: las opciones y la elegida sobreviven a guardar y continuar")
+	# Una tienda guardada antes de D21 (versión 12, con dos grupos en la última mano) se sigue pudiendo continuar.
+	var previous = reward_game()
+	past_reward(previous)
+	previous.open_shop()
+	var old_data: Dictionary = SaveTests.payload(previous)
+	old_data.game.erase("category_counts")
+	old_data.game.groups = [{"ids": [0, 1], "category": "Par", "locked": false}, {"ids": [2, 3], "category": "Par", "locked": false}]
+	var bytes := var_to_bytes(old_data)
+	var old_path: String = ProjectSettings.globalize_path("res://test-results/encounter-choice/old-" + str(Time.get_ticks_usec()) + ".json")
+	var file := FileAccess.open(old_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"format": Store.FORMAT, "version": 12, "sha256": bytes.hex_encode().sha256_text(), "payload": Marshalls.raw_to_base64(bytes)}))
+	file.close()
+	var migrated: Dictionary = Store.new(old_path).read_file(old_path)
+	check.call(migrated.ok and migrated.data.game.category_counts == {"Generala": 1} and migrated.data.game.rng_state == old_data.game.rng_state, "Guardado v12: la tienda anterior a D21 se continúa, con la cuenta de categorías y el mismo azar")
 	scene.ui.find_child("SkipReward", true, false).pressed.emit()
 	check.call(scene.game.phase == "lobby" and scene.game.rival == 0 and scene.game.cash == cash and scene.game.pending_reward.is_empty(), "Cobro: Continuar y dejar la recompensa lleva a la selección sin volver a cobrar")
-	# Tomarla: se aplica gratis (con dado y cara si hace falta) y sigue a la selección.
-	var taker = reward_game()
-	taker.continue_after_reward()
-	var offer: Dictionary = taker.pending_reward.offer
-	if offer.kind == "face": taker.set_reward_target({"die_id": 2, "face_index": 0})
-	var points_before: Dictionary = taker.global_points.duplicate(true)
-	var taken: Dictionary = taker.take_reward()
-	check.call(taken.ok and taker.phase == "lobby" and taker.cash == cash and (taker.dice[2].faces[0] == offer.effect.number if offer.kind == "face" else taker.global_points != points_before), "Recompensa: tomarla la aplica gratis y sigue a la selección")
+	# Tomar cualquiera de las dos: se aplica gratis (con dado y cara si hace falta) y sigue a la selección.
+	for pick in range(2):
+		var taker = reward_game()
+		taker.continue_after_reward()
+		var dice_before: Array = taker.dice.duplicate(true)
+		var points_before: Dictionary = taker.global_points.duplicate(true)
+		taker.choose_reward(pick)
+		var offer: Dictionary = taker.pending_reward.offer
+		if offer.kind == "face": taker.set_reward_target({"die_id": 2, "face_index": 0 if offer.effect.number != 1 else 1})
+		var taken: Dictionary = taker.take_reward()
+		var face_ok: bool = offer.kind == "face" and taker.dice[2].faces[0 if offer.effect.number != 1 else 1] == offer.effect.number and taker.global_points == points_before
+		var global_ok: bool = offer.kind == "global" and taker.global_points != points_before and taker.dice == dice_before
+		check.call(taken.ok and taker.phase == "lobby" and taker.cash == cash and (face_ok or global_ok), "Recompensa: tomar la opción %d aplica solo esa, gratis, y sigue a la selección" % (pick + 1))
 	# Jefe: una gema, que va al dado elegido.
 	var boss = reward_game()
 	boss.rival = 2

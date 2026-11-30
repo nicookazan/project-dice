@@ -140,8 +140,8 @@ func _initialize() -> void:
 	g.move_die(3, "reserve")
 	check(not g.ungroup(0), "removing from cup does not unlock groups")
 	check(not g.move_die(0, "cup"), "cannot reroll fixed group")
-	check(g.form_group([3, 4]), "pair with remaining dice")
-	check(g.preview().total == 37, "trio 28 plus pair 9")
+	check(not g.form_group([3, 4]) and g.groups.size() == 1, "only one group per hand")
+	check(g.preview().total == 32, "trio 28 plus two loose twos")
 	var before: int = g.preview().total
 	g.score_hand()
 	check(g.last_score.total == before and g.points == before, "preview equals final")
@@ -176,8 +176,8 @@ func _initialize() -> void:
 	combo.rival = 2
 	combo.groups = []
 	check(not combo.form_group([0, 1, 2, 3, 4]), "boss prohibits generala")
-	check(combo.form_group([0, 1, 2]) and combo.form_group([3, 4]), "boss allows trio plus pair")
-	check(combo.preview().total == 45, "generala coin does not affect trio plus pair")
+	check(combo.form_group([0, 1, 2, 3]) and not combo.form_group([4]), "boss allows poker, and only one group per hand")
+	check(combo.preview().total == 70, "generala coin does not affect poker")
 	var historical_groups := [{"ids": [0, 1, 2], "category": "Trío"}, {"ids": [3, 4, 5], "category": "Trío"}, {"ids": [6, 7], "category": "Par"}]
 	check(Rules.score(Fixture.dice_with_values([6, 6, 6, 6, 6, 6, 2, 2]), historical_groups, [], false, false).total == 75, "two trios plus repeat10 plus pair9")
 	var pairs := [{"ids": [0, 1], "category": "Par"}, {"ids": [2, 3], "category": "Par"}]
@@ -369,12 +369,14 @@ func _initialize() -> void:
 		scene.game.roll()
 	Fixture.set_results(scene.game, [4, 4, 2, 2, 6])
 	scene.game.form_group([0, 1])
-	scene.game.form_group([2, 3])
 	scene.render()
 	scene.show_detail(scene.game.preview().rows[0])
 	check("Tierra · dado 1" in scene.detail_text and "Hierro · dado 1" in scene.detail_text and "Total: 31" in scene.detail_text, "UI separates earth and steel point sources")
 	scene.detail.hide()
-	scene.show_detail(scene.game.preview().rows[1])
+	scene.game.ungroup(0)
+	scene.game.form_group([2, 3])
+	scene.render()
+	scene.show_detail(scene.game.preview().rows[0])
 	check("Viento · dado 3" in scene.detail_text and "Cobre · dado 3" in scene.detail_text and "Total: 27" in scene.detail_text, "UI separates wind and copper multiplier sources")
 	scene.detail.hide()
 	var earth_sheet := die_sheet(scene, 0)
@@ -436,9 +438,8 @@ func _initialize() -> void:
 	scene.game.cup.stickers = {"trio": 2}
 	Fixture.set_values(scene.game, [6, 6, 6, 2, 2])
 	scene.game.form_group([0, 1, 2])
-	scene.game.form_group([3, 4])
 	scene.render()
-	check(note_row(scene, "TRÍO", "68") != null and note_row(scene, "PAR", "9") != null, "UI sticker affects only its category row")
+	check(note_row(scene, "TRÍO", "68") != null and note_row(scene, "SUELTOS", "4") != null, "UI sticker affects only its category row")
 	scene.show_detail(scene.game.preview().rows[0])
 	check("Sticker · Trío · nivel 2: +6 puntos al grupo" in scene.detail_text and "Sticker · Trío" in scene.detail_text and "Total: 68" in scene.detail_text, "UI sticker breakdown explains level, group points and multiplier")
 	scene.detail.hide()
@@ -623,8 +624,8 @@ func test_double_pair() -> void:
 	check(double_pair.preview().total == 35, "other category coins do not multiply double pair")
 	double_pair.passives = []
 	check(double_pair.ungroup(0), "double pair editable before locking")
-	check(double_pair.form_group([0, 1]) and double_pair.form_group([2, 3]), "two separate pairs remain an alternative")
-	check(double_pair.preview().total == 30, "separate pairs have two bases of five and no repetition bonus")
+	check(double_pair.form_group([0, 1]) and not double_pair.form_group([2, 3]) and double_pair.groups.size() == 1, "only one group per hand: a second pair is rejected")
+	check(double_pair.preview().total == 25, "a single pair plus the other three dice as leftovers")
 	double_pair.restart(11)
 	set_values(double_pair, [2, 2, 5, 5, 6])
 	double_pair.rival = 2

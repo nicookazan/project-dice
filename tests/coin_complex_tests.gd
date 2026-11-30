@@ -196,7 +196,7 @@ static func _test_shield_bosses(check: Callable) -> void:
 	Fixture.set_values(memory, PAIR)
 	memory.form_group([0, 1])
 	memory.score_hand()
-	check.call("Par" in memory.boss_state.get("scored", []), "U14 la memoria del Chamuyero se sigue registrando")
+	check.call(memory.category_counts.get("Par", 0) == 1, "U14 lo anotado con el escudo cuenta para la partida")
 	var thief = _boss("l2_cebador", ["boss_shield"], 23)
 	check.call(thief.thermos_stolen(), "U14 (preparación) Cebador se lleva el termo")
 	_use(thief, "boss_shield")

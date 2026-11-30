@@ -120,8 +120,8 @@ static func _test_repairs(check: Callable) -> Dictionary:
 	check.call(not game.dice[0].shell_broken and game.dice[1].shell_broken and game.repair_resolution.is_empty() and game.breakage_by_hand.is_empty(), "repair: new rival preserves damage/repair results and clears encounter markers")
 	Fixture.set_values(game, [4, 4, 2, 2, 6])
 	game.form_group([0, 1])
-	game.form_group([2, 3])
-	check.call(game.preview().rows[0].die_rows[0].points == 8 and game.preview().rows[0].multiplier == 1 and game.preview().rows[1].copy_count == 1, "repair: repaired emerald/diamond regain powers while unrepaired ruby/sapphire remain suspended")
+	var both: Dictionary = Fixture.multi_score(game, game.groups + [Fixture.group([2, 3], "Par")])
+	check.call(both.rows[0].die_rows[0].points == 8 and both.rows[0].multiplier == 1 and both.rows[1].copy_count == 1, "repair: repaired emerald/diamond regain powers while unrepaired ruby/sapphire remain suspended")
 	var declined = _victory()
 	declined.close_encounter()
 	paid = declined.cash

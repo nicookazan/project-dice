@@ -25,7 +25,6 @@ static func valid_rule(rule: Variant) -> bool:
 		"hide_forecast": return rule.get("target") == "all"
 		"abduct": return rule.get("target") in ["0", "1", "2", "3", "4"]
 		"face_scale": return rule.get("target") in ["6=0", "5,6=0.5"]
-		"repeat_half": return rule.get("target") is String and not rule.target.is_empty() and Array(rule.target.split(",")).all(func(name): return name in CATEGORIES)
 	return false
 
 ## Un nivel tiene un jefe; el último puede sumar La Semilla (`seed`) como cuarto y último encuentro.
@@ -70,9 +69,10 @@ static func context(rule: Dictionary, active: bool, state: Dictionary = {}, hand
 			"thermos_theft": translated.merge({"kind": "suspend_stickers", "target": "all"})
 			"fire_out": translated.merge({"kind": "suspend_element", "target": "fire"})
 			"madness": translated.merge({"kind": "hide_forecast", "target": "all"})
-			"board_lock":
+			"board_lock", "no_repeat":
+				# La Sonda y El Chamuyero: prohíben una categoría muy anotada en la partida, fijada al entrar.
 				var locked: String = state.get("locked", "")
-				if hand < 2 or locked == "": return {}
+				if locked == "": return {}
 				translated.merge({"kind": "forbid_category", "target": locked})
 			"abduction":
 				if int(state.get("die", -1)) < 0: return {}
@@ -80,10 +80,6 @@ static func context(rule: Dictionary, active: bool, state: Dictionary = {}, hand
 			"closed_list": translated.merge({"kind": "forbid_category", "target": "Par,Doble par"})
 			"seventh_son": translated.merge({"kind": "face_scale", "target": "6=0"})
 			"gravity": translated.merge({"kind": "face_scale", "target": "5,6=0.5"})
-			"no_repeat":
-				var scored: Array = state.get("scored", [])
-				if hand < 2 or scored.is_empty(): return {}
-				translated.merge({"kind": "repeat_half", "target": ",".join(scored)})
 			"time_stop":
 				var roulette: Array = state.get("roulette", [])
 				if roulette.size() != 2: return {}
@@ -98,27 +94,11 @@ static func face_scale(context_value: Dictionary, number: int) -> float:
 	var parts: PackedStringArray = str(context_value.target).split("=")
 	return float(parts[1]) if parts.size() == 2 and str(number) in parts[0].split(",") else 1.0
 
-## 0.5 para una categoría ya anotada en la mano 1 (Chamuyero), 1.0 en cualquier otro caso.
-static func repeat_factor(context_value: Dictionary, category: String) -> float:
-	return 0.5 if context_value.get("kind") == "repeat_half" and category in str(context_value.target).split(",") else 1.0
-
-## Memoria entre manos: lo que el jefe recuerda de la mano 1 para la mano 2.
-static func after_hand(rule: Dictionary, state: Dictionary, score: Dictionary, hand: int) -> Dictionary:
-	if is_power(rule, "no_repeat") and hand == 1:
-		var scored: Array = []
-		for row in score.get("rows", []):
-			if not row.get("ids", []).is_empty() and row.category in CATEGORIES and row.category not in scored: scored.append(row.category)
-		return {"scored": scored}
-	if is_power(rule, "board_lock") and hand == 1:
-		var best := ""
-		var best_total := -1.0
-		for row in score.get("rows", []):
-			if row.get("ids", []).is_empty() or row.category not in CATEGORIES: continue
-			if float(row.total) > best_total:
-				best_total = float(row.total)
-				best = row.category
-		return {"locked": best}
-	return state
+## Categorías anotadas en la partida, de la más repetida a la menos; en empate, primero la de más valor.
+static func ranked(counts: Dictionary) -> Array:
+	var result: Array = CATEGORIES.filter(func(name): return int(counts.get(name, 0)) > 0)
+	result.sort_custom(func(a, b): return counts[a] > counts[b] or (counts[a] == counts[b] and CATEGORIES.find(a) > CATEGORIES.find(b)))
+	return result
 
 ## Dado abducido (Visitante): no cuenta ni forma grupos. -1 si no hay.
 static func abducted(context_value: Dictionary) -> int:
@@ -146,7 +126,7 @@ static func is_power(rule: Dictionary, power: String) -> bool:
 	return rule.get("kind") == "boss_power" and rule.get("target") == power
 
 ## Sorteos propios del jefe: generador aparte derivado de semilla + nivel + encuentro, sin tocar el azar principal.
-static func draw_state(rule: Dictionary, run_seed: int, level: int, encounter: int, equipped: Array) -> Dictionary:
+static func draw_state(rule: Dictionary, run_seed: int, level: int, encounter: int, equipped: Array, counts: Dictionary = {}) -> Dictionary:
 	if is_power(rule, "red_card"):
 		var ids := equipped.duplicate()
 		ids.sort()
@@ -154,8 +134,10 @@ static func draw_state(rule: Dictionary, run_seed: int, level: int, encounter: i
 		var generator := RandomNumberGenerator.new()
 		generator.seed = ("%d:%d:%d:%s" % [run_seed, level, encounter, rule.target]).hash()
 		return {"coin": ids[generator.randi_range(0, ids.size() - 1)]}
-	if is_power(rule, "no_repeat"): return {"scored": []}
-	if is_power(rule, "board_lock"): return {"locked": ""}
+	if is_power(rule, "board_lock") or is_power(rule, "no_repeat"):
+		var order := ranked(counts)
+		var position := 0 if is_power(rule, "board_lock") else 1
+		return {"locked": order[position] if position < order.size() else ""}
 	if is_power(rule, "kiosk_tax"): return {"tax": 0}
 	if rule.get("kind") == "boss_power" and rule.get("target") in DIE_POWERS: return {"die": -1}
 	if is_power(rule, "time_stop"):
@@ -174,13 +156,10 @@ static func valid_state(rule: Dictionary, state: Variant, boss_active: bool) -> 
 		return state.roulette.all(func(value): return (value is float or value is int) and float(value) in [0.5, 1.5])
 	if boss_active and rule.get("kind") == "boss_power" and rule.get("target") in DIE_POWERS:
 		return state.size() == 1 and state.get("die") is int and state.die >= -1 and state.die <= 4
-	if boss_active and is_power(rule, "board_lock"):
+	if boss_active and (is_power(rule, "board_lock") or is_power(rule, "no_repeat")):
 		return state.size() == 1 and state.get("locked") is String and (state.locked == "" or state.locked in CATEGORIES)
 	if boss_active and is_power(rule, "kiosk_tax"):
 		return state.size() == 1 and state.get("tax") is int and state.tax >= 0 and state.tax <= 6
-	if boss_active and is_power(rule, "no_repeat"):
-		if state.size() != 1 or not state.get("scored") is Array: return false
-		return state.scored.all(func(name): return name is String and name in CATEGORIES) and state.scored.size() == Array(state.scored).reduce(func(seen, name): return seen if name in seen else seen + [name], []).size()
 	if not boss_active or not is_power(rule, "red_card"): return state.is_empty()
 	if state.size() != 1 or not state.get("coin") is String: return false
 	return state.coin == "" or Coins.definition(state.coin).get("type") == "passive"
@@ -189,7 +168,7 @@ static func forbidden(context_value: Dictionary, category: String) -> bool:
 	return context_value.get("kind") == "forbid_category" and category in str(context_value.get("target", "")).split(",")
 
 static func forbid_message(context_value: Dictionary, category: String) -> String:
-	if category == "Generala": return "Este jefe prohíbe generala. Podés dividir los cinco dados en trío y par."
+	if category == "Generala": return "Este jefe prohíbe generala. Podés anotar póker."
 	return "Este jefe prohíbe " + category.to_lower() + "."
 
 static func suspended(context_value: Dictionary, family: String, id: String) -> bool:
@@ -200,10 +179,11 @@ static func description(rule: Dictionary, state: Dictionary = {}, hand: int = 1)
 		"boss_power":
 			var text: String = rule.name + ": " + Catalog.power_text(rule.get("id", ""))
 			if rule.target in DIE_POWERS and int(state.get("die", -1)) >= 0: text += " Dado marcado: %d." % (int(state.die) + 1)
+			if state.get("locked", "") != "": text += " Prohibido: %s." % state.locked
 			if is_power(rule, "time_stop") and state.get("roulette") is Array and state.roulette.size() == 2:
 				text += " Mano %d: ×%s." % [clampi(hand, 1, 2), str(state.roulette[clampi(hand, 1, 2) - 1]).replace(".", ",")]
 			return text
-		"forbid_category": return "Generala prohibida: no agrupes cinco iguales como generala. Podés formar trío + par."
+		"forbid_category": return "Generala prohibida: cinco iguales no se anotan como generala. Podés anotar póker."
 		"suspend_material": return rule.name + ": sin poder ni acumulación nueva durante el jefe. Conserva la pieza y los reinicios normales."
 		"suspend_shell": return rule.name + ": conserva la carcasa; sin poder ni sorteos de rotura durante el jefe."
 		"suspend_coin": return rule.name + ": sigue equipada o guardada; no aporta poder ni puede usarse durante el jefe."

@@ -57,16 +57,19 @@ static func run(scene, check: Callable) -> void:
 	Fixture.set_values(by_hand, [2, 2, 2, 5, 5])
 	by_hand.form_group(trio.ids)
 	check.call(scene.game.groups == by_hand.groups and is_equal_approx(scene.game.preview().total, by_hand.preview().total), "Plays list: the clicked group equals the one built by hand")
-	# Lo que sigue posible, debajo de los grupos armados.
-	var rest: Array = PlaysPanel.best_plays(scene.game)
-	check.call(rest.size() >= 1 and rest.all(func(p): return not p.ids.any(func(id): return id in trio.ids)), "Plays list: after a group only the remaining dice are offered")
-	check.call(scene.plays_panel != null and scene.plays_panel.get_child(0).text == "SIGUEN POSIBLES" and PlaysPanel.top_for(1) == 474.0, "Plays list: the title says what is still possible and sits under the group")
-	# Peor caso: varios grupos, lista y ficha sin pisarse.
-	fresh(scene, [3, 3, 4, 4, 4])
-	scene.game.form_group([0, 1])
-	scene.game.form_group([2, 3, 4])
+	# Un solo grupo por mano: armado el grupo no se ofrece nada más.
+	check.call(PlaysPanel.best_plays(scene.game).is_empty() and scene.plays_panel == null and not scene.game.form_group([3, 4]) and scene.game.groups.size() == 1, "Plays list: with a group formed nothing else is offered")
+	# Contra el mismo rival no se repite categoría: lo anotado en la mano 1 desaparece de la lista.
+	scene.game.score_hand()
+	scene.game.next_hand()
+	Fixture.set_values(scene.game, [2, 2, 2, 5, 5])
+	var later: Array = PlaysPanel.best_plays(scene.game)
+	check.call(not later.any(func(p): return p.category == "Trío") and later.any(func(p): return p.category == "Full"), "Plays list: a category already scored against this rival is not listed")
+	scene.selected = [0, 1, 2]
 	scene.render()
-	check.call(scene.plays_panel == null or scene.plays_panel.rows.is_empty() or scene.plays_panel.rows.back().position.y + scene.plays_panel.rows.back().size.y <= PlaysPanel.LIMIT, "Plays list: with several groups the list never reaches the die card area")
+	var group_button = preload("res://tests/interface_tests.gd").find_button(scene.ui, "Trío ya usado")
+	check.call(group_button != null and group_button.disabled and not scene.game.form_group([0, 1, 2]) and scene.game.groups.is_empty(), "Plays list: a repeated category cannot be formed and the button says why")
+	scene.selected = []
 	fresh(scene, [1, 2, 3, 4, 5])
 	var rows_bottom := 0.0
 	for row in scene.plays_panel.rows: rows_bottom = maxf(rows_bottom, row.position.y + row.size.y)

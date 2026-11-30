@@ -311,17 +311,19 @@ func selection_preview() -> Dictionary:
 	var ids := group_ids()
 	for id in ids:
 		if not id is int or id < 0 or id >= game.dice.size() or game.is_grouped(id) or game.dice[id].zone != "reserve": return {"valid": false, "text": "Selección: hay un dado que está en el vaso."}
-	var resolved := Rules.resolve_wildcards(game.dice, ids, game.active_rules())
+	if not game.groups.is_empty(): return {"valid": false, "text": "Selección: solo se anota un grupo por mano."}
+	var taken: Array = game.scored_categories()
+	var resolved := Rules.resolve_wildcards(game.dice, ids, game.active_rules(), taken)
 	var category: String = resolved.category
-	if BossRules.forbidden(game.boss_context(), category): return {"valid": false, "text": "Selección: el jefe prohíbe %s%s." % [category.to_lower(), "; podés armar trío + par" if category == "Generala" else ""]}
+	if BossRules.forbidden(game.boss_context(), category): return {"valid": false, "text": "Selección: el jefe prohíbe %s%s." % [category.to_lower(), "; podés armar póker" if category == "Generala" else ""]}
+	if category in taken: return {"valid": false, "taken": category, "text": "Selección: %s no se puede anotar dos veces contra el mismo rival." % category.to_lower()}
 	if category.is_empty(): return {"valid": false, "text": "Selección: %d dado(s) · sin combinación válida" % ids.size()}
-	var groups: Array = game.groups.duplicate(true)
 	var candidate := {"ids": ids.duplicate(), "category": category}
 	if not resolved.assigned.is_empty(): candidate["assigned"] = resolved.assigned
-	groups.append(candidate)
+	var groups: Array = [candidate]
 	var score := Rules.score(game.dice, groups, game.passives, game.impulses, game.rolls_made == 1, game.global_points, game.cup.stickers, game.sticker_catalog, game.boss_context(), game.coin_context())
 	if score.valid:
-		var row: Dictionary = score.rows[game.groups.size()]
+		var row: Dictionary = score.rows[0]
 		return {"valid": true, "text": "Selección: %s · %s · G para agrupar" % [category, "puntos ocultos" if BossRules.forecast_hidden(game.boss_context()) else number(row.total) + " puntos"], "row": row}
 	return {"valid": false, "text": "Selección: no se puede calcular este grupo."}
 
@@ -1530,7 +1532,6 @@ func source_name(source: String) -> String:
 	if source.begins_with("number:global:"):
 		return "Mejora global del " + source.get_slice(":", 2)
 	if source.begins_with("boss:face:"): return "Jefe · cara " + source.get_slice(":", 2) + " rebajada"
-	if source == "boss:repeat": return "Jefe · categoría repetida al 50 %"
 	if source == "boss:roulette": return "Jefe · ruleta de la mano"
 	var coin := source.trim_prefix("coin:").trim_prefix("consumable:")
 	return Rules.COINS[coin].name if Rules.COINS.has(coin) else source
@@ -1600,7 +1601,7 @@ func handle_die_drop(index: int, destination: String) -> void:
 	var group: Array = dragged_group.duplicate() if index in dragged_group else [index]
 	group = group.filter(func(id): return id is int and id >= 0 and id < game.dice.size() and not game.is_grouped(id) and game.dice[id].value != 0)
 	if destination == "draft":
-		if not preferences.drag_groups or game.dice[index].zone != "reserve": return
+		if not preferences.drag_groups or not game.groups.is_empty() or game.dice[index].zone != "reserve": return
 		for id in group:
 			if game.dice[id].zone != "reserve": continue
 			if id not in selected: selected.append(id)
@@ -1644,10 +1645,11 @@ func scatter_dice(ids: Array, from: Vector2) -> void:
 		tween.tween_callback(func(): die.z_index = 0)
 
 func possible_combinations(index: int) -> Array:
-	if game.phase != "play" or game.rolls_made == 0 or index < 0 or index >= game.dice.size() or game.is_grouped(index) or game.dice[index].zone != "reserve": return []
+	if game.phase != "play" or game.rolls_made == 0 or not game.groups.is_empty() or index < 0 or index >= game.dice.size() or game.dice[index].zone != "reserve": return []
 	var available: Array = []
 	for id in range(game.dice.size()):
-		if not game.is_grouped(id) and game.dice[id].zone == "reserve": available.append(id)
+		if game.dice[id].zone == "reserve": available.append(id)
+	var taken: Array = game.scored_categories()
 	var best: Dictionary = {}
 	for mask in range(1, 1 << available.size()):
 		var ids: Array = []
@@ -1657,9 +1659,9 @@ func possible_combinations(index: int) -> Array:
 				ids.append(available[bit])
 				values.append(game.dice[available[bit]].value)
 		if index not in ids: continue
-		var resolved := Rules.resolve_wildcards(game.dice, ids, game.active_rules())
+		var resolved := Rules.resolve_wildcards(game.dice, ids, game.active_rules(), taken)
 		var category: String = resolved.category
-		if category.is_empty() or BossRules.forbidden(game.boss_context(), category): continue
+		if category.is_empty() or category in taken or BossRules.forbidden(game.boss_context(), category): continue
 		for slot in range(ids.size()):
 			if resolved.assigned.has(ids[slot]): values[slot] = resolved.assigned[ids[slot]]
 		if not best.has(category): best[category] = {"category": category, "ids": ids, "values": values}
@@ -1696,7 +1698,7 @@ func render_table() -> void:
 	group_area.add_child(content)
 	var plays: Array = PlaysPanel.best_plays(game) if preferences.plays_list else []
 	if preferences.drag_groups:
-		if plays.is_empty(): label(content, "Arrastrá los dados acá", Vector2(16, 12), 16, cream, 290)
+		if plays.is_empty() and game.groups.is_empty(): label(content, "Arrastrá los dados acá", Vector2(16, 12), 16, cream, 290)
 		for slot in range(selected.size()):
 			add_die(content, selected[slot], Vector2(8 + slot * 61, 255))
 	var y := 58.0
@@ -1719,7 +1721,7 @@ func render_table() -> void:
 			var current := tutorial_step()
 			if not game.tutorial or (TutorialScript.allows(current, "group") and TutorialScript.selection_matches(current.get("group_select", ids), ids)): act(func(): game.form_group(ids)))
 		ui.add_child(plays_panel)
-		plays_panel.setup(plays, game.groups.size(), BossRules.forecast_hidden(game.boss_context()), number, group_area if preferences.drag_groups else null)
+		plays_panel.setup(plays, BossRules.forecast_hidden(game.boss_context()), number, group_area if preferences.drag_groups else null)
 	var reserve := make_zone(Rect2(712, 324, 350, 330), "reserve")
 	thief_pending = thief_next
 	thief_next = -1
@@ -1737,7 +1739,7 @@ func render_table() -> void:
 	var overlay := TableDragOverlay.new()
 	overlay.cup_zone = cup.get_rect()
 	overlay.smooth = not preferences.reduced_motion and preferences.speed != 0
-	overlay.reserve_ok = func(index: int) -> bool: return preferences.drag_groups and game.phase == "play" and index >= 0 and index < game.dice.size() and game.dice[index].zone == "reserve" and not game.is_grouped(index) and index not in selected
+	overlay.reserve_ok = func(index: int) -> bool: return preferences.drag_groups and game.phase == "play" and game.groups.is_empty() and index >= 0 and index < game.dice.size() and game.dice[index].zone == "reserve" and not game.is_grouped(index) and index not in selected
 	ui.add_child(overlay)
 
 func add_die(parent: Node, index: int, pos: Vector2, grouped := false, angle := 0.0) -> void:
@@ -1767,7 +1769,9 @@ func add_die(parent: Node, index: int, pos: Vector2, grouped := false, angle := 
 func render_actions() -> void:
 	var playing: bool = game.phase == "play"
 	var preview := selection_preview()
-	button(ui, "Armar grupo", Rect2(375, 681, 224, 47), func(): act(func(): game.form_group(group_ids())), not playing or not preview.valid or not tutorial_allows("group"))
+	# Con una categoría ya usada contra este rival, el botón apagado dice cuál es.
+	var group_text: String = preview.taken + " ya usado" if playing and preview.has("taken") else "Armar grupo"
+	button(ui, group_text, Rect2(375, 681, 224, 47), func(): act(func(): game.form_group(group_ids())), not playing or not preview.valid or not tutorial_allows("group"))
 	button(ui, "Al vaso →", Rect2(611, 681, 224, 47), move_to_cup, not playing or picked().is_empty() or game.rolls_left == 0 or not tutorial_allows("to_cup"))
 	button(ui, "Inspeccionar", Rect2(847, 681, 224, 47), func(): inspect_die(picked()[0]), picked().size() != 1)
 	button(ui, "TIRAR (%d)" % game.rolls_left, Rect2(1082, 681, 312, 47), func(): act(game.roll), not playing or game.rolls_left <= 0 or not tutorial_allows("roll"), true)
@@ -1890,7 +1894,7 @@ func inspect_coin(coin: String) -> void:
 	present_detail(Coins.noun(coin).capitalize() + " · " + data.name, "%s\n\n%s%s · %s · %s\nDuración: %s\n%s\nPrecio: $%d · Reventa: $%d" % [data.description, progress, data.code, Coins.RARITY_NAMES[data.rarity], "Pasiva equipada" if data.type == "passive" else "Un uso", duration, context, data.price, data.resale], true)
 
 func show_help() -> void:
-	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás grupos exactos. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija los grupos; retirarlos no los desbloquea.\n4. Anotás grupos y sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes. También podés formar dos pares separados.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida podés separar cinco iguales en trío + par. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo podés cobrar o jugar otra mano disponible.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Con un clic marcás varios dados y se arrastran juntos. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
+	present_detail("Cómo jugar", "1. Tirás cinco dados; tres tiradas por mano y dos manos por rival.\n2. Seleccionás dados y armás un grupo exacto por mano. Cada categoría se anota una sola vez contra el mismo rival. La selección muestra su categoría y puntos; no reparte dados automáticamente.\n3. Conservás sueltos o los enviás al vaso. Enviarlos fija el grupo; retirarlos no lo desbloquea.\n4. Anotás el grupo y los sobrantes. Los sobrantes forman un único grupo sin combinación.\n\nDoble par: elegí 2-2-5-5; base 15 + caras 14 = 29, más los sobrantes.\nServida: anotar tras la primera tirada sin relanzar. Escaleras: 12345, 23456 y 34561.\nCon generala prohibida, cinco iguales se pueden anotar como póker. Consultá Recorrido para la regla de este nivel. Al alcanzar el objetivo podés cobrar o jugar otra mano disponible.\n\nSEL indica selección; FIJO indica grupo bloqueado. R y una grieta indican carcasa resquebrajada: solo suspende la gema.\nClic derecho en un dado para su ficha; Ver termo muestra los stickers pegados al termo del mate.\n\nPodés activar Armar grupos arrastrando en la mesa o en Opciones: llevá los dados al sector izquierdo y pulsá Armar grupo. Con un clic marcás varios dados y se arrastran juntos. Arrastralos de vuelta para corregir el borrador. Al pasar el mouse por un dado se muestran sus combinaciones posibles.\n\nTeclado: con el modo de clic, 1–5 seleccionan dados, G agrupa, C envía al vaso, espacio tira, I inspecciona la selección, Esc la limpia y F1 abre ayuda. Tab recorre botones; Enter los activa.\nUsá monedas de un uso antes de anotar; sus fichas explican duración y contexto. Cada sección de la tienda tiene su propio costo de renovación. Cancelar una compra sin confirmar no cobra. Un paquete ya pagado conserva sus opciones al cerrar el panel.")
 
 func shop_offer_text(offer: Dictionary) -> Array:
 	var effect: Dictionary = offer.effect
@@ -2306,59 +2310,89 @@ func render_purchase_target() -> void:
 		purchase_error = ""
 		render())
 
-## Recompensa del encuentro (fase «bonus»): la misma elección de dado (y cara) que en la tienda, pero gratis. Un rival
-## da una mejora de número o un cambio de cara; un jefe, una gema. «Dejarla» sigue sin tomarla.
+## Recompensa del encuentro (fase «bonus»). Un rival ofrece una mejora de número y un cambio de cara y se elige uno; el
+## cambio de cara pide dado y cara como en la tienda. Un jefe da una gema, que pide dado. Gratis; «Dejarla» no la toma.
 func render_reward_choice() -> void:
 	panel(ui, Rect2(0, 0, 1440, 900), Color(0.04, 0.06, 0.07, 0.84))
-	# Sin dado que elegir (mejora de número) la ventana es más baja.
-	var compact: bool = game.pending_reward.offer.kind not in Purchases.TARGETED
-	var modal := panel(ui, Rect2(290, 225, 860, 420) if compact else Rect2(290, 105, 860, 690), Color.TRANSPARENT)
+	var reward: Dictionary = game.pending_reward
+	var offer: Dictionary = reward.offer
+	var choices: Array = reward.get("choices", [])
+	var kind: String = offer.get("kind", "")
+	var targeted: bool = kind in Purchases.TARGETED
+	# Sin dado que elegir (nada elegido todavía o mejora de número) la ventana es más baja.
+	var frame := Rect2(290, 225, 860, 420)
+	if targeted: frame = Rect2(290, 80, 860, 740) if not choices.is_empty() else Rect2(290, 105, 860, 690)
+	var modal := panel(ui, frame, Color.TRANSPARENT)
 	modal.name = "RewardChoice"
 	modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
 	modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var reward: Dictionary = game.pending_reward
-	var offer: Dictionary = reward.offer
-	var text: Array = shop_offer_text(offer)
 	shop_caption(modal, "RECOMPENSA", Rect2(32, 20, 796, 34), 28, gold)
-	shop_caption(modal, "%s · gratis por vencer %s" % [text[0], "al jefe" if reward.source == "boss" else "al rival"], Rect2(32, 58, 796, 28), 18)
-	var icon_holder := Control.new()
-	icon_holder.position = Vector2(380, 92)
-	icon_holder.size = Vector2(100, 91)
-	modal.add_child(icon_holder)
-	shop_icon(icon_holder, offer, Rect2(0, 0, 100, 91))
+	var heading: String = "Elegí una" if not choices.is_empty() else shop_offer_text(offer)[0]
+	shop_caption(modal, "%s · gratis por vencer %s" % [heading, "al jefe" if reward.source == "boss" else "al rival"], Rect2(32, 58, 796, 28), 18)
+	for index in range(choices.size()):
+		reward_option(modal, index, choices[index], Rect2(64 + index * 372, 92, 360, 196), offer == choices[index])
+	if choices.is_empty():
+		var icon_holder := Control.new()
+		icon_holder.position = Vector2(380, 92)
+		icon_holder.size = Vector2(100, 91)
+		modal.add_child(icon_holder)
+		shop_icon(icon_holder, offer, Rect2(0, 0, 100, 91))
 	var target: Dictionary = reward.target
-	var targeted: bool = offer.kind in Purchases.TARGETED
+	# Con dos opciones arriba, la elección del dado empieza más abajo.
+	var top := 296.0 if not choices.is_empty() else 190.0
 	if targeted:
-		shop_caption(modal, "1. ELEGÍ UN DADO", Rect2(32, 190, 796, 26), 18, gold)
+		shop_caption(modal, "1. ELEGÍ UN DADO", Rect2(32, top, 796, 26), 18, gold)
 		for id in range(5):
 			var die_id := id
 			var state: Dictionary = game.dice[id].duplicate(true)
 			if state.value == 0: state.value = state.faces[0]
-			purchase_die_choice(modal, "RewardDie_%d" % id, state, Rect2(72 + id * 146, 222, 132, 116), "DADO %d" % [id + 1], target.get("die_id", -1) == id, func():
+			purchase_die_choice(modal, "RewardDie_%d" % id, state, Rect2(72 + id * 146, top + 32, 132, 116), "DADO %d" % [id + 1], target.get("die_id", -1) == id, func():
 				game.set_reward_target({"die_id": die_id})
 				render())
-		if offer.kind == "face" and target.has("die_id"):
+		if kind == "face" and target.has("die_id"):
 			var die: Dictionary = game.dice[target.die_id]
-			shop_caption(modal, "2. ELEGÍ LA CARA A REEMPLAZAR", Rect2(32, 350, 796, 26), 18, gold)
+			shop_caption(modal, "2. ELEGÍ LA CARA A REEMPLAZAR", Rect2(32, top + 160, 796, 26), 18, gold)
 			for index in range(6):
 				var face_index := index
 				var face_state: Dictionary = die.duplicate(true)
 				face_state.value = die.faces[index]
-				purchase_die_choice(modal, "RewardFace_%d" % index, face_state, Rect2(72 + index * 120, 382, 116, 116), "CARA %d" % [index + 1], target.get("face_index", -1) == index, func():
+				purchase_die_choice(modal, "RewardFace_%d" % index, face_state, Rect2(72 + index * 120, top + 192, 116, 116), "CARA %d" % [index + 1], target.get("face_index", -1) == index, func():
 					game.set_reward_target({"die_id": die.id, "face_index": face_index})
 					render())
-	if targeted and offer.kind != "face" and target.has("die_id"): die_face_row(modal, game.dice[target.die_id], offer, 350)
-	var summary := label(modal, text[1], Vector2(64, 200 if compact else (512 if offer.kind == "face" or target.has("die_id") else 360)), 18, cream, 732)
-	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if kind != "face" and target.has("die_id"): die_face_row(modal, game.dice[target.die_id], offer, top + 160)
+	# Las opciones ya traen su descripción: el texto suelto es solo para la recompensa única.
+	if choices.is_empty():
+		var summary := label(modal, shop_offer_text(offer)[1], Vector2(64, 512 if target.has("die_id") else 360), 18, cream, 732)
+		summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var preview: Dictionary = game.reward_preview()
-	var take := button(modal, "Tomar recompensa", Rect2(64, 304 if compact else 574, 732, 46), func():
+	var take := button(modal, "Tomar recompensa", Rect2(64, frame.size.y - 116, 732, 46), func():
 		var result: Dictionary = game.take_reward()
 		purchase_error = "" if result.ok else result.message
 		act(func(): pass), not preview.ok, true)
 	take.name = "TakeReward"
-	var skip := button(modal, "Dejarla", Rect2(64, 362 if compact else 632, 732, 38), func(): act(game.skip_reward))
+	var skip := button(modal, "Dejarla", Rect2(64, frame.size.y - 58, 732, 38), func(): act(game.skip_reward))
 	skip.name = "SkipReward"
 	if preview.ok: take.grab_focus()
+
+## Una de las dos recompensas del rival: se toca para elegirla.
+func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, picked: bool) -> void:
+	var choice := button(parent, "", rect, func():
+		game.choose_reward(index)
+		render())
+	choice.name = "RewardOption_" + offer.kind
+	for mode in ["normal", "hover", "pressed"]:
+		choice.add_theme_stylebox_override(mode, box(Color("153c50") if picked else Color("091923"), Color("68d8ef") if picked else gold if mode != "normal" else Color("785335"), 4 if picked else 2))
+	var icon_holder := Control.new()
+	icon_holder.position = Vector2((rect.size.x - 100) / 2, 10)
+	icon_holder.size = Vector2(100, 91)
+	icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	choice.add_child(icon_holder)
+	shop_icon(icon_holder, offer, Rect2(0, 0, 100, 91))
+	var text: Array = shop_offer_text(offer)
+	shop_caption(choice, text[0], Rect2(8, 106, rect.size.x - 16, 26), 18, Color("8ae6f2") if picked else gold)
+	var detail := label(choice, text[1], Vector2(12, 136), 16, cream, rect.size.x - 24)
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 ## Las seis caras del dado elegido, para mirar (no se tocan). Con Fuego (4, 5, 6) o Agua (1, 2, 3) las caras que cumplen
 ## llevan borde dorado y abajo se cuenta cuántas sirven, para saber si conviene ponerlo en ese dado.

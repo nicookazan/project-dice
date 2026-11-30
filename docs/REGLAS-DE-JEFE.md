@@ -16,7 +16,7 @@ El pool normal sigue teniendo únicamente la regla conocida **Generala prohibida
 
 | Tipo | Objetivo | Efecto durante el jefe |
 |---|---|---|
-| `forbid_category` | Generala | Rechaza cinco iguales agrupados como generala; permite trío + par explícitos |
+| `forbid_category` | Generala | Rechaza cinco iguales agrupados como generala; permite póker (un solo grupo por mano, D21) |
 | `suspend_material` | Acero, cobre o ambos | No aportan poder ni ganan acumulación nueva; conservan pieza y reinicios normales |
 | `suspend_shell` | Una gema o todas | No aportan poder y no se sortean sus roturas; las otras gemas siguen funcionando |
 | `suspend_coin` | Una moneda o todas | No aportan pasiva/impulso ni se pueden consumir; permanecen equipadas o guardadas |
@@ -74,3 +74,5 @@ La mano del fondo (`Backdrop.HAND_RECT`) y el triángulo de Dios (`Backdrop.GOD_
 ## Poderes por familia (plan de jefes, fase D)
 
 `BossRules.context` traduce cada poder propio a un contexto que ya entiende el motor: `suspend_coin` (Referí), `suspend_stickers` (Cebador), `suspend_element` (Conde) y `hand_factor` (Ruleta). `Rules.score` lee ese contexto para la previsión y la anotación. **Relojero:** *Ruleta del instante* reemplaza a *Tiempo detenido* hasta que exista F01; el multiplicador de cada mano sale de `boss_state.roulette` y se muestra en el texto de la regla antes de tirar.
+
+- **D21 (30/11/2026):** La Sonda (`board_lock`) y El Vendedor Ambulante (`no_repeat`) se traducen a `forbid_category` con el primer y segundo grupo de `BossRules.ranked(Game.category_counts)`; `boss_state` guarda `{"locked": categoría}` fijado al entrar. Se eliminaron `repeat_half` y la memoria entre manos del jefe.

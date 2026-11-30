@@ -4,7 +4,7 @@
 
 ## Decisiones aplicadas al implementar
 
-- **Mult de mano** (C17, C36, C39, C40, C41, C48, C50…): suma a cada grupo que sea combinación, nunca a los sobrantes. Con trío + par se aplica dos veces.
+- **Mult de mano** (C17, C36, C39, C40, C41, C48, C50…): suma a cada grupo que sea combinación, nunca a los sobrantes. Hay un solo grupo por mano (D21).
 - **Puntos de mano** (C18, C37, C38, C42, C49): fila plana propia, sin multiplicar (como la fila DEBUG). Los puntos por dado y por combinación sí se multiplican.
 - **Por dado** (C22–C24, C29–C34): los puntos cuentan en los cinco dados; el mult (C22–C24, C35) solo en dados dentro de una combinación.
 - **Crecientes** (C48–C51): el contador avanza al cerrar el evento y rinde desde el siguiente; la previsión no modifica el estado; un jefe que suspende la moneda no frena el contador.
@@ -238,7 +238,7 @@ Evidencia: `tests/coin_batch2_tests.gd` (catálogo, cada moneda, previsión igua
 - **Un solo lugar:** `Game.hand_limit()` (y su versión estática `Game.hand_limit_of`, que usa el validador de guardados) es 2 más las manos de las monedas que el jefe no suspende. No depende de la fase, así que vale al perder y al validar.
 - **Dónde se usa:** derrota (`score_hand`), pasar de mano (`next_hand`), manos sobrantes del cobro (`close_encounter`), la libreta ("Mano N / 3"), el botón de la mano siguiente ("Jugar segunda mano" / "Jugar tercera mano") y el validador.
 - **Premio:** cada mano sobrante sigue pagando $2. Ganar en la primera de tres paga $4; en la segunda, $2; en la tercera, $0.
-- **Jefes (D15, puntos 10 y 11):** la tercera mano repite la ruleta de la segunda (Relojero); la memoria de Chamuyero y del bloqueo de categoría sigue siendo la de la mano 1; el impuesto al kiosco admite hasta $6 en el guardado (antes $4). Si Tarjeta roja expulsa a Mano extra, el encuentro tiene 2 manos.
+- **Jefes (D15, puntos 10 y 11):** la tercera mano repite la ruleta de la segunda (Relojero); La Sonda y El Chamuyero ya no usan memoria entre manos (D21); el impuesto al kiosco admite hasta $6 en el guardado (antes $4). Si Tarjeta roja expulsa a Mano extra, el encuentro tiene 2 manos.
 - **Segunda mano (C39)** sigue pagando solo en la mano 2.
 - **Guardado:** la mano 3 solo es válida durante el encuentro si el límite es 3. Una vez cerrado el encuentro (cobro, reparación, tienda) la mano es solo un recuerdo, así que vender la moneda en la tienda no invalida el guardado.
 

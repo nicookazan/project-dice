@@ -184,7 +184,7 @@ static func run(scene, check: Callable) -> Dictionary:
 	check.call("Duración: Encuentro actual" in scene.detail_text and "No se usa en tienda" in scene.detail_text, "UI: coin inspection explains duration and allowed use context")
 	scene.detail.hide()
 	scene.show_help()
-	check.call("Doble par" in scene.detail_text and "Servida" in scene.detail_text and "sobrantes" in scene.detail_text and "retirarlos no los desbloquea" in scene.detail_text, "UI: help includes examples and exact grouping/served/leftover rules")
+	check.call("Doble par" in scene.detail_text and "Servida" in scene.detail_text and "sobrantes" in scene.detail_text and "retirarlos no lo desbloquea" in scene.detail_text, "UI: help includes examples and exact grouping/served/leftover rules")
 	check.call(scene.game.snapshot() == before, "UI: cup, coin and help inspection never consumes RNG or changes data")
 	scene.detail.hide()
 	scene.game = ShopTests.game_at_shop(151)

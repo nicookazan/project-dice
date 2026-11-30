@@ -53,7 +53,7 @@ Cada die_row contiene id, number, face_index, base_points, point_additions, poin
 
 Fuentes actuales: coin:even, coin:odd, coin:full/straight/generala/poker y consumable:boost. La UI traduce esos IDs a nombres de monedas y muestra el aporte de cada dado. Devuelve y utiliza copias profundas para que editar un resultado no cambie los datos originales.
 
-Ejemplos comprobados: trío de seises 28 + par de doses 9 = 37; doble par 2-2-5-5 + sobrante 6 = 35; dos pares separados + ese sobrante = 30; generala servida de seises = 130, sin victoria automática.
+Ejemplos comprobados: trío de seises 28 + dos doses sueltos 4 = 32; doble par 2-2-5-5 + sobrante 6 = 35; generala servida de seises = 130, sin victoria automática.
 
 Fixtures: (2+1)×1,5 = 4,5; dos factores ×1,5 dan ×2,25; dos copias de un grupo de 100 dan 300; dos grupos de 10,25 suman 20,5 y acreditan 21. La transición real de anotación también se prueba con ese resultado fraccionario.
 

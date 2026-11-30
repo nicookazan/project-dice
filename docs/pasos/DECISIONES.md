@@ -319,3 +319,14 @@ Versión 1 · 25 de octubre de 2026. Este registro evita bloquear todo el proyec
 **Preguntas abiertas (no frenan el trabajo):** si la tienda en gris es en cada nivel o solo al empezar; si la libreta del cobro queda en blanco o desaparece; cuántos modos en gris; si se ve todo el catálogo en Colecciones.
 
 **Fuente:** [ficha en Notion](https://app.notion.com/p/422c28142b55801781bdfeb9107c8e15), [plan](https://app.notion.com/p/423c28142b558008bee4c30a69584556) y [bocetos](https://claude.ai/artifact/88nJDsVTnGX6u2urfwMGd1).
+
+## D21 — Un grupo por mano, sin repetir, y recompensa a elección (30/11/2026)
+
+Pedido del autor al probar el juego:
+
+1. Se anota **un solo grupo por mano**.
+2. Contra el mismo rival **no se anota dos veces la misma categoría** (vale también contra jefes y La Semilla).
+3. La Sonda prohíbe **el grupo más anotado en la partida** y El Chamuyero (El Vendedor Ambulante) **el segundo más anotado**. Se fijan al entrar al encuentro y se cuentan todas las anotaciones de la partida. Criterio de empate (puesto al implementar, a confirmar): gana la categoría de más valor. Si no hay primero o segundo, no se prohíbe nada.
+4. La recompensa de un rival muestra una mejora de número y un cambio de cara, ambos al azar, y se elige uno. La del jefe sigue siendo una gema.
+
+Reemplaza los poderes anteriores de esos dos jefes y los «dos pares separados». Objetivos de puntos sin recalibrar (queda para el paso 20, D11).

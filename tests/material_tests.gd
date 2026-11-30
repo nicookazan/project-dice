@@ -138,14 +138,14 @@ static func _test_grouped_materials(check: Callable) -> Dictionary:
 	check.call(Materials.steel_points(game.dice[0]) == 3 and Materials.steel_points(game.dice[1]) == 3, "steel: each grouped steel earns once, not per thrown die")
 	check.call(Materials.copper_multiplier(game.dice[2]) == 0.5 and Materials.copper_multiplier(game.dice[3]) == 0.5, "copper: each rerolled copper keeps its own half")
 	Fixture.set_results(game, [4, 4, 2, 2, 6])
-	game.form_group([2, 3])
-	var first: Dictionary = game.preview()
+	var both := func(): return Fixture.multi_score(game, game.groups + [Fixture.group([2, 3], "Par")])
+	var first: Dictionary = both.call()
 	check.call(first.rows[0].total == 19 and first.rows[1].total == 18 and first.total == 43, "materials: steel pair nineteen, copper pair eighteen and leftover six")
 	check.call(first.rows[1].multiplier_additions.size() == 2 and first.rows[1].multiplier_sum == 2, "copper: two die contributions add in one group")
 	var group_ids: Array = game.groups[0].ids.duplicate()
 	_send_and_roll(game, [4])
 	Fixture.set_results(game, [4, 4, 2, 2, 6])
-	var second: Dictionary = game.preview()
+	var second: Dictionary = both.call()
 	check.call(Materials.steel_points(game.dice[0]) == 6 and Materials.steel_points(game.dice[1]) == 6 and second.rows[0].total == 25, "steel: a locked group still gains from later rerolls")
 	check.call(Materials.copper_multiplier(game.dice[2]) == 0.5 and second.rows[1].total == 18, "copper: kept grouped copper earns no additional multiplier")
 	check.call(game.groups[0].ids == group_ids and not game.ungroup(0) and not game.move_die(0, "cup"), "materials: gaining points never changes or unlocks a fixed group")
@@ -153,8 +153,9 @@ static func _test_grouped_materials(check: Callable) -> Dictionary:
 	var before: Dictionary = game.snapshot()
 	for iteration in range(20): game.preview()
 	check.call(game.snapshot() == before, "materials: locked-group previews do not activate material powers")
+	var committed_preview: Dictionary = game.preview()
 	game.score_hand()
-	check.call(game.last_score == second and game.events[-1].payload.score == second, "materials: committed result matches preview and event")
+	check.call(game.last_score == committed_preview and game.events[-1].payload.score == committed_preview, "materials: committed result matches preview and event")
 	var history: Dictionary = game.history[0].score.duplicate(true)
 	var committed: Dictionary = game.snapshot()
 	check.call(not game.score_hand() and game.snapshot() == committed, "materials: repeated scoring does not retrigger or duplicate effects")
@@ -162,7 +163,7 @@ static func _test_grouped_materials(check: Callable) -> Dictionary:
 		"credited": game.points, "history": history}
 
 static func _test_lifetime(check: Callable) -> Dictionary:
-	var game = Game.new(13)
+	var game = Fixture.RepeatGame.new(13)
 	game.dice[0].material = "steel"
 	game.dice[1].material = "copper"
 	Upgrades.apply_global(game.global_points, 4, 3)
