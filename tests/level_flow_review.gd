@@ -7,6 +7,7 @@ var prefix := ""
 func _initialize() -> void:
 	var scene = load("res://main.tscn").instantiate()
 	scene.profiles_enabled = false
+	scene.preferences_enabled = false # F11 guarda la preferencia: que no toque las del jugador.
 	scene.campaign_mode = false
 	root.add_child(scene)
 	await process_frame

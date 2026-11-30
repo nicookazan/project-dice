@@ -157,6 +157,8 @@ func _ready() -> void:
 	if preferences_enabled:
 		preferences = preference_store.load_values()
 		preferences["drag_groups"] = false # Siempre arranca desactivada; se activa desde Opciones.
+		# Solo en el juego: las pruebas y revisiones corren con un SceneTree propio (con script) y no cambian la ventana.
+		if get_tree().get_script() == null: apply_window_mode()
 	audio = PresentationAudio.new()
 	add_child(audio)
 	var theme_value := Theme.new()
@@ -1031,13 +1033,13 @@ func show_route() -> void:
 	present_detail("Recorrido del nivel", route_text())
 
 func show_options() -> void:
-	present_detail("Opciones y controles", "F11: pantalla completa. F1: ayuda. M: recorrido. 1–5: seleccionar. G: agrupar. C: al vaso. Espacio: tirar. I: inspeccionar.")
+	present_detail("Opciones y controles", "F11 o Alt+Enter: pantalla completa. F1: ayuda. M: recorrido. 1–5: seleccionar. G: agrupar. C: al vaso. Espacio: tirar. I: inspeccionar.")
 	detail_body.hide()
 	if is_instance_valid(settings_panel):
 		detail.remove_child(settings_panel)
 		settings_panel.queue_free()
 	settings_panel = Control.new()
-	settings_panel.custom_minimum_size = Vector2(760, 529)
+	settings_panel.custom_minimum_size = Vector2(760, 569)
 	detail.add_child(settings_panel)
 	var mute := CheckButton.new()
 	mute.name = "Mute"
@@ -1074,8 +1076,8 @@ func show_options() -> void:
 	speed_control.select(preferences.speed)
 	speed_control.item_selected.connect(func(index): set_preference("speed", index))
 	settings_panel.add_child(speed_control)
-	var keys := ["reduced_motion", "reduced_flashes", "high_contrast", "drag_groups", "plays_list"]
-	var captions := ["Reducir movimiento", "Reducir destellos", "Mayor contraste en controles", "Armar grupos arrastrando", "Mostrar jugadas posibles"]
+	var keys := ["fullscreen", "reduced_motion", "reduced_flashes", "high_contrast", "drag_groups", "plays_list"]
+	var captions := ["Pantalla completa", "Reducir movimiento", "Reducir destellos", "Mayor contraste en controles", "Armar grupos arrastrando", "Mostrar jugadas posibles"]
 	for i in range(keys.size()):
 		var toggle := CheckButton.new()
 		toggle.name = keys[i]
@@ -1114,10 +1116,10 @@ func show_options() -> void:
 		detail.hide()
 		request_navigation("tutorial"))
 	settings_panel.add_child(tutorial_button)
-	label(settings_panel, "Las señales siempre incluyen texto. Ninguna opción cambia la partida.\n" + detail_text, Vector2(12, 412), 17, cream, 725)
-	var status := label(settings_panel, preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida.", Vector2(12, 499), 16, gold, 725)
+	label(settings_panel, "Las señales siempre incluyen texto. Ninguna opción cambia la partida.\n" + detail_text, Vector2(12, 452), 17, cream, 725)
+	var status := label(settings_panel, preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida.", Vector2(12, 539), 16, gold, 725)
 	status.name = "PreferenceStatus"
-	detail.popup_centered(Vector2i(820, 624))
+	detail.popup_centered(Vector2i(820, 664))
 
 func show_dice_gallery() -> void:
 	present_detail("Dados · seis caras y gemas brillantes", "Cuerpo marfil, puntos negros o gemas de colores intensos con facetas y reflejos. Esta galería no equipa piezas ni modifica la partida.")
@@ -1194,6 +1196,7 @@ func set_preference(key: String, value: Variant) -> void:
 	if not Preferences.valid(candidate): return
 	preferences = candidate
 	if key == "drag_groups": clear_picks()
+	if key == "fullscreen": apply_window_mode()
 	if preferences_enabled: preference_store.save_values(preferences)
 	if is_instance_valid(settings_panel):
 		var status = settings_panel.get_node_or_null("PreferenceStatus")
@@ -1304,15 +1307,25 @@ func offer_card_of(hovered: Control) -> Control:
 	return null
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and not confirmation.visible:
-		var current := DisplayServer.window_get_mode()
-		if current == DisplayServer.WINDOW_MODE_FULLSCREEN:
-			DisplayServer.window_set_mode(windowed_mode)
-		else:
-			windowed_mode = current
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if is_fullscreen_shortcut(event) and not confirmation.visible:
+		set_preference("fullscreen", DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN)
 		if detail.visible and detail.title == "Opciones y controles": show_options()
 		get_viewport().set_input_as_handled()
+
+## F11 o Alt+Enter alternan la pantalla completa.
+static func is_fullscreen_shortcut(event: InputEvent) -> bool:
+	if not (event is InputEventKey and event.pressed and not event.echo): return false
+	return event.keycode == KEY_F11 or (event.alt_pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER])
+
+## Pantalla completa sin bordes (no exclusiva) según la preferencia; al salir vuelve al modo de ventana anterior.
+func apply_window_mode() -> void:
+	var current := DisplayServer.window_get_mode()
+	var fullscreen := current in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if preferences.fullscreen and not fullscreen:
+		windowed_mode = current
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif not preferences.fullscreen and fullscreen:
+		DisplayServer.window_set_mode(windowed_mode)
 
 func render_entry() -> void:
 	if game.phase == "menu":

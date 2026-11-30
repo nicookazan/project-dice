@@ -1,7 +1,7 @@
 extends RefCounted
 ## Preferences are independent of the run/save format and never use gameplay RNG.
 const VERSION = 2
-const DEFAULTS = {"muted": false, "game_volume": 0.80, "music_volume": 0.40, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0}
+const DEFAULTS = {"muted": false, "game_volume": 0.80, "music_volume": 0.40, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0, "fullscreen": true}
 var path: String
 var last_error := ""
 
@@ -30,6 +30,8 @@ func load_values() -> Dictionary:
 	if data is Dictionary and not data.has("drag_groups"): data["drag_groups"] = false
 	if data is Dictionary and not data.has("plays_list"): data["plays_list"] = true
 	if data is Dictionary and not data.has("last_profile"): data["last_profile"] = 0
+	# Pantalla completa (30/11): arranca encendida también para quien ya tenía preferencias guardadas.
+	if data is Dictionary and not data.has("fullscreen"): data["fullscreen"] = true
 	if not valid(data):
 		last_error = "Preferencias inválidas; se conserva el archivo hasta elegir opciones nuevas."
 		return DEFAULTS.duplicate()
