@@ -18,7 +18,7 @@ Así `Campaign.valid_progress` y el guardado siguen siendo válidos. Está bloqu
 
 ## Inicio y navegación
 
-La aplicación abre en `menu`: Nueva partida, Opciones y Salir. Desde 15 muestra Continuar solo con un guardado válido activo, o Recuperar respaldo y continuar cuando existe respaldo válido. Opciones muestra controles y el estado de pantalla; F11 alterna pantalla completa y restaura el modo previo, sin cambiar la partida. Las preferencias duran esta sesión.
+La aplicación abre en `menu`: Nueva partida, Opciones y Salir. Desde 15 muestra Continuar solo con un guardado válido activo, o Recuperar respaldo y continuar cuando existe respaldo válido. Opciones muestra controles y el interruptor de pantalla completa; F11 o Alt+Enter la alternan y restauran el modo de ventana previo, sin cambiar la partida. La pantalla completa se guarda en las preferencias y el juego arranca así (ver PRESENTACION-Y-ACCESIBILIDAD).
 
 Nueva partida usa `begin_run()` para limpiar deuda, inventario, stickers, caras, mejoras, efectos, roturas, compras y decisiones pendientes, y entra en `level_intro`. Anuncia 40 → 70 → 110 y la generala prohibida del jefe. `begin_level()` inicia únicamente el primer encuentro. No hay tienda inicial: cuero, cinco dados base, cero monedas y $0.
 
