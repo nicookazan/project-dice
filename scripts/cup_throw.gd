@@ -18,6 +18,7 @@ const LIFTING := 9
 const POURING := 22
 const RETURNING := 10
 const SETTLING := 4
+const BOUNCE_FRAMES := 3
 const FRAMES := SHAKE + LIFTING + POURING + RETURNING + SETTLING
 const FRAME_SECONDS := 0.055
 const SHAKE_X := [0, -6, 6, -8, 8, -6, 6, -4, 4, 0]
@@ -66,6 +67,14 @@ static func mouth() -> Vector2:
 ## Cuadro en el que el dado `order` toca su lugar y queda quieto: desde ahí se puede usar.
 static func landed_frame(order: int) -> int:
 	return SHAKE + LIFTING + DELAYS[order % DELAYS.size()] + 12
+
+## Sonidos de una tirada de `count` dados, en orden: [cuadro, sonido]. El dado toca la mesa `BOUNCE_FRAMES`
+## cuadros antes de quedar quieto, y el vaso apoya en el último cuadro de la vuelta.
+static func sound_cues(count: int) -> Array:
+	var cues: Array = [[0, "mix"], [SHAKE, "throw"]]
+	for order in range(count): cues.append([landed_frame(order) - BOUNCE_FRAMES, "land"])
+	cues.append([FRAMES - SETTLING - 1, "cup"])
+	return cues
 
 ## Estado de un dado en el cuadro `f`: {visible, center, rotation_offset}. `order` es su lugar en la tirada y
 ## `landing` el centro donde termina. Antes de salir está oculto; al final queda exactamente en `landing`.

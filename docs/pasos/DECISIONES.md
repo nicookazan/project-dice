@@ -146,7 +146,9 @@ Versión 1 · 25 de octubre de 2026. Este registro evita bloquear todo el proyec
 
 **Avance de 19:** Integración técnica completada: 2017 comprobaciones, cero fallos; doce capturas por resolución a 1280×800 y 1440×900. Preferencias separadas y partidas idénticas con distintas velocidades. Bebida resuelta; revisión artística/narrativa/auditiva final pendiente.
 
-**Estado:** Parcialmente resuelta. Bebida confirmada por respuesta directa del usuario; integración técnica completada. Acabado y aprobación de arte/textos/sonido finales pendientes.
+**Decisión del usuario — 29 de noviembre de 2026 (sonido):** todo el audio de cero y solo dos volúmenes, Juego y Música. Elegidos sobre bocetos el tango «Orquesta del paño» (típica de 16 bits, un arreglo por nivel) y los sonidos «Cuero y hueso». Integrado; reemplaza al audio provisional. Visto bueno del autor el 30 de noviembre. Contrato en [audio](../AUDIO.md).
+
+**Estado:** Parcialmente resuelta. Bebida confirmada por respuesta directa del usuario; integración técnica completada. Sonido y música elegidos (29/11). Acabado y aprobación de arte y textos finales pendientes.
 
 ## D11 — Balance y duración
 

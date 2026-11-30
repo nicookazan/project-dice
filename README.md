@@ -57,7 +57,7 @@ El [guardado actual v6](docs/GUARDADO-Y-CONTINUAR.md) conserva campaña, progres
 
 **Pendiente:** catálogo/objetivos/recompensas definitivos D07, balance comercial D01/D02/D04, acabado artístico/textos/mezcla finales y validación humana. Menú, compras, reparación selectiva con deuda, guardado, campaña y presentación/audio/accesibilidad ya están conectados. Los datos provisionales no son balance final aprobado.
 
-Los valores de reventa de pasivas por $2 y consumibles por $1, y los pesos iguales entre monedas elegibles, son supuestos de la demo. Anotar con dados dentro del vaso utiliza su último resultado si no fueron relanzados. La dificultad y diversión requieren prueba del jugador. Audio original provisional integrado; aún no hay ejecutable independiente exportado.
+Los valores de reventa de pasivas por $2 y consumibles por $1, y los pesos iguales entre monedas elegibles, son supuestos de la demo. Anotar con dados dentro del vaso utiliza su último resultado si no fueron relanzados. La dificultad y diversión requieren prueba del jugador. Audio original integrado (`docs/AUDIO.md`); aún no hay ejecutable independiente exportado.
 
 ## Documentación
 

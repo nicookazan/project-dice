@@ -133,6 +133,8 @@ var throw_elapsed := 0.0
 var throw_duration := 0.85
 var throw_frame_seconds := 0.055
 var cup_throw: Control
+## Sonidos que le faltan a la tirada en pantalla: [cuadro, nombre] (CupThrow.sound_cues).
+var throw_sounds: Array = []
 ## Dados que viajan juntos mientras se arrastra una selección (la pone el dado arrastrado; ver Die.drag_group).
 var dragged_group: Array = []
 var throwing := false
@@ -507,7 +509,10 @@ func end_thief() -> void:
 	thief_pending = -1
 
 func begin_throw(ids: Array) -> void:
-	if preferences.speed == 0 or preferences.reduced_motion: return
+	audio.stop_sequence()
+	if preferences.speed == 0 or preferences.reduced_motion:
+		audio.throw_without_animation(ids.size())
+		return
 	end_cup_animation()
 	throwing = true
 	throw_elapsed = 0.0
@@ -532,6 +537,8 @@ func begin_throw(ids: Array) -> void:
 	throw_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	throw_blocker.z_index = 30
 	ui.add_child(throw_blocker)
+	# Los sonidos salen de los mismos cuadros que la animación: si se corta, se cortan.
+	throw_sounds = CupThrow.sound_cues(flying_dice.size())
 	step_throw(0.0)
 
 func step_throw(delta: float) -> void:
@@ -539,6 +546,7 @@ func step_throw(delta: float) -> void:
 	throw_elapsed += delta
 	var f := mini(int(throw_elapsed / throw_frame_seconds), CupThrow.FRAMES - 1)
 	if is_instance_valid(cup_throw): cup_throw.set_frame(f)
+	while not throw_sounds.is_empty() and throw_sounds[0][0] <= f: audio.cue(throw_sounds.pop_front()[1])
 	if throwing:
 		var last_landing := CupThrow.SHAKE + CupThrow.LIFTING
 		for flight in flying_dice:
@@ -577,6 +585,7 @@ func release_dice() -> void:
 
 ## El vaso vuelve al fondo y la animación termina.
 func end_cup_animation() -> void:
+	throw_sounds.clear()
 	if is_instance_valid(cup_throw):
 		cup_throw.queue_free()
 		cup_throw = null
@@ -1000,7 +1009,7 @@ func show_options() -> void:
 		detail.remove_child(settings_panel)
 		settings_panel.queue_free()
 	settings_panel = Control.new()
-	settings_panel.custom_minimum_size = Vector2(760, 615)
+	settings_panel.custom_minimum_size = Vector2(760, 529)
 	detail.add_child(settings_panel)
 	var mute := CheckButton.new()
 	mute.name = "Mute"
@@ -1010,28 +1019,28 @@ func show_options() -> void:
 	mute.toggled.connect(func(value): set_preference("muted", value))
 	settings_panel.add_child(mute)
 	label(settings_panel, "AUDIO", Vector2(12, 10), 22)
-	var families := ["dice", "club", "ambient", "effects"]
-	var names := ["Dados y cuero", "Club", "Ambiente", "Efectos"]
-	for i in range(4):
+	var channels := ["game", "music"]
+	var names := ["Juego", "Música"]
+	for i in range(channels.size()):
 		label(settings_panel, names[i], Vector2(12, 60 + i * 43), 19)
 		var slider := HSlider.new()
-		slider.name = families[i] + "Volume"
+		slider.name = channels[i] + "Volume"
 		slider.position = Vector2(245, 60 + i * 43)
 		slider.size = Vector2(350, 28)
 		slider.min_value = 0
 		slider.max_value = 100
 		slider.step = 1
-		slider.value = preferences[families[i] + "_volume"] * 100
+		slider.value = preferences[channels[i] + "_volume"] * 100
 		var amount := label(settings_panel, "%d%%" % slider.value, Vector2(620, 61 + i * 43), 19)
-		var key: String = families[i] + "_volume"
+		var key: String = channels[i] + "_volume"
 		slider.value_changed.connect(func(value):
 			amount.text = "%d%%" % value
 			set_preference(key, value / 100.0))
 		settings_panel.add_child(slider)
-	label(settings_panel, "PRESENTACIÓN", Vector2(12, 245), 22)
+	label(settings_panel, "PRESENTACIÓN", Vector2(12, 159), 22)
 	var speed_control := OptionButton.new()
 	speed_control.name = "AnimationSpeed"
-	speed_control.position = Vector2(310, 240)
+	speed_control.position = Vector2(310, 154)
 	speed_control.size = Vector2(310, 38)
 	for caption in ["Sin animación", "Velocidad normal", "Velocidad rápida"]: speed_control.add_item(caption)
 	speed_control.select(preferences.speed)
@@ -1043,27 +1052,27 @@ func show_options() -> void:
 		var toggle := CheckButton.new()
 		toggle.name = keys[i]
 		toggle.text = captions[i]
-		toggle.position = Vector2(12, 287 + i * 40)
+		toggle.position = Vector2(12, 201 + i * 40)
 		toggle.button_pressed = preferences[keys[i]]
 		var key: String = keys[i]
 		toggle.toggled.connect(func(value): set_preference(key, value))
 		settings_panel.add_child(toggle)
 	var preview := Button.new()
-	preview.text = "Probar dados"
-	preview.position = Vector2(440, 310)
+	preview.text = "Probar sonidos"
+	preview.position = Vector2(440, 224)
 	preview.size = Vector2(230, 45)
-	preview.pressed.connect(func(): audio.cue("roll"))
+	preview.pressed.connect(func(): audio.preview_throw())
 	settings_panel.add_child(preview)
 	var faces_button := Button.new()
 	faces_button.text = "Ver diseños de dados"
-	faces_button.position = Vector2(440, 365)
+	faces_button.position = Vector2(440, 279)
 	faces_button.size = Vector2(230, 40)
 	faces_button.pressed.connect(show_dice_gallery)
 	settings_panel.add_child(faces_button)
 	var profiles_button := Button.new()
 	profiles_button.name = "Profiles"
 	profiles_button.text = "Progreso guardado"
-	profiles_button.position = Vector2(440, 415)
+	profiles_button.position = Vector2(440, 329)
 	profiles_button.size = Vector2(230, 40)
 	profiles_button.pressed.connect(show_profiles)
 	settings_panel.add_child(profiles_button)
@@ -1071,16 +1080,16 @@ func show_options() -> void:
 	var tutorial_button := Button.new()
 	tutorial_button.name = "PlayTutorial"
 	tutorial_button.text = "Jugar el tutorial"
-	tutorial_button.position = Vector2(440, 457)
+	tutorial_button.position = Vector2(440, 371)
 	tutorial_button.size = Vector2(230, 36)
 	tutorial_button.pressed.connect(func():
 		detail.hide()
 		request_navigation("tutorial"))
 	settings_panel.add_child(tutorial_button)
-	label(settings_panel, "Las señales siempre incluyen texto. Ninguna opción cambia la partida.\n" + detail_text, Vector2(12, 498), 17, cream, 725)
-	var status := label(settings_panel, preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida.", Vector2(12, 585), 16, gold, 725)
+	label(settings_panel, "Las señales siempre incluyen texto. Ninguna opción cambia la partida.\n" + detail_text, Vector2(12, 412), 17, cream, 725)
+	var status := label(settings_panel, preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida.", Vector2(12, 499), 16, gold, 725)
 	status.name = "PreferenceStatus"
-	detail.popup_centered(Vector2i(820, 710))
+	detail.popup_centered(Vector2i(820, 624))
 
 func show_dice_gallery() -> void:
 	present_detail("Dados · seis caras y gemas brillantes", "Cuerpo marfil, puntos negros o gemas de colores intensos con facetas y reflejos. Esta galería no equipa piezas ni modifica la partida.")
@@ -1330,9 +1339,10 @@ func render() -> void:
 	background.quiet = game.phase == "menu" or game.in_lobby()
 	if is_instance_valid(background): background.configure(profile, preferences)
 	_update_finale(profile)
-	if is_instance_valid(audio): audio.configure(preferences, profile.environment)
+	if is_instance_valid(audio): audio.configure(preferences, Presentation.music_for(profile))
 	var cue: Dictionary = presentation.observe(game)
-	if not cue.is_empty(): signal_action(cue.sound, cue.text)
+	# La tirada no suena acá: sus sonidos siguen a la animación del vaso (begin_throw).
+	if not cue.is_empty() and cue.sound != "roll": signal_action(cue.sound, cue.text)
 	if is_instance_valid(ui):
 		remove_child(ui)
 		ui.queue_free()

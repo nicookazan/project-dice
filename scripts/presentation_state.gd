@@ -1,6 +1,8 @@
 extends RefCounted
 ## Pure descriptions plus a presentation-only observer. No mutation of game data.
 const LINES = {"dia": "¿Una mano más? El mate todavía está caliente.", "tarde": "La mesa es la misma. Las miradas, no tanto.", "noche": "Afuera ya cerraron. Acá todavía se juega.", "cierre": "Taparon las ventanas. Nadie se levantó.", "espacio": "El club sigue acá. El barrio quedó lejos.", "agujero_negro": "No mires afuera. Terminá de contar.", "cielo": "Llegaste. Ahora anotá sin bajar la mirada."}
+## Categorías que suenan como jugada fuerte al anotar («anotar grande»).
+const BIG_CATEGORIES = ["Póker", "Generala"]
 var observed: Dictionary = {}
 
 static func profile(game) -> Dictionary:
@@ -9,6 +11,13 @@ static func profile(game) -> Dictionary:
 	var dialogue: String = LINES.get(game.environment_id(), LINES.dia)
 	if game.is_boss() and actor != "god": dialogue = "El jefe marca la condición: " + game.boss_rule.name + "."
 	return {"environment": game.environment_id(), "actor": actor, "finale": finale_stage(game), "seed": game.run_seed, "guardian_id": game.selected_bosses.get(str(game.level_index), "") if not game.campaign.is_empty() else "", "rule_target": game.boss_rule.target, "boss_id": game.boss_rule.get("id", ""), "thermos_stolen": game.thermos_stolen(), "level": game.level_index, "dialogue": dialogue, "beverage": "mate"}
+
+## Música del momento: la del ambiente, o la de La Semilla desde que arranca su encuentro hasta el final.
+static func music_for(profile_data: Dictionary) -> String:
+	return "semilla" if profile_data.finale in ["matrix", "ending"] else profile_data.environment
+
+static func big_score(score: Dictionary) -> bool:
+	return score.get("rows", []).any(func(row): return row.get("category", "") in BIG_CATEGORIES)
 
 ## Etapa del final de La Semilla: «matrix» durante su encuentro; «beaten» desde que se vence al guardián hasta que se deja
 ## la mano con el maletín (el guardián sigue vivo y el bar intacto); "" en cualquier otro momento.
@@ -25,7 +34,7 @@ func observe(game) -> Dictionary:
 		if now.level != observed.level: cue = {"sound": "level", "text": "Nuevo nivel · jefe anunciado"}
 		elif now.rival == observed.rival:
 			if now.rolls > observed.rolls: cue = {"sound": "roll", "text": "Tirada resuelta · elegí tus grupos"}
-			elif now.phase in ["hand_result", "lost"] and observed.phase == "play": cue = {"sound": "break" if now.broken > observed.broken else "score", "text": "Mano anotada" + (" · carcasa resquebrajada (R)" if now.broken > observed.broken else " · lapicera azul")}
+			elif now.phase in ["hand_result", "lost"] and observed.phase == "play": cue = {"sound": "break" if now.broken > observed.broken else "score_big" if big_score(game.last_score) else "score", "text": "Mano anotada" + (" · carcasa resquebrajada (R)" if now.broken > observed.broken else " · lapicera azul")}
 			elif now.receipts > observed.receipts: cue = {"sound": "buy", "text": "Compra aplicada · pago único"}
 			elif now.repair == "repaired" and observed.repair == "pending": cue = {"sound": "repair", "text": "Reparación aplicada"}
 			elif now.groups > observed.groups: cue = {"sound": "move", "text": "Grupo formado · editable hasta relanzar"}

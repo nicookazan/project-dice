@@ -24,11 +24,12 @@ Si cambia el alcance de una ficha, actualizar ficha local **y** avisar al usuari
 
 ## Estado (al 2026-10-31)
 
-Pasos 00–18 completos en alcance técnico; 19 (presentación/arte) reabierto para pase artístico; **20 (balance, pruebas finales, ejecutable Windows) listo para empezar**. Pendientes que no se deben dar por resueltos: D01/D02/D04 (datos comerciales), D07 (catálogo de jefes/objetivos), D10 (arte/texto/sonido finales), D11 (balance/duración), sesión humana de juego. Los datos de campaña son **provisionales** y deben verse como tales. Suite reciente: ~2195 comprobaciones, cero fallos (verificar corriendo, no confiar en el número).
+Pasos 00–18 completos en alcance técnico; 19 (presentación/arte) reabierto para pase artístico; **20 (balance, pruebas finales, ejecutable Windows) listo para empezar**. Pendientes que no se deben dar por resueltos: D01/D02/D04 (datos comerciales), D07 (catálogo de jefes/objetivos), D10 (arte/texto finales; sonido y música aprobados el 30/11, ver `docs/AUDIO.md`), D11 (balance/duración), sesión humana de juego. Los datos de campaña son **provisionales** y deben verse como tales. Suite reciente: ~2195 comprobaciones, cero fallos (verificar corriendo, no confiar en el número).
 
 ## Estructura
 
 - `scripts/rules.gd` reglas puras (categorías, puntuación, economía); `game.gd` estado y transiciones; `main.gd` UI/mesa/tienda (~1600 líneas); `campaign.gd`, `boss_rules.gd`, `shop.gd`, `purchases.gd`, `stickers.gd`, `coins.gd`, `gems.gd`, `materials.gd`, `elements.gd`, `number_upgrades.gd`, `dice_state.gd`, `save_*.gd`, `presentation_*.gd`.
+- Audio (`assets/audio/`) generado por código con `py -3.13 tools/audio/exportar_audio.py`; contrato en `docs/AUDIO.md`. Dos canales: juego y música.
 - `tests/run_tests.gd` agrega las suites `*_tests.gd`; `tests/*_review.gd` generan capturas (requieren GPU, **sin** `--headless`) en `test-results/` (ignorado por Git).
 - `assets/art/` arte y prompts de procedencia; `ART-PROMPTS.md` índice. Plan de renovación del pixel art: `docs/PLAN-ARTE-PIXEL.md`; el arte nuevo (`assets/art/pixel-v3/`) se genera por código en `tools/art/` (scripts de Godot; los de la tienda y el salón son Python 3.13 con Pillow, numpy y scipy) y los dados (`PROTEGIDOS.sha256`) no se tocan. Al pasar arte existente se respeta su dibujo (se limpia, no se rediseña) y el autor aprueba bocetos antes de integrar.
 

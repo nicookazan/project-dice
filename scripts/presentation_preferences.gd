@@ -1,6 +1,7 @@
 extends RefCounted
 ## Preferences are independent of the run/save format and never use gameplay RNG.
-const DEFAULTS = {"muted": false, "dice_volume": 0.65, "club_volume": 0.20, "ambient_volume": 0.25, "effects_volume": 0.50, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0}
+const VERSION = 2
+const DEFAULTS = {"muted": false, "game_volume": 0.80, "music_volume": 0.40, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0}
 var path: String
 var last_error := ""
 
@@ -12,7 +13,7 @@ static func valid(data: Variant) -> bool:
 	for key in DEFAULTS:
 		if not data.has(key): return false
 		if DEFAULTS[key] is bool and not data[key] is bool: return false
-	for key in ["dice_volume", "club_volume", "ambient_volume", "effects_volume"]:
+	for key in ["game_volume", "music_volume"]:
 		if not (data[key] is float or data[key] is int) or not is_finite(float(data[key])) or data[key] < 0 or data[key] > 1: return false
 	# last_profile: última partida guardada usada (0 = ninguna todavía, 1–3 = ranura).
 	return data.speed is int and data.speed in [0, 1, 2] and data.last_profile is int and data.last_profile >= 0 and data.last_profile <= 3
@@ -20,10 +21,12 @@ static func valid(data: Variant) -> bool:
 func load_values() -> Dictionary:
 	var config := ConfigFile.new()
 	if not FileAccess.file_exists(path): return DEFAULTS.duplicate()
-	if config.load(path) != OK or config.get_value("presentation", "version", 0) != 1:
+	var version: Variant = config.get_value("presentation", "version", 0) if config.load(path) == OK else 0
+	if not version is int or version < 1 or version > VERSION:
 		last_error = "No se pudieron leer las preferencias; se conservó el archivo y se usan valores iniciales."
 		return DEFAULTS.duplicate()
 	var data = config.get_value("presentation", "values", {})
+	if data is Dictionary and version == 1 and data.has("dice_volume"): data = _two_channels(data)
 	if data is Dictionary and not data.has("drag_groups"): data["drag_groups"] = false
 	if data is Dictionary and not data.has("plays_list"): data["plays_list"] = true
 	if data is Dictionary and not data.has("last_profile"): data["last_profile"] = 0
@@ -33,13 +36,28 @@ func load_values() -> Dictionary:
 	last_error = ""
 	return data.duplicate()
 
+## Versión 1: cuatro volúmenes (dados, club, ambiente, efectos). Pasan a «juego» (el mayor de dados y efectos) y
+## «música», que queda en silencio solo si el club y el ambiente estaban los dos en cero. El resto no cambia y el
+## archivo se reescribe recién al elegir opciones nuevas. Un volumen inválido deja el archivo como inválido.
+static func _two_channels(data: Dictionary) -> Variant:
+	var values := data.duplicate()
+	var old := {}
+	for key in ["dice_volume", "club_volume", "ambient_volume", "effects_volume"]:
+		var value: Variant = values.get(key)
+		if not (value is float or value is int) or not is_finite(float(value)) or value < 0 or value > 1: return null
+		old[key] = float(value)
+		values.erase(key)
+	values["game_volume"] = maxf(old.dice_volume, old.effects_volume)
+	values["music_volume"] = 0.0 if old.club_volume == 0 and old.ambient_volume == 0 else DEFAULTS.music_volume
+	return values
+
 func save_values(data: Dictionary) -> bool:
 	if not valid(data): return false
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		last_error = "No se pudieron guardar las opciones; siguen aplicadas durante esta sesión."
 		return false
 	var config := ConfigFile.new()
-	config.set_value("presentation", "version", 1)
+	config.set_value("presentation", "version", VERSION)
 	config.set_value("presentation", "values", data)
 	if config.save(path + ".tmp") != OK or DirAccess.rename_absolute(path + ".tmp", path) != OK:
 		last_error = "No se pudieron guardar las opciones; siguen aplicadas durante esta sesión."
