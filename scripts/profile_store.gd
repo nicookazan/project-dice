@@ -1,12 +1,15 @@
 extends RefCounted
-## Partidas guardadas: tres ranuras de metaprogreso (docs/PARTIDAS-GUARDADAS.md). Guardan estadísticas, logros y monedas
-## desbloqueadas; nunca una jugada en curso. Mismo criterio que antes: un archivo inválido jamás se sobrescribe.
+## Partidas guardadas: tres ranuras de metaprogreso (docs/PARTIDAS-GUARDADAS.md). Guardan estadísticas, logros, jefes
+## vencidos y monedas desbloqueadas; nunca una jugada en curso. Un archivo inválido jamás se sobrescribe.
+## Versión 2 (tema 4, 30/11/2026): `bosses_defeated`, `unseen` y `unlock_all`. Un archivo de la versión 1 se lee y se
+## convierte (conserva estadísticas y el logro del tutorial; arranca con el set básico) y se reescribe en v2 al guardar.
 const Achievements = preload("res://scripts/achievements.gd")
 const Coins = preload("res://scripts/coins.gd")
 const FORMAT := "dios-no-juega-partida-guardada"
-const VERSION := 1
+const VERSION := 2
+const KEYS_V1 := ["plays", "wins", "best_level", "achievements", "unlocked_coins"]
 const SLOTS := 3
-const KEYS := ["plays", "wins", "best_level", "achievements", "unlocked_coins"]
+const KEYS := ["plays", "wins", "best_level", "achievements", "unlocked_coins", "bosses_defeated", "unseen", "unlock_all"]
 ## Opcional (no cambia la versión): ya se vio entero el final de La Semilla, así que se puede omitir la animación.
 const SEED_FINALE_KEY := "seed_finale_seen"
 var directory: String
@@ -16,7 +19,7 @@ func _init(dir: String = "user://partidas") -> void:
 	directory = ProjectSettings.globalize_path(dir)
 
 static func empty_data() -> Dictionary:
-	return {"plays": 0, "wins": 0, "best_level": 0, "achievements": [], "unlocked_coins": []}
+	return {"plays": 0, "wins": 0, "best_level": 0, "achievements": [], "unlocked_coins": [], "bosses_defeated": [], "unseen": [], "unlock_all": false}
 
 static func valid_data(data: Variant) -> bool:
 	if not data is Dictionary: return false
@@ -27,14 +30,38 @@ static func valid_data(data: Variant) -> bool:
 	for key in ["plays", "wins", "best_level"]:
 		if not data[key] is int or data[key] < 0 or data[key] > 1000000: return false
 	if data.wins > data.plays or data.best_level > 7: return false
-	for key in ["achievements", "unlocked_coins"]:
+	if not data.unlock_all is bool: return false
+	for key in ["achievements", "unlocked_coins", "bosses_defeated", "unseen"]:
 		if not data[key] is Array: return false
 		var seen: Array = []
 		for id in data[key]:
 			if not id is String or id in seen: return false
 			seen.append(id)
 	if not data.achievements.all(func(id): return Achievements.defined(id)): return false
+	if not data.unseen.all(func(id): return id in data.achievements): return false
+	var bosses := Achievements.all_boss_ids()
+	if not data.bosses_defeated.all(func(id): return id in bosses): return false
 	return data.unlocked_coins.all(func(id): return Coins.locked(id))
+
+## Lo que desbloquea una partida: todo lo bloqueado si se eligió «Desbloquear todo»; si no, lo de sus logros.
+static func unlocked_of(data: Dictionary) -> Array:
+	return Coins.LOCKED.duplicate() if data.get("unlock_all", false) else Achievements.unlocked_coins(data.achievements)
+
+## Convierte los datos de la versión 1: conserva jugadas, victorias, nivel más alto, el final visto y los logros que
+## siguen existiendo (el del tutorial); arranca con el set básico (legendarias e icónicas bloqueadas, sin jefes vencidos).
+static func migrate_v1(old: Dictionary) -> Variant:
+	var optional := 1 if old.has(SEED_FINALE_KEY) else 0
+	if old.size() != KEYS_V1.size() + optional: return null
+	for key in KEYS_V1:
+		if not old.has(key): return null
+	if not old.achievements is Array: return null
+	var data := empty_data()
+	for key in ["plays", "wins", "best_level"]: data[key] = old[key]
+	if optional == 1: data[SEED_FINALE_KEY] = old[SEED_FINALE_KEY]
+	for id in old.achievements:
+		if id is String and Achievements.defined(id) and id not in data.achievements: data.achievements.append(id)
+	data.unlocked_coins = unlocked_of(data)
+	return data
 
 func path_of(slot: int) -> String:
 	return directory.path_join("partida-guardada-%d.json" % slot)
@@ -61,7 +88,8 @@ func read(slot: int) -> Dictionary:
 	if parser.parse(file.get_as_text()) != OK or not parser.data is Dictionary: return error("invalid", "El progreso guardado está dañado. Se conserva el archivo.")
 	var envelope: Dictionary = parser.data
 	if envelope.get("format") != FORMAT: return error("invalid", "Formato desconocido. Se conserva el archivo.")
-	if envelope.get("version") != VERSION: return error("version", "El progreso guardado es de otra versión. Se conserva el archivo.")
+	var version = envelope.get("version")
+	if version != VERSION and version != 1: return error("version", "El progreso guardado es de otra versión. Se conserva el archivo.")
 	if not envelope.get("data") is String or not envelope.get("sha256") is String or envelope.data.sha256_text() != envelope.sha256: return error("checksum", "El progreso guardado está dañado. Se conserva el archivo.")
 	var body := JSON.new()
 	if body.parse(envelope.data) != OK or not body.data is Dictionary: return error("invalid", "El progreso guardado está dañado. Se conserva el archivo.")
@@ -70,8 +98,12 @@ func read(slot: int) -> Dictionary:
 		var value = body.data[key]
 		# JSON devuelve números como float: los contadores vuelven a ser enteros.
 		data[key] = int(value) if value is float and key in ["plays", "wins", "best_level"] and value == floor(value) else value
+	if version == 1:
+		var migrated = migrate_v1(data)
+		if migrated == null: return error("state", "El progreso guardado tiene datos inválidos. Se conserva el archivo.")
+		data = migrated
 	if not valid_data(data): return error("state", "El progreso guardado tiene datos inválidos. Se conserva el archivo.")
-	return {"ok": true, "exists": true, "data": data}
+	return {"ok": true, "exists": true, "data": data, "migrated": version == 1}
 
 func slots() -> Array:
 	var result: Array = []
@@ -125,13 +157,72 @@ func record_run(slot: int, run: Dictionary) -> Dictionary:
 	var found := read(slot)
 	if not found.ok: return found
 	var data: Dictionary = found.data.duplicate(true)
-	if run.get("tutorial", false):
-		if "tutorial_completed" not in data.achievements: data.achievements.append("tutorial_completed")
-	else:
+	if not run.get("tutorial", false):
 		data.plays += 1
 		if run.get("won", false): data.wins += 1
 		data.best_level = maxi(data.best_level, clampi(int(run.get("level", 0)), 0, 7))
-	data.unlocked_coins = Achievements.unlocked_coins(data.achievements)
+	# El tutorial anuncia su logro en su propia ventana: no se repite en el aviso del menú.
+	_add_achievements(data, ["tutorial_completed"] if run.get("tutorial", false) else [], false)
+	return _write(slot, data)
+
+## Suma logros nuevos (los que no tenía) a `data`, los deja para el aviso del menú y recalcula lo desbloqueado.
+## Devuelve los ids que entraron. Una partida con «Desbloquear todo» no suma logros.
+static func _add_achievements(data: Dictionary, ids: Array, notify := true) -> Array:
+	var added: Array = []
+	if not data.unlock_all:
+		for id in ids:
+			if Achievements.defined(id) and id not in data.achievements:
+				data.achievements.append(id)
+				added.append(id)
+	for id in added:
+		if notify and id not in data.unseen: data.unseen.append(id)
+	data.unlocked_coins = unlocked_of(data)
+	return added
+
+## Registra hechos de una jugada en curso (ver Game.progress_facts) en el momento en que pasan: jefes vencidos y logros.
+## `facts`: [{"kind": "level"|"boss"|"seed"|"hand", ...}]. Devuelve {"ok", "added": [ids]}. Si nada cambia no escribe.
+## Una partida con «Desbloquear todo» no suma nada.
+func record_progress(slot: int, facts: Array) -> Dictionary:
+	if not valid_slot(slot): return error("slot", "Ranura inexistente.")
+	var found := read(slot)
+	if not found.ok: return found
+	var data: Dictionary = found.data.duplicate(true)
+	if data.unlock_all: return {"ok": true, "added": []}
+	var earned: Array = []
+	var changed := false
+	for fact in facts:
+		if not fact is Dictionary: continue
+		if fact.get("kind") == "boss" and fact.get("id", "") in Achievements.all_boss_ids() and fact.id not in data.bosses_defeated:
+			data.bosses_defeated.append(fact.id)
+			changed = true
+		for id in Achievements.earned_by(fact, data.bosses_defeated):
+			if id not in earned: earned.append(id)
+	var added := _add_achievements(data, earned)
+	if added.is_empty() and not changed and not found.get("migrated", false): return {"ok": true, "added": []}
+	var written := _write(slot, data)
+	if not written.ok: return written
+	return {"ok": true, "added": added, "data": data}
+
+## «Desbloquear todo» (irreversible, por partida guardada): todo lo bloqueado entra al pozo de la tienda y la partida
+## deja de sumar logros y jefes vencidos. Solo se vuelve atrás borrando la partida.
+func unlock_everything(slot: int) -> Dictionary:
+	if not valid_slot(slot): return error("slot", "Ranura inexistente.")
+	var found := read(slot)
+	if not found.ok: return found
+	var data: Dictionary = found.data.duplicate(true) if found.exists else empty_data()
+	data.unlock_all = true
+	data.unseen = []
+	data.unlocked_coins = unlocked_of(data)
+	return _write(slot, data)
+
+## Vacía el aviso del menú inicial (ya se mostró lo desbloqueado).
+func mark_seen(slot: int) -> Dictionary:
+	if not valid_slot(slot): return error("slot", "Ranura inexistente.")
+	var found := read(slot)
+	if not found.ok or not found.exists: return found
+	if found.data.unseen.is_empty() and not found.get("migrated", false): return {"ok": true, "data": found.data}
+	var data: Dictionary = found.data.duplicate(true)
+	data.unseen = []
 	return _write(slot, data)
 
 ## Marca que ya se vio entero el final de La Semilla. Si la ranura está dañada no se toca.
@@ -146,6 +237,7 @@ func mark_seed_finale_seen(slot: int) -> Dictionary:
 
 ## Resumen en texto de una ranura para la interfaz.
 static func summary(data: Dictionary) -> String:
-	var names: Array = data.achievements.map(func(id): return Achievements.name_of(id))
-	return "Partidas: %d · Ganadas: %d · Nivel más alto: %s\nLogros: %s\nMedallas y monedas: %d · Desbloqueadas: %d" % [
-		data.plays, data.wins, str(data.best_level) if data.best_level > 0 else "—", ", ".join(names) if not names.is_empty() else "ninguno", Coins.catalog().size(), Coins.catalog().size() - Coins.LOCKED.size() + data.unlocked_coins.size()]
+	var unlocked := "todo desbloqueado" if data.get("unlock_all", false) else "%d / %d desbloqueadas" % [Coins.catalog().size() - Coins.LOCKED.size() + data.unlocked_coins.size(), Coins.catalog().size()]
+	return "Partidas: %d · Ganadas: %d · Nivel más alto: %s\nLogros: %d / %d · Jefes vencidos: %d / %d\nMedallas y monedas: %s" % [
+		data.plays, data.wins, str(data.best_level) if data.best_level > 0 else "—", data.achievements.size(), Achievements.DATA.size(),
+		data.bosses_defeated.size(), Achievements.all_boss_ids().size(), unlocked]

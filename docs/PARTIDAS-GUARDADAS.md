@@ -29,7 +29,7 @@ Contrato del 17/11/2026 (ficha [TU-tutorial](pasos/TU-tutorial.md), fases TU1–
 
 - **Pantalla inicial** (`Main.render_menu`): menú a la izquierda (Nueva jugada, Nueva jugada debug —solo si `OS.has_feature("debug")`, no llega al ejecutable final—, Opciones, Salir del juego con confirmación). No hay «Continuar». A la derecha, el bar con el mate, la bandera, los sifones y la mano de Dios (`BarProps`, las interacciones de siempre, sin inventar nuevas). Los botones toman el foco: se navega con el teclado.
 - **Nueva jugada** pregunta «¿Querés jugar el tutorial?» en cada jugada nueva (Sí → tutorial, No → campaña). Si hay una jugada en curso, pide confirmación antes porque se pierde.
-- **Menú de la jugada**: «Seguir jugando», «Recorrido · M», «Opciones», «Ir a otro nivel» (solo campaña) y **«Abandonar jugada»** (aviso: se pierde y no cuenta). Ya no existe «Guardar y salir» ni «Guardar y volver al menú».
+- **Menú de la jugada**: «Seguir jugando», «Recorrido · M», «Opciones», «Ir a otro nivel» (solo en la jugada debug de la campaña, desde el 30/11/2026) y **«Abandonar jugada»** (aviso: se pierde y no cuenta). Ya no existe «Guardar y salir» ni «Guardar y volver al menú».
 - **Opciones → «Partidas guardadas»**: las tres ranuras con jugadas, ganadas, nivel más alto, logros, monedas totales y desbloqueadas. «Cargar» (o «Crear y cargar» si está vacía) deja esa partida en uso y arranca una jugada nueva con la pregunta del tutorial; con una jugada en curso avisa que se pierde. «Borrar» pide dos confirmaciones: «¿Seguro que querés borrar esta partida?» y «¿Estás muy, muy seguro?». Cancelar vuelve al panel.
 - Al abrir el juego **siempre está cargada la última partida usada** (la primera existente si la guardada ya no existe).
 
@@ -57,3 +57,11 @@ Clave opcional `seed_finale_seen` (sí/no): se escribe al ver entero el final de
 `save_migrations.gd: one_group_v13` (D21, 30/11/2026): agrega `category_counts` a partir del encuentro guardado y vacía la memoria vieja de El Chamuyero. Las reglas de un grupo y sin repetir solo se validan con la mano en juego.
 
 `save_migrations.gd: skip_v14` (D22, 30/11/2026): agrega `skipped_encounters`, `shop_closed` y `pending_perk` vacíos y recalcula las ranuras (la de un uso pasa a dos).
+
+## Versión 2 (tema 4, 30/11/2026)
+
+Ver [LOGROS-Y-DESBLOQUEOS](LOGROS-Y-DESBLOQUEOS.md). `VERSION = 2`; el contenido suma `bosses_defeated` (ids de jefes del catálogo vencidos, sumando jugadas), `unseen` (logros todavía no mostrados en el aviso del menú; solo ids que ya están en `achievements`) y `unlock_all` (sí/no, «Desbloquear todo»). `unlocked_coins` se recalcula siempre desde los logros (o es todo `Coins.LOCKED` con `unlock_all`).
+
+- **Migración v1**: un archivo v1 válido se lee y se convierte en memoria (`ProfileStore.migrate_v1`): conserva jugadas, victorias, nivel más alto, el final de La Semilla visto y el logro del tutorial; arranca con el set básico (legendarias e icónicas bloqueadas, sin jefes vencidos, por decisión del autor). Leer no reescribe el archivo; la próxima escritura lo deja en v2. Un v1 con datos raros es inválido y se conserva como siempre.
+- **Escritura fuera del final de la jugada**: `record_progress` escribe en el momento en que se vence a un jefe o se consigue un logro (no escribe si nada cambió); `mark_seen` al cerrar el aviso; `unlock_everything` con «Desbloquear todo». Ninguna toca un archivo inválido.
+- El resumen de la ranura muestra logros (N / 30), jefes vencidos (N / 21) y medallas desbloqueadas, o «todo desbloqueado».

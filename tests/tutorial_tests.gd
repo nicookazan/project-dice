@@ -42,10 +42,11 @@ static func _test_profile_store(folder: String, check: Callable) -> void:
 	check.call(after.plays == before.plays and after.wins == before.wins and after.achievements == ["tutorial_completed"] and after.unlocked_coins == ["vendor_gift"], "Partidas: el tutorial da el logro y desbloquea la moneda sin sumar jugadas ni victorias")
 	store.record_run(1, {"tutorial": true})
 	check.call(store.read(1).data.achievements == ["tutorial_completed"], "Partidas: repetir el tutorial no duplica el logro")
+	check.call(store.read(1).data.unseen.is_empty(), "Partidas: el logro del tutorial no se repite en el aviso del menú (ya tiene su ventana)")
 	# Ranuras independientes.
 	store.create(2)
 	check.call(store.read(2).data == ProfileStore.empty_data() and not store.read(2).data.unlocked_coins.has("vendor_gift"), "Partidas: cada ranura tiene su propio progreso")
-	check.call("Partidas: 3" in ProfileStore.summary(store.read(1).data) and "Tutorial completado" in ProfileStore.summary(store.read(1).data), "Partidas: el resumen muestra jugadas y logros")
+	check.call("Partidas: 3" in ProfileStore.summary(store.read(1).data) and "Logros: 1 / %d" % Achievements.DATA.size() in ProfileStore.summary(store.read(1).data), "Partidas: el resumen muestra jugadas y logros")
 	# Archivo dañado: se conserva sin cambios.
 	var path: String = store.path_of(3)
 	var file := FileAccess.open(path, FileAccess.WRITE)

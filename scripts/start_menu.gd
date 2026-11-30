@@ -9,6 +9,10 @@ const Stickers = preload("res://scripts/stickers.gd")
 const StickerBook = preload("res://scripts/sticker_book.gd")
 const ItemTooltip = preload("res://scripts/item_tooltip.gd")
 const CoinShelf = preload("res://scripts/coin_shelf.gd")
+const AchievementShelf = preload("res://scripts/achievement_shelf.gd")
+const AchievementArt = preload("res://scripts/achievement_art.gd")
+const Achievements = preload("res://scripts/achievements.gd")
+const CoinArt = preload("res://scripts/coin_art.gd")
 const ValidationProfile = preload("res://scripts/validation_profile.gd")
 
 ## Paños de la mesa (coordenadas lógicas 1440 × 900), dentro del borde dorado. El izquierdo tiene el costado inclinado.
@@ -69,6 +73,8 @@ static func build(host) -> void:
 		var note: Label = host.label(menu, host.profile_message, Vector2(PANO1.position.x, 664), 15, host.gold, 740)
 		note.name = "ProfileMessage"
 	_mate(host)
+	var unseen: Array = host.unseen_unlocks()
+	if not unseen.is_empty(): unlock_notice(host, unseen)
 
 ## Textos y botones pixelados, como en la tienda: la letra de la interfaz pixel (sin suavizado) y los marcos con
 ## filtro «nearest». Se aplica a un contenedor y lo heredan todos sus hijos.
@@ -122,11 +128,12 @@ static func _collections(host, menu: Control) -> void:
 		["CollectionDice", "Dados y gemas", host.show_dice_gallery],
 		["CollectionComponents", "Materiales y elementos", host.show_component_gallery],
 		["CollectionStickers", "Stickers", func(): open_stickers(host)],
-		["CollectionCoins", "Medallas y monedas", func(): open_coins(host)]]
+		["CollectionCoins", "Medallas y monedas", func(): open_coins(host)],
+		["CollectionAchievements", "Logros", func(): open_achievements(host)]]
 	var first: Button
 	for index in sections.size():
 		var section: Array = sections[index]
-		var item: Button = host.button(menu, section[1], pano2_row(at.y - 4 + index * 52, at.w, 44), section[2])
+		var item: Button = host.button(menu, section[1], pano2_row(at.y - 6 + index * 43, at.w, 38), section[2])
 		item.name = section[0]
 		if index == 0: first = item
 	_back(host, menu, "")
@@ -147,8 +154,71 @@ static func open_coins(host) -> Control:
 	var existing = host.ui.find_child("CoinShelf", false, false)
 	if existing != null: return existing
 	var shelf := CoinShelf.new()
+	var profile: Dictionary = host.profile_view()
+	shelf.unlocked = profile.unlocked_coins.duplicate()
+	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
 	host.ui.add_child(shelf)
 	return shelf
+
+## Logros: la vitrina, con lo conseguido en la partida guardada en uso.
+static func open_achievements(host) -> Control:
+	var existing = host.ui.find_child("AchievementShelf", false, false)
+	if existing != null: return existing
+	var shelf := AchievementShelf.new()
+	var profile: Dictionary = host.profile_view()
+	shelf.earned = profile.achievements.duplicate()
+	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
+	shelf.unlocked = profile.unlocked_coins.duplicate()
+	shelf.all_unlocked = profile.unlock_all
+	host.ui.add_child(shelf)
+	return shelf
+
+## Aviso al volver al menú inicial (tema 4): lo desbloqueado desde la última vez, con el ícono del logro y la medalla
+## que suma a la tienda. «Seguir» lo da por visto. Si hay muchos, se muestran los primeros y cuántos más hay.
+const NOTICE_ROWS := 5
+static func unlock_notice(host, unseen: Array) -> Control:
+	var veil := Control.new()
+	veil.name = "UnlockNotice"
+	veil.size = Vector2(1440, 900)
+	veil.z_index = 125
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	pixelate(host, veil)
+	host.ui.add_child(veil)
+	var shade := ColorRect.new()
+	shade.color = Color(0.04, 0.06, 0.07, 0.78)
+	shade.size = veil.size
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	veil.add_child(shade)
+	var shown: Array = unseen.slice(0, NOTICE_ROWS)
+	var height := 170.0 + shown.size() * 104.0 + (30.0 if unseen.size() > shown.size() else 0.0)
+	var card: Panel = host.panel(veil, Rect2(370, 450 - height / 2.0, 700, height), Color("0d1728"), host.gold)
+	var title := _centered(host, card, "¡DESBLOQUEASTE!" if unseen.size() > 1 else "¡LOGRO!", Rect2(0, 22, 700, 40), 30, host.gold)
+	title.name = "NoticeTitle"
+	for index in shown.size():
+		var id: String = shown[index]
+		var y := 80.0 + index * 104.0
+		var icon := AchievementArt.new()
+		icon.achievement_id = id
+		icon.position = Vector2(36, y)
+		icon.size = Vector2(64, 92)
+		card.add_child(icon)
+		host.label(card, Achievements.name_of(id), Vector2(118, y + 6), 22, host.gold, 420)
+		var unlocks: Array = Achievements.unlocks_of(id)
+		host.label(card, Achievements.text_of(id), Vector2(118, y + 38), 16, host.cream, 440 if not unlocks.is_empty() else 540)
+		if unlocks.is_empty(): continue
+		var coin: String = unlocks[0]
+		var medal := CoinArt.new()
+		medal.coin_id = coin
+		medal.position = Vector2(574, y + 4)
+		medal.size = Vector2(88, 84)
+		card.add_child(medal)
+		host.label(card, "Nueva en la tienda: «%s»" % Coins.definition(coin).name, Vector2(118, y + 64), 15, Color("8fd0f0"), 440)
+	if unseen.size() > shown.size():
+		host.label(card, "Y %d más: mirá la vitrina en Colecciones." % (unseen.size() - shown.size()), Vector2(118, height - 100), 16, host.cream, 440)
+	var ok: Button = host.button(card, "Seguir", Rect2(250, height - 64, 200, 44), host.dismiss_unlocks, false, true)
+	ok.name = "NoticeOk"
+	ok.grab_focus()
+	return veil
 
 static func _centered(host, parent: Node, text: String, rect: Rect2, size: int, color: Color) -> Label:
 	var node: Label = host.label(parent, text, rect.position, size, color, rect.size.x)

@@ -15,6 +15,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Tutorial = preload("res://scripts/tutorial_script.gd")
 const SkipPerks = preload("res://scripts/skip_perks.gd")
+const Achievements = preload("res://scripts/achievements.gd")
 const INITIAL_ROLL := "initial_roll"
 const REROLL := "reroll"
 const HAND_SCORED := "hand_scored"
@@ -112,6 +113,11 @@ var shop_offer_sequence := 0
 var shop_gifts: Array = []
 ## Jugada con semilla elegida (repetida al perder o ingresada a mano): al terminar no suma nada a la partida guardada.
 var seeded := false
+## Hechos de esta jugada para los logros (tema 4): nivel alcanzado, jefe vencido, La Semilla vencida, mano anotada.
+## No se guardan con la jugada: main.gd los pasa enseguida a la partida guardada y vacía la lista.
+var progress_facts: Array = []
+## Vaso con el que se juega (tema 5): hoy solo existe el actual.
+var cup_kind := "classic"
 # Legacy coin ID view for fixtures; canonical stock is shop_state.
 var offers: Array:
 	get:
@@ -175,6 +181,7 @@ func restart(seed_value: int = -1) -> void:
 	shop_offer_sequence = 0
 	shop_gifts = []
 	seeded = false
+	progress_facts = []
 	dice = DiceState.create_dice()
 	global_points = {}
 	category_counts = {}
@@ -460,6 +467,7 @@ func _enter_campaign_level() -> void:
 	rival = 0
 	_start_encounter()
 	phase = "level_intro"
+	progress_facts.append({"kind": "level", "level": level_index + 1})
 	message = "Campaña de prueba · nivel %d / 7. %s" % [level_index + 1, BossRules.description(boss_rule)]
 
 ## Sortea (una sola vez) el jefe del nivel `index`; en desarrollo, un jefe forzado de ese nivel lo reemplaza.
@@ -828,6 +836,7 @@ func score_hand() -> bool:
 	phase = "hand_result"
 	message = "Mano anotada en azul."
 	var event := _record_event(HAND_SCORED, {"score": last_score, "accumulated": points})
+	progress_facts.append(Achievements.hand_fact(last_score, dice, category_counts.keys()))
 	_after_hand_scored(event)
 	var combined := false
 	for row in last_score.rows:
@@ -906,6 +915,8 @@ func close_encounter() -> bool:
 	Coins.advance(coin_inventory.equipped, "encounter_won")
 	if is_boss(): Coins.advance(coin_inventory.equipped, "boss_won")
 	if not campaign.is_empty(): completed_encounters.append(level_encounters[rival].id)
+	if not campaign.is_empty() and is_seed(): progress_facts.append({"kind": "seed", "cup": cup_kind})
+	elif not campaign.is_empty() and is_boss(): progress_facts.append({"kind": "boss", "id": selected_bosses[str(level_index)]})
 	phase = "reward" if has_next_encounter() else "won"
 	var broken_ids: Array = []
 	for die in dice:

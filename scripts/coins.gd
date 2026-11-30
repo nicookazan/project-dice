@@ -19,8 +19,11 @@ const PASSIVES = [
 	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
 ## Monedas que se pueden tener varias veces (una copia por ranura). El resto de las pasivas es de una sola copia.
 const STACKABLE = ["vendor_gift"]
-## Monedas bloqueadas: no salen en la tienda hasta que la partida guardada las desbloquea (ver achievements.gd).
-const LOCKED = ["vendor_gift"]
+## Monedas bloqueadas: no salen en la tienda ni en las ventajas hasta que la partida guardada las desbloquea con un logro
+## (ver achievements.gd): Regalo del vendedor, las dos legendarias viejas, las 7 legendarias por nivel y las 5 icónicas.
+const LOCKED = ["vendor_gift", "extra_roll_perm", "extra_hand",
+	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
+	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
 const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "free_renewal_use", "repair_gem", "free_reroll_use",
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
 	"reroll_all", "flip_die", "boss_shield",
@@ -266,15 +269,15 @@ const DATA = {
 	"all_seeing_eye": {"code": "C82", "name": "Ojo que todo lo ve", "description": "Ningún jefe puede prohibir la generala, y la generala vale el doble de mult.", "rarity": "legendary", "family": "rule",
 		"effects": [{"kind": "rule", "rule": "generala_free"}, {"kind": "category_factor", "categories": ["Generala"], "amount": 2.0}]},
 	# Icónicas (una por vaso): nombres provisionales hasta que el autor traiga las referencias. Como mucho una equipada.
-	"icon_debut": {"code": "C83", "name": "Estreno", "description": "Icónica. +4 mult si es la primera vez que anotás esa categoría en la partida.", "rarity": "iconic", "family": "iconic",
+	"icon_debut": {"code": "C83", "name": "Obelisco", "description": "Icónica (vaso actual). +4 mult si es la primera vez que anotás esa categoría en la partida.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "debut_mult", "amount": 4}]},
-	"icon_elements": {"code": "C84", "name": "Doble elemento", "description": "Icónica. El efecto de cada elemento cuenta dos veces.", "rarity": "iconic", "family": "iconic",
+	"icon_elements": {"code": "C84", "name": "Asado", "description": "Icónica (vaso de elementos). El efecto de cada elemento cuenta dos veces.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "rule", "rule": "element_double"}]},
-	"icon_materials": {"code": "C85", "name": "Doble material", "description": "Icónica. El efecto de cada material cuenta dos veces.", "rarity": "iconic", "family": "iconic",
+	"icon_materials": {"code": "C85", "name": "Copa del mundo", "description": "Icónica (vaso de materiales). El efecto de cada material cuenta dos veces.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "rule", "rule": "material_double"}]},
-	"icon_electrician": {"code": "C86", "name": "Electricista", "description": "Icónica. Cada dado de metal con electricidad en la combinación suma su número como mult.", "rarity": "iconic", "family": "iconic",
+	"icon_electrician": {"code": "C86", "name": "Tango", "description": "Icónica (vaso electricista). Cada dado de metal con electricidad en la combinación suma su número como mult.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "die_mult_if", "filter": {"material_is": ["steel", "copper", "gold", "wood"], "element_is": ["electricity"]}, "amount": "face"}]},
-	"icon_mixed": {"code": "C87", "name": "Mezcla", "description": "Icónica. +1 mult por cada elemento distinto y cada material distinto en la combinación.", "rarity": "iconic", "family": "iconic",
+	"icon_mixed": {"code": "C87", "name": "Mate", "description": "Icónica (vaso mezclado). +1 mult por cada elemento distinto y cada material distinto en la combinación.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "variety_mult", "amount": 1}]},
 	# Monedas de un uso de la segunda tanda.
 	"downpour": {"code": "U19", "name": "Chaparrón", "description": "En esta mano, el agua suma su +5 con cualquier número. Se consume.", "rarity": "common", "family": "use", "scope": "element", "duration": "hand", "contexts": ["play"],

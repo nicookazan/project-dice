@@ -1,0 +1,81 @@
+extends "res://scripts/coin_shelf.gd"
+## Colecciones · Logros (tema 4, 30/11/2026): la vitrina. El mismo mueble que las medallas (pared de tablones y tres
+## estantes), con los 30 logros en una sola página, ordenados por grupo. Lo conseguido se ve en color; lo que falta, en
+## silueta. Al pasar el mouse se lee el nombre, el grupo, la condición, el progreso (jefes) y qué desbloquea.
+## Solo presentación: no toca la partida ni la partida guardada.
+const AchievementArt = preload("res://scripts/achievement_art.gd")
+const PER_ROW := 10
+const ICON_SIZE := Vector2(64, 92)
+
+## Logros conseguidos en la partida guardada en uso.
+var earned: Array = []
+## La partida guardada eligió «Desbloquear todo»: ya no suma logros.
+var all_unlocked := false
+
+func _init() -> void:
+	title_text = "LOGROS"
+	node_name = "AchievementShelf"
+
+func collect_ids() -> Array:
+	return Achievements.ids()
+
+func page_count() -> int:
+	return 1
+
+func show_page(_index: int) -> void:
+	page = 0
+	for child in shelf_layer.get_children(): child.free()
+	var pitch_y := SHELF_AREA.size.y / SHELVES
+	var pitch_x := SHELF_AREA.size.x / PER_ROW
+	for shelf in SHELVES:
+		var plank_y := (shelf + 1) * pitch_y - 26.0
+		_plank(Rect2(0, plank_y, SHELF_AREA.size.x, 22))
+		for slot in PER_ROW:
+			var index: int = shelf * PER_ROW + slot
+			if index >= ids.size(): continue
+			_icon(ids[index], Rect2(slot * pitch_x + (pitch_x - ICON_SIZE.x) / 2.0, plank_y - ICON_SIZE.y + 4, ICON_SIZE.x, ICON_SIZE.y))
+	page_label.text = "%d / %d logros%s" % [earned.filter(func(id): return id in ids).size(), ids.size(), " · progreso con todo desbloqueado: ya no suma logros" if all_unlocked else ""]
+	left_arrow.hide()
+	right_arrow.hide()
+	select(selected if selected in ids else ids[0])
+
+func _icon(id: String, spot: Rect2) -> void:
+	var button := Button.new()
+	button.name = "Achievement_" + id
+	button.position = spot.position
+	button.size = spot.size
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus"]: button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.pressed.connect(func(): select(id))
+	button.mouse_entered.connect(func(): select(id))
+	shelf_layer.add_child(button)
+	var art := AchievementArt.new()
+	art.achievement_id = id
+	art.earned = id in earned
+	art.size = spot.size
+	button.add_child(art)
+
+func select(id: String) -> void:
+	selected = id
+	name_label.text = Achievements.name_of(id)
+	var group_name := ""
+	for group in Achievements.GROUPS:
+		if group[0] == Achievements.DATA[id].group: group_name = group[1]
+	var status := "Conseguido" if id in earned else "Falta"
+	var progress := Achievements.progress_of(id, bosses_defeated)
+	if id not in earned and not progress.is_empty(): status += " (%d/%d)" % [progress.done, progress.total]
+	meta_label.text = group_name + " · " + status
+	var text := Achievements.text_of(id)
+	var unlocks: Array = Achievements.unlocks_of(id)
+	if not unlocks.is_empty():
+		var names: Array = unlocks.map(func(coin): return "«%s» (%s)" % [Coins.definition(coin).name, Coins.RARITY_NAMES.get(Coins.rarity_of(coin), "").to_lower()])
+		text += "\nDesbloquea " + ", ".join(names) + ": desde ahí puede salir en la tienda."
+	description_label.text = text
+	for child in shelf_layer.get_children():
+		if child is Button: child.modulate = Color.WHITE if child.name == "Achievement_" + id else Color(0.82, 0.8, 0.78)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		close_shelf()
+		get_viewport().set_input_as_handled()

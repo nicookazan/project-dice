@@ -33,12 +33,18 @@ static func run(scene, check: Callable) -> void:
 	var trial = Game.new(612)
 	trial.begin_run(612)
 	check.call(not trial.can_jump_to_level(0), "Level jump: the single test level has no level jump")
-	# Interfaz: menú de la partida -> Ir a otro nivel -> Nivel 7.
+	# Interfaz: herramienta de debug (tema 4, 30/11/2026). En la campaña normal no aparece.
 	scene.game = CampaignTests.advance_model(Campaign.prototype(), 0)
 	scene.render()
 	scene.show_game_menu()
+	check.call(scene.ui.get_node("GameMenu").find_child("JumpLevel", true, false) == null, "Level jump: not offered in a normal campaign (debug tool only)")
+	scene.close_game_menu()
+	# Jugada debug: menú de la partida -> Ir a otro nivel -> Nivel 7.
+	scene.game.debug_mode = true
+	scene.render()
+	scene.show_game_menu()
 	var jump: Button = scene.ui.get_node("GameMenu").find_child("JumpLevel", true, false)
-	check.call(jump != null and not jump.disabled, "Level jump: the game menu offers Ir a otro nivel during a campaign")
+	check.call(jump != null and not jump.disabled, "Level jump: the game menu offers Ir a otro nivel during a debug campaign")
 	jump.pressed.emit()
 	var picker: Node = scene.ui.get_node_or_null("LevelPicker")
 	var level7: Button = picker.find_child("Level_7", true, false) if picker != null else null

@@ -348,11 +348,11 @@ Tema 1 de [Pendientes para terminar](https://app.notion.com/p/428c28142b558021b8
 | C80 | `orbit` | Órbita | Legendaria | +0,5 mult por categoría distinta anotada en la partida |
 | C81 | `instant` | Instante | Legendaria | las tiradas sin usar pasan a la mano siguiente del encuentro |
 | C82 | `all_seeing_eye` | Ojo que todo lo ve | Legendaria | ningún jefe prohíbe la generala; la generala ×2 de mult |
-| C83 | `icon_debut` | Estreno | Icónica | +4 mult si la categoría no se anotó antes en la partida |
-| C84 | `icon_elements` | Doble elemento | Icónica | el efecto de cada elemento cuenta dos veces |
-| C85 | `icon_materials` | Doble material | Icónica | el efecto de cada material cuenta dos veces |
-| C86 | `icon_electrician` | Electricista | Icónica | metal con electricidad en la combinación suma su número como mult |
-| C87 | `icon_mixed` | Mezcla | Icónica | +1 mult por elemento y por material distintos en la combinación |
+| C83 | `icon_debut` | Obelisco (antes Estreno) | Icónica | +4 mult si la categoría no se anotó antes en la partida |
+| C84 | `icon_elements` | Asado (antes Doble elemento) | Icónica | el efecto de cada elemento cuenta dos veces |
+| C85 | `icon_materials` | Copa del mundo (antes Doble material) | Icónica | el efecto de cada material cuenta dos veces |
+| C86 | `icon_electrician` | Tango (antes Electricista) | Icónica | metal con electricidad en la combinación suma su número como mult |
+| C87 | `icon_mixed` | Mate (antes Mezcla) | Icónica | +1 mult por elemento y por material distintos en la combinación |
 | U19 | `downpour` | Chaparrón | Común | en la mano, el agua suma con cualquier número |
 | U20 | `clod` | Terrón | Común | en la mano, la tierra gana el doble por relanzamiento |
 | U21 | `file_up` | Lima | Común | un dado suelto sube 1 (si tiene esa cara) |
@@ -375,3 +375,7 @@ Decisiones al implementar:
 - **Guardado v15:** `hand_flags` y `bonus_hands`; la migración rehace la tabla estándar de monedas de la tienda para que entren las nuevas.
 - **Arte:** medallas en `medallas-v1.png` (87 celdas) con cuatro grupos nuevos (elementos: orbe; jefes: chapa octogonal; riesgo: rombo; icónicas: Sol de Mayo con borde celeste). Las de un uso en `coins-v4.png` (8 filas). Desde C58 las pasivas no tienen ficha (`CoinArt.on_chip_sheet`). Las celdas anteriores no cambian.
 - **Pruebas:** `tests/coin_batch3_tests.gd`. La matriz de `level_validation_tests.gd` deja pasar un cuadro entre casos: con 115 monedas, la interfaz acumulada sin liberar hacía caer a Godot.
+
+## Desbloqueo (tema 4, 30/11/2026)
+
+Las 7 legendarias por nivel, las 5 icónicas, Tirada permanente (C20) y Mano extra (C52) quedan bloqueadas hasta conseguir su logro: ver [LOGROS-Y-DESBLOQUEOS](LOGROS-Y-DESBLOQUEOS.md). Las icónicas pasan a llamarse Obelisco, Asado, Copa del mundo, Tango y Mate (vasos actual, de elementos, de materiales, electricista y mezclado), con dibujo nuevo; los efectos no cambian.
