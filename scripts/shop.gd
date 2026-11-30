@@ -29,7 +29,7 @@ static func default_tables() -> Dictionary:
 		"coin_type_weights": {"passive": 75.0, "consumable": 25.0},
 		# Sin paquete de monedas en la tienda (25/11/2026, pedido del autor). `coin_pack_table()` queda para las pruebas.
 		"coin_packs": [],
-		"coin_rarity_weights": {"passive": {"common": 60.0, "rare": 28.0, "epic": 9.0, "legendary": 3.0}, "consumable": {"common": 70.0, "rare": 25.0, "epic": 5.0}}}
+		"coin_rarity_weights": {"passive": {"common": 60.0, "rare": 28.0, "epic": 9.0, "legendary": 3.0, "iconic": 1.0}, "consumable": {"common": 70.0, "rare": 25.0, "epic": 5.0}}}
 
 static func empty_state() -> Dictionary:
 	var result: Dictionary = {}

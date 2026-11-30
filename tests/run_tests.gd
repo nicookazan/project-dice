@@ -60,6 +60,7 @@ const CoinArtTests = preload("res://tests/coin_art_tests.gd")
 const StickerArtTests = preload("res://tests/sticker_art_tests.gd")
 const CoinBatch2Tests = preload("res://tests/coin_batch2_tests.gd")
 const CoinHandsTests = preload("res://tests/coin_hands_tests.gd")
+const CoinBatch3Tests = preload("res://tests/coin_batch3_tests.gd")
 const CoinSimpleTests = preload("res://tests/coin_simple_tests.gd")
 const CoinComplexTests = preload("res://tests/coin_complex_tests.gd")
 const CoinPackTests = preload("res://tests/coin_pack_tests.gd")
@@ -106,6 +107,7 @@ func _initialize() -> void:
 	StickerArtTests.run(check)
 	CoinBatch2Tests.run(check)
 	CoinHandsTests.run(check)
+	CoinBatch3Tests.run(check)
 	CoinSimpleTests.run(check)
 	CoinComplexTests.run(check)
 	CoinPackTests.run(check)
@@ -528,7 +530,7 @@ func _initialize() -> void:
 	await process_frame
 	var save_demo: Dictionary = SaveTests.run(scene, check)
 	await process_frame
-	var level_validation_demo: Dictionary = LevelValidationTests.run(scene, check)
+	var level_validation_demo: Dictionary = await LevelValidationTests.run(scene, check)
 	await process_frame
 	var boss_demo: Dictionary = BossTests.run(scene, check)
 	await process_frame

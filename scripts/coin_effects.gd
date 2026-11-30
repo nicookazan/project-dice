@@ -9,31 +9,96 @@ static func _each(ids: Array, kinds: Array) -> Array:
 			if effect.kind in kinds: result.append({"id": id, "effect": effect})
 	return result
 
-static func matches(filter: Dictionary, die: Dictionary, number: int) -> bool:
+## `element_is` y `material_is` (segunda tanda) miran un elemento o material puntual y respetan la suspensión del jefe:
+## rules.gd marca el dado con `off_element` / `off_material` cuando el jefe los apaga. `lucky` compara con el número de
+## la suerte del encuentro (`context.lucky_number`).
+static func matches(filter: Dictionary, die: Dictionary, number: int, context: Dictionary = {}) -> bool:
 	if filter.has("parity") and number % 2 != (0 if filter.parity == "even" else 1): return false
 	if filter.has("numbers") and number not in filter.numbers: return false
 	if filter.has("material") and die.get("material", "") not in filter.material: return false
 	if filter.get("element", "") == "any" and die.get("element", "") == "": return false
 	if filter.get("shell", "") == "any" and die.get("shell", "") == "": return false
+	if filter.has("element_is") and (die.get("off_element", false) or die.get("element", "") not in filter.element_is): return false
+	if filter.has("material_is") and (die.get("off_material", false) or die.get("material", "") not in filter.material_is): return false
+	if filter.get("lucky", false) and number != int(context.get("lucky_number", 0)): return false
 	return true
 
-static func die_points(equipped: Array, impulses: Array, die: Dictionary, number: int) -> Array:
+## Monto de un efecto por dado: un número fijo o "face" (el número del dado, Electricista).
+static func die_amount(effect: Dictionary, number: int) -> float:
+	return float(number) if str(effect.amount) == "face" else float(effect.amount)
+
+static func die_points(equipped: Array, impulses: Array, die: Dictionary, number: int, context: Dictionary = {}) -> Array:
 	var result: Array = []
 	for item in _each(equipped, ["die_points_if"]):
-		if matches(item.effect.filter, die, number):
-			result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount)})
+		if matches(item.effect.filter, die, number, context):
+			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number)})
 	for item in _each(impulses, ["impulse"]):
 		if number in item.effect.numbers:
 			result.append({"source": "consumable:" + item.id, "amount": float(item.effect.amount)})
 	return result
 
-static func die_mult(equipped: Array, die: Dictionary, number: int) -> Array:
+static func die_mult(equipped: Array, die: Dictionary, number: int, context: Dictionary = {}) -> Array:
 	# Dice-level multiplier additions only count for dice inside a combination.
 	var result: Array = []
 	for item in _each(equipped, ["die_mult_if"]):
-		if matches(item.effect.filter, die, number):
-			result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount)})
+		if matches(item.effect.filter, die, number, context):
+			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number)})
 	return result
+
+## Efectos de la segunda tanda que miran toda la combinación. `live` son los dados del grupo ya marcados con lo que el jefe
+## suspende; `context` es el mismo de la previsión y la anotación.
+static func combo_mult(equipped: Array, category: String, live: Array, context: Dictionary) -> Array:
+	var result: Array = []
+	for item in _each(equipped, ["electric_link", "variety_mult", "debut_mult"]):
+		var effect: Dictionary = item.effect
+		var amount := 0.0
+		match effect.kind:
+			"electric_link":
+				var charged := live.filter(func(die): return die.get("element", "") == "electricity" and not die.get("off_element", false)).size()
+				amount = float(charged * maxi(charged - 1, 0)) * float(effect.amount)
+			"variety_mult":
+				var kinds: Dictionary = {}
+				for die in live:
+					if die.get("element", "") != "" and not die.get("off_element", false): kinds["e:" + die.element] = true
+					if die.get("material", "basic") != "basic" and not die.get("off_material", false): kinds["m:" + die.material] = true
+				amount = float(kinds.size()) * float(effect.amount)
+			"debut_mult":
+				if category not in context.get("run_categories", []): amount = float(effect.amount)
+		if amount > 0: result.append({"source": "coin:" + item.id, "amount": amount})
+	return result
+
+## Puntos de grupo por nivel del sticker de la categoría (Cebada larga).
+static func sticker_points(equipped: Array, sticker_level: int) -> Array:
+	var result: Array = []
+	if sticker_level <= 0: return result
+	for item in _each(equipped, ["sticker_points"]):
+		result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount) * sticker_level})
+	return result
+
+## Factores que multiplican la mano entera (cada fila de dados): La casa y Todo o nada. `combo` es la categoría anotada
+## ("Sin combinación" si no hay grupo).
+static func hand_factors(equipped: Array, combo: String) -> Array:
+	var result: Array = []
+	for item in _each(equipped, ["hand_factor", "gamble"]):
+		var effect: Dictionary = item.effect
+		var amount: float = float(effect.amount) if effect.kind == "hand_factor" else (float(effect.win) if combo in effect.categories else float(effect.lose))
+		if amount != 1.0: result.append({"source": "coin:" + item.id, "amount": amount})
+	return result
+
+## Factor de multiplicador de una categoría (Ojo que todo lo ve: la generala ×2).
+static func category_factors(equipped: Array, category: String) -> Array:
+	var result: Array = []
+	for item in _each(equipped, ["category_factor"]):
+		if category in item.effect.categories: result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount)})
+	return result
+
+## Plata al ganar el encuentro por dado que cumple el filtro (Fiebre del oro).
+static func cash_per_die(equipped: Array, dice: Array) -> int:
+	var total := 0
+	for item in _each(equipped, ["encounter_cash_per_die"]):
+		for die in dice:
+			if matches(item.effect.filter, die, int(die.get("value", 0))): total += int(item.effect.amount)
+	return total
 
 static func categories_for(category: String, rules: Dictionary) -> Array:
 	return [category, "Doble par"] if category == "Par" and rules.get("pair_double", false) else [category]
@@ -53,6 +118,7 @@ static func scale(per: String, context: Dictionary) -> float:
 		"sticker_levels": return float(context.get("sticker_total", 0))
 		"equipped": return float(context.get("equipped_count", 0))
 		"campaign_level": return float(context.get("level", 1))
+		"run_categories": return float(context.get("run_categories", []).size())
 	return 0.0
 
 static func group_mult(equipped: Array, category: String, rules: Dictionary, context: Dictionary) -> Array:
@@ -69,7 +135,7 @@ static func group_mult(equipped: Array, category: String, rules: Dictionary, con
 						break
 			"flat_group_mult": amount = float(effect.amount)
 			"cond_mult":
-				var active: bool = (effect.when == "first_roll" and context.get("rolls_made", 0) == 1) or (effect.when == "second_hand" and context.get("hand", 1) == 2)
+				var active: bool = (effect.when == "first_roll" and context.get("rolls_made", 0) == 1) or (effect.when == "second_hand" and context.get("hand", 1) == 2) or (effect.when == "boss" and context.get("boss", false))
 				if active: amount = float(effect.amount)
 			"scaled_mult": amount = scale(effect.per, context) * float(effect.amount)
 			"state_mult": amount = float(context.get("states", {}).get(item.id, {}).get(effect.key, 0)) * float(effect.amount)
@@ -112,6 +178,8 @@ static func gem_rule(equipped: Array, rule: String) -> bool:
 static func discounted(price: int, equipped: Array, visit_rate := 0.0, single_coin := false) -> int:
 	var rate := minf(sum_of(equipped, "discount"), 0.9)
 	var factor := (1.0 - rate) * (1.0 - clampf(visit_rate, 0.0, 0.9))
+	# Ñapa (C76): las sueltas cuestan la mitad; se multiplica con los otros descuentos.
+	if single_coin: factor *= 1.0 - clampf(sum_of(equipped, "coin_discount_rate"), 0.0, 0.9)
 	var result: int = price if factor >= 1.0 else int(floor(price * factor + 0.5))
 	var flat := int(sum_of(equipped, "coin_discount_flat")) if single_coin else 0
 	if flat > 0 and price > 0: result = maxi(result - flat, 1)

@@ -317,3 +317,61 @@ Evidencia: `tests/coin_pack_tests.gd` (tabla, 60 semillas de generación, sin ta
 - **Cerrar y reabrir:** reutiliza `pack_panel_open`; con el panel cerrado aparece "Elegir moneda pendiente".
 - **Movimiento:** el panel no tiene animaciones, así que "Reducir movimiento" y la velocidad elegida no lo afectan.
 - **Capturas:** `tests/coin_pack_review.gd` (con GPU, sin `--headless`) deja en `test-results/` el paquete chico y el grande en la tienda, ambos paneles, inventario lleno, moneda de ranura bloqueada, panel cerrado y reabierto, tras la primera elección y textos largos. Pruebas de pantalla con la escena real en `tests/coin_pack_tests.gd` (`run_ui`).
+
+## Segunda tanda: 29 medallas y 10 monedas de un uso (30 de noviembre de 2026)
+
+Tema 1 de [Pendientes para terminar](https://app.notion.com/p/428c28142b558021b898c49350114a05). Plan y diseño en Notion: [1. Más medallas](https://app.notion.com/p/428c28142b5580cb9e6fdca1a2816800). Bocetos para aprobar: https://claude.ai/artifact/XSJjsaUnGFbBwsGDEifQ26. Todo entra en la tienda desde el inicio; el desbloqueo de legendarias e icónicas se define en el tema 4. Valores provisionales hasta el balance (tema 6).
+
+| Código | Id | Nombre | Rareza | Efecto |
+|---|---|---|---|---|
+| C59 | `fire_brazier` | Brasero | Común | +1 mult por cada dado de fuego en la combinación |
+| C60 | `water_sudestada` | Sudestada | Rara | el agua suma su +5 con cualquier número |
+| C61 | `earth_terruno` | Terruño | Común | la tierra gana 3 por dado conservado (en vez de 2) |
+| C62 | `wind_pampero` | Pampero | Rara | el viento conserva lo acumulado entre manos del encuentro |
+| C63 | `electric_storm` | Tormenta | Épica | cada dado eléctrico suma +1 mult por cada otro eléctrico de la combinación |
+| C64 | `iron_forge` | Herrería | Común | +4 puntos por dado de hierro (sobrantes incluidos) |
+| C65 | `copper_wire` | Alambre de cobre | Rara | +1 mult por dado de cobre en la combinación |
+| C66 | `gold_fever` | Fiebre del oro | Rara | +$1 por dado de oro al ganar el encuentro |
+| C67 | `wood_quebracho` | Quebracho | Épica | la madera conserva lo que recuerda entre manos del encuentro |
+| C68 | `aces` | Ases | Común | +1 mult por cada 1 en la combinación |
+| C69 | `lucky_number` | Número de la suerte | Rara | número del 1 al 6 por encuentro; +1,5 mult por dado con ese número en la combinación |
+| C70 | `long_brew` | Cebada larga | Común | +4 puntos por nivel del sticker de la categoría anotada |
+| C71 | `yerba` | Yerba | Épica | cada 3 manos de una categoría, su sticker sube un nivel |
+| C72 | `fans` | Hinchada | Común | +1 mult contra un jefe |
+| C73 | `counterpower` | Contrapoder | Épica | en la mano 1 de cada encuentro con jefe, su poder queda apagado |
+| C74 | `on_credit` | Fiado | Rara | +2 mult; cada mano anotada cobra $2 (sin dejar saldo negativo) |
+| C75 | `all_or_nothing` | Todo o nada | Épica | escalera, full, póker o generala ×2; cualquier otra categoría ×0,5 |
+| C76 | `napa` | Ñapa | Legendaria | medallas y monedas sueltas a mitad de precio |
+| C77 | `eternal_brewer` | Cebador eterno | Legendaria | los stickers cuentan el doble de niveles |
+| C78 | `full_moon` | Luna llena | Legendaria | cada 6 suma +6 puntos y +1 mult en la combinación |
+| C79 | `the_house` | La casa | Legendaria | la mano ×1,5 |
+| C80 | `orbit` | Órbita | Legendaria | +0,5 mult por categoría distinta anotada en la partida |
+| C81 | `instant` | Instante | Legendaria | las tiradas sin usar pasan a la mano siguiente del encuentro |
+| C82 | `all_seeing_eye` | Ojo que todo lo ve | Legendaria | ningún jefe prohíbe la generala; la generala ×2 de mult |
+| C83 | `icon_debut` | Estreno | Icónica | +4 mult si la categoría no se anotó antes en la partida |
+| C84 | `icon_elements` | Doble elemento | Icónica | el efecto de cada elemento cuenta dos veces |
+| C85 | `icon_materials` | Doble material | Icónica | el efecto de cada material cuenta dos veces |
+| C86 | `icon_electrician` | Electricista | Icónica | metal con electricidad en la combinación suma su número como mult |
+| C87 | `icon_mixed` | Mezcla | Icónica | +1 mult por elemento y por material distintos en la combinación |
+| U19 | `downpour` | Chaparrón | Común | en la mano, el agua suma con cualquier número |
+| U20 | `clod` | Terrón | Común | en la mano, la tierra gana el doble por relanzamiento |
+| U21 | `file_up` | Lima | Común | un dado suelto sube 1 (si tiene esa cara) |
+| U22 | `tip` | Propina | Común | +$1 por medalla equipada |
+| U23 | `infusion` | Infusión | Rara | un dado sin elemento gana uno al azar, para siempre |
+| U24 | `lent_sticker` | Sticker prestado | Rara | en la mano, el sticker de la categoría cuenta un nivel más (o nivel 1) |
+| U25 | `wild_once` | Comodín de un uso | Rara | en la mano, el 1 funciona como comodín |
+| U26 | `double_or_nothing` | Doble o nada | Rara | en la mano: full, póker o generala ×2; si no, ×0,5 |
+| U27 | `set_six` | Al seis | Épica | un dado suelto pasa a 6 (si tiene esa cara) |
+| U28 | `second_chance` | Segunda oportunidad | Épica | +1 mano en el encuentro; una vez por partida |
+
+Decisiones al implementar:
+- **Icónicas:** rareza nueva `iconic` ($18 / reventa $9, peso 1 en la tienda). Como mucho una equipada (`Coins.can_store`, `can_replace` y el validador). Nombres provisionales hasta que el autor traiga las referencias argentinas.
+- **Suspensión de jefe:** las medallas de elemento o material puntual no aportan si el jefe apaga ese elemento o material (`Rules.live_die` marca `off_element` / `off_material`). El viento ahora también respeta la suspensión de elementos.
+- **Factores de mano entera** (La casa, Todo o nada, Doble o nada) multiplican cada fila de dados (combinación y sobrantes), como la Ruleta del Relojero; las filas planas de medallas no se multiplican.
+- **Número de la suerte:** generador aparte con `semilla:nivel:rival:suerte`; no toca el azar principal. Se ve en la ficha de la medalla.
+- **Contrapoder:** `Game.counterpower_of` apaga `boss_power_on()` en la mano 1; si el jefe expulsa la medalla (Tarjeta roja), no actúa. El validador lo tiene en cuenta.
+- **Monedas de la mano** (`Game.hand_flags`, `Coins.HAND_FLAGS`): valen como regla hasta anotar y se limpian ahí. **Segunda oportunidad** suma a `Game.bonus_hands`, que se limpia al empezar el encuentro.
+- **Yerba** no avanza con el termo cambiado por Don Cebador ni con categorías sin sticker (doble par). **Instante** guarda las tiradas en su estado y las borra al empezar el encuentro.
+- **Guardado v15:** `hand_flags` y `bonus_hands`; la migración rehace la tabla estándar de monedas de la tienda para que entren las nuevas.
+- **Arte:** medallas en `medallas-v1.png` (87 celdas) con cuatro grupos nuevos (elementos: orbe; jefes: chapa octogonal; riesgo: rombo; icónicas: Sol de Mayo con borde celeste). Las de un uso en `coins-v4.png` (8 filas). Desde C58 las pasivas no tienen ficha (`CoinArt.on_chip_sheet`). Las celdas anteriores no cambian.
+- **Pruebas:** `tests/coin_batch3_tests.gd`. La matriz de `level_validation_tests.gd` deja pasar un cuadro entre casos: con 115 monedas, la interfaz acumulada sin liberar hacía caer a Godot.

@@ -87,6 +87,8 @@ static func validate(data: Variant) -> String:
 	if g.phase not in PHASES or g.rival < 0 or g.rival >= g.level_encounters.size() or g.hand not in [1, 2, 3] or g.points < 0 or g.rolls_left < 0 or g.rolls_left > 100 or g.rolls_made < 0 or g.rolls_made > 100: return "fase o contadores fuera de rango"
 	if not Campaign.valid_progress(g): return "progreso de campaña inconsistente"
 	if g.hand_mult_bonus < 0 or g.hand_mult_bonus > 1000 or g.hand_points_bonus < 0 or g.hand_points_bonus > 1000000 or g.visit_discount < 0.0 or g.visit_discount > 0.9: return "bonos de moneda fuera de rango"
+	if g.bonus_hands < 0 or g.bonus_hands > 10 or g.hand_flags.size() > Coins.HAND_FLAGS.size() or not g.hand_flags.all(func(flag): return flag in Coins.HAND_FLAGS): return "monedas de la mano inválidas"
+	if g.phase != "play" and not g.hand_flags.is_empty(): return "monedas de la mano fuera de lugar"
 	if g.once_coins_seen.size() > 100 or not g.once_coins_seen.all(func(id): return id is String and Coins.DATA.has(id)): return "monedas de una vez inválidas"
 	var perk: String = str(g.pending_perk.get("kind", ""))
 	if (g.phase == "perk") != (not g.pending_perk.is_empty()) or (g.phase == "perk" and not SkipPerks.WEIGHTS.has(perk)): return "ventaja pendiente inconsistente"
@@ -127,7 +129,9 @@ static func validate(data: Variant) -> String:
 	if g.rolls_made == 0 and not g.groups.is_empty(): return "grupos antes de tirar"
 	for group in g.groups:
 		if not group is Dictionary or not ids(group.get("ids")) or not group.get("category") is String or not group.get("locked") is bool: return "grupo inválido"
-	if not g.groups.is_empty() and not Rules.validate_groups(g.dice, g.groups, CoinEffects.rules(g.passives)).is_empty(): return "agrupación inconsistente"
+	var hand_rules := CoinEffects.rules(g.passives)
+	for flag in g.hand_flags: hand_rules[flag] = true
+	if not g.groups.is_empty() and not Rules.validate_groups(g.dice, g.groups, hand_rules).is_empty(): return "agrupación inconsistente"
 	# Cada categoría se anota una sola vez contra el mismo rival.
 	var taken: Array = []
 	for entry in g.history:
@@ -141,9 +145,10 @@ static func validate(data: Variant) -> String:
 		if not key is String or key not in BossRules.CATEGORIES or not g.category_counts[key] is int or g.category_counts[key] < 1: return "conteo de categorías inválido"
 	# Escudo de jefe (U14): solo vive durante la mano en juego contra un jefe, y apaga la regla de categorías prohibidas.
 	if g.boss_shield_active and (g.phase != "play" or not BossRules.has_power(g.level_encounters[g.rival].kind)): return "escudo de jefe fuera de lugar"
-	if BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active:
+	var counterpower: bool = Game.counterpower_of(g.passives, g.boss_rule, g.boss_state, g.hand)
+	if BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active and not counterpower:
 		for group in g.groups:
-			if BossRules.forbidden(BossRules.context(g.boss_rule, true, g.boss_state, g.hand), group.category): return "categoría prohibida por jefe"
+			if Rules.forbids(BossRules.context(g.boss_rule, true, g.boss_state, g.hand), group.category, hand_rules): return "categoría prohibida por jefe"
 	var inventory: Dictionary = g.coin_inventory
 	if not inventory.get("equipped") is Array or not inventory.get("consumables") is Array or not inventory.get("shared_capacity") is int or not inventory.get("consumable_capacity") is int or inventory.equipped.size() > 12 or inventory.consumables.size() > 4: return "inventario inválido"
 	var instances: Array = []
@@ -158,6 +163,7 @@ static func validate(data: Variant) -> String:
 				if def.type != "passive" or (coin.coin_id in equipped and not Coins.stackable(coin.coin_id)): return "moneda equipada inválida"
 				equipped.append(coin.coin_id)
 			elif def.type != "consumable": return "moneda de un uso inválida"
+	if equipped.filter(func(id): return Coins.iconic(id)).size() > 1: return "más de una medalla icónica"
 	var limits := Coins.capacity(equipped)
 	if inventory.shared_capacity != limits.shared or inventory.consumable_capacity != limits.consumable or inventory.equipped.size() > limits.shared or inventory.consumables.size() > limits.consumable: return "capacidad de inventario inconsistente"
 	for list in [inventory.equipped, inventory.consumables]:
@@ -170,7 +176,7 @@ static func validate(data: Variant) -> String:
 	if g.free_reroll_tokens < 0 or g.free_reroll_tokens > 20 or g.free_renewals < 0 or g.free_renewals > 20: return "contadores de moneda inválidos"
 	if g.passives != equipped or g.consumable != (inventory.consumables[0].coin_id if not inventory.consumables.is_empty() else ""): return "vistas de inventario inconsistentes"
 	# Mano extra (C52): el límite sale de las monedas y del jefe; fuera de la partida en curso la mano es solo un recuerdo.
-	var hand_limit: int = Game.hand_limit_of(g.passives, g.boss_rule, BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active, g.boss_state, g.hand)
+	var hand_limit: int = Game.hand_limit_of(g.passives, g.boss_rule, BossRules.has_power(g.level_encounters[g.rival].kind) and not g.boss_shield_active and not counterpower, g.boss_state, g.hand, g.bonus_hands)
 	if g.phase in ["play", "hand_result", "lost"] and g.hand > hand_limit: return "mano fuera del límite"
 	if not g.last_score.is_empty() and not score(g.last_score): return "resultado incompleto"
 	var skipped: bool = g.level_encounters[g.rival].id in g.skipped_encounters

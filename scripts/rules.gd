@@ -164,6 +164,35 @@ static func finish_score(rows: Array, served: bool, errors: Array = []) -> Dicti
 		"served": served, "valid": errors.is_empty(), "errors": errors.duplicate()
 	}
 
+## Prohibición del jefe, salvo la generala con «Ojo que todo lo ve» (C82).
+static func forbids(boss_context: Dictionary, category: String, rules: Dictionary) -> bool:
+	if category == "Generala" and rules.get("generala_free", false): return false
+	return BossRules.forbidden(boss_context, category)
+
+## Sticker del termo que cubre una categoría ("" si ninguno).
+static func sticker_for(category: String) -> String:
+	for id in Stickers.CATEGORIES:
+		if category in Stickers.CATEGORIES[id]: return id
+	return ""
+
+## Niveles de sticker con los que se calcula esta mano: «Cebador eterno» (C77) los duplica y «Sticker prestado» (U24) suma
+## uno al de la categoría anotada (si no había, cuenta como nivel 1). Solo stickers con datos de balance.
+static func hand_sticker_levels(levels: Dictionary, catalog: Dictionary, combo: String, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = levels.duplicate()
+	if rules.get("sticker_double", false):
+		for id in result: result[id] = int(result[id]) * 2
+	var own := sticker_for(combo)
+	if rules.get("sticker_plus", false) and combo != "Sin combinación" and own != "" and Stickers.defined(own, catalog):
+		result[own] = int(result.get(own, 0)) + 1
+	return result
+
+## Copia del dado marcada con lo que el jefe le apaga, para las medallas de elemento y material puntual.
+static func live_die(die: Dictionary, boss_context: Dictionary) -> Dictionary:
+	var live := die.duplicate()
+	if BossRules.suspended(boss_context, "element", die.get("element", "")): live["off_element"] = true
+	if BossRules.suspended(boss_context, "material", Materials.base_of(die.get("material", "basic"))): live["off_material"] = true
+	return live
+
 static func impulse_ids(boost: Variant) -> Array:
 	# Compatibility: the old bool meant the single Impulso (U01).
 	if boost is Array: return boost.duplicate()
@@ -173,10 +202,12 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 	var effective_passives: Array = passives.filter(func(id): return not BossRules.suspended(boss_context, "coin", id))
 	var effective_impulses: Array = impulse_ids(boost).filter(func(id): return not BossRules.suspended(boss_context, "coin", id))
 	var rules := CoinEffects.rules(effective_passives)
+	# Monedas de un uso que valen como regla durante la mano (Comodín de un uso, Chaparrón, Doble o nada…).
+	for flag in coin_context.get("hand_flags", []): rules[flag] = true
 	var errors := validate_groups(dice, groups, rules)
 	if not boss_context.is_empty() and not BossRules.valid_rule(boss_context): errors.append("Regla de jefe inválida.")
 	for group in groups:
-		if group is Dictionary and BossRules.forbidden(boss_context, group.get("category", "")): errors.append("El jefe prohíbe " + group.category + ".")
+		if group is Dictionary and forbids(boss_context, group.get("category", ""), rules): errors.append("El jefe prohíbe " + group.category + ".")
 		if group is Dictionary and group.get("ids") is Array and BossRules.abducted(boss_context) in group.ids: errors.append("El dado abducido no puede agruparse.")
 	# Un solo grupo por mano, y contra un mismo rival cada categoría se anota una sola vez. La partida pasa las ya
 	# anotadas en `scored_categories`; sin esa clave (cálculos sueltos) no se controla.
@@ -187,6 +218,8 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 				errors.append(group.category + " no se puede anotar dos veces contra el mismo rival.")
 	if not Stickers.valid_levels(sticker_levels, sticker_catalog):
 		errors.append("Sticker sin datos de nivel o balance válidos.")
+	# Categoría de la mano (un solo grupo): la usan los stickers prestados y las medallas que multiplican la mano entera.
+	var combo: String = groups[0].get("category", "Sin combinación") if not groups.is_empty() and groups[0] is Dictionary else "Sin combinación"
 	if not NumberUpgrades.valid_points(global_points):
 		errors.append("Mejoras globales inválidas.")
 	for coin in passives:
@@ -204,6 +237,13 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		"equipped_count": passives.size(), "sticker_total": sticker_total, "states": {}, "double_mult": false}
 	context.merge(coin_context, true)
 	var double_mult: bool = context.double_mult and not BossRules.suspended(boss_context, "coin", "double_mult")
+	var levels := hand_sticker_levels(sticker_levels, sticker_catalog, combo, rules)
+	var element_factor := 2.0 if rules.get("element_double", false) else 1.0
+	var material_factor := 2.0 if rules.get("material_double", false) else 1.0
+	# Factores de la mano entera: La casa (C79), Todo o nada (C75) y Doble o nada (U26).
+	var whole_hand := CoinEffects.hand_factors(effective_passives, combo)
+	if rules.get("double_or_nothing", false):
+		whole_hand.append({"source": "consumable:double_or_nothing", "amount": 2.0 if combo in Coins.DOUBLE_OR_NOTHING_WINS else 0.5})
 	var rows: Array = []
 	var used: Dictionary = {}
 	var counts: Dictionary = {}
@@ -225,8 +265,11 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		var own_points := 0.0
 		var die_rows: Array = []
 		var numbers: Dictionary = {}
+		var live_dice: Array = []
 		for index in group.ids:
 			var die: Dictionary = dice[index]
+			var live := live_die(die, boss_context)
+			live_dice.append(live)
 			var number: int = effective_value(die, group, rules)
 			numbers[index] = number
 			var shown: Dictionary = die
@@ -239,15 +282,15 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 				additions.append({"source": "number:global:" + str(number), "amount": global_bonus})
 			var face_loss: float = number - number * BossRules.face_scale(boss_context, number)
 			if face_loss > 0: additions.append({"source": "boss:face:" + str(number), "amount": -face_loss})
-			var steel_bonus := 0.0 if BossRules.suspended(boss_context, "material", Materials.base_of(die.material)) else Materials.steel_points(die)
+			var steel_bonus := 0.0 if BossRules.suspended(boss_context, "material", Materials.base_of(die.material)) else Materials.steel_points(die) * material_factor
 			if steel_bonus > 0:
 				additions.append({"source": "material:steel:" + str(die.id), "amount": steel_bonus})
-			var wood_bonus := Materials.wood_points(die)
+			var wood_bonus := Materials.wood_points(die) * material_factor
 			if wood_bonus > 0 and cat != "Sin combinación": additions.append({"source": "material:wood:" + str(die.id), "amount": wood_bonus})
-			var element_effect := {} if BossRules.suspended(boss_context, "element", die.get("element", "")) else Elements.evaluate(die, dice, group.ids, cat)
+			var element_effect := {} if BossRules.suspended(boss_context, "element", die.get("element", "")) else Elements.evaluate(die, dice, group.ids, cat, rules)
 			if not element_effect.is_empty() and element_effect.points > 0:
-				additions.append({"source": element_effect.source, "amount": element_effect.points})
-			additions.append_array(CoinEffects.die_points(effective_passives, effective_impulses, die, number))
+				additions.append({"source": element_effect.source, "amount": element_effect.points * element_factor})
+			additions.append_array(CoinEffects.die_points(effective_passives, effective_impulses, live, number, context))
 			var shell_effect := Gems.evaluate(die, cat, BossRules.suspended(boss_context, "shell", die.shell))
 			var own_factors: Array = []
 			if not shell_effect.is_empty() and shell_effect.point_factor != 1.0:
@@ -263,7 +306,7 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		var multiplier_additions: Array = []
 		var multiplier_factors: Array = []
 		var copies: Array = []
-		var sticker_effect := {} if BossRules.stickers_suspended(boss_context) else Stickers.evaluate(cat, sticker_levels, sticker_catalog)
+		var sticker_effect := {} if BossRules.stickers_suspended(boss_context) else Stickers.evaluate(cat, levels, sticker_catalog)
 		var sticker_points := 0.0
 		if not sticker_effect.is_empty():
 			sticker_points = sticker_effect.points
@@ -281,21 +324,25 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		var coin_points: Array = []
 		if cat != "Sin combinación":
 			for index in group.ids:
-				var copper_bonus := 0.0 if BossRules.suspended(boss_context, "material", Materials.base_of(dice[index].material)) else Materials.copper_multiplier(dice[index])
-				var wind_bonus := Elements.wind_multiplier(dice[index])
+				var copper_bonus := 0.0 if BossRules.suspended(boss_context, "material", Materials.base_of(dice[index].material)) else Materials.copper_multiplier(dice[index]) * material_factor
+				var wind_bonus := 0.0 if BossRules.suspended(boss_context, "element", dice[index].get("element", "")) else Elements.wind_multiplier(dice[index]) * element_factor
 				if wind_bonus > 0:
 					multiplier_additions.append({"source": "element:wind:" + str(dice[index].id), "amount": wind_bonus})
 				if copper_bonus > 0:
 					multiplier_additions.append({"source": "material:copper:" + str(dice[index].id), "amount": copper_bonus})
-				multiplier_additions.append_array(CoinEffects.die_mult(effective_passives, dice[index], numbers[index]))
+				multiplier_additions.append_array(CoinEffects.die_mult(effective_passives, live_die(dice[index], boss_context), numbers[index], context))
 			multiplier_additions.append_array(CoinEffects.group_mult(effective_passives, cat, rules, context))
+			multiplier_additions.append_array(CoinEffects.combo_mult(effective_passives, cat, live_dice, context))
+			multiplier_factors.append_array(CoinEffects.category_factors(effective_passives, cat))
 			coin_points = CoinEffects.group_points(effective_passives, cat, rules)
+			if not sticker_effect.is_empty(): coin_points.append_array(CoinEffects.sticker_points(effective_passives, int(sticker_effect.level)))
 			# Mult +2 (U10) se suma antes de Doble mult; solo combinaciones, nunca los sobrantes.
 			var mult_bonus: int = 0 if BossRules.suspended(boss_context, "coin", "mult_plus2") else int(context.get("hand_mult_bonus", 0))
 			if mult_bonus > 0: multiplier_additions.append({"source": "consumable:mult_plus2", "amount": float(mult_bonus)})
 			if double_mult: multiplier_factors.append({"source": "consumable:double_mult", "amount": 2.0})
 		var hand_factor := BossRules.hand_factor(boss_context)
 		if hand_factor != 1.0: multiplier_factors.append({"source": "boss:roulette", "amount": hand_factor})
+		multiplier_factors.append_array(whole_hand)
 		var row := resolve_group(base, face_points, own_points - face_points + sticker_points + _sum(coin_points), 1.0, multiplier_additions, multiplier_factors, copies)
 		if not sticker_effect.is_empty(): row.sticker_effect = sticker_effect
 		row.merge({

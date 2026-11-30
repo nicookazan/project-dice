@@ -32,7 +32,9 @@ static func definition(id: String) -> Dictionary:
 	result.merge({"id": id, "passive": true, "duration": "run", "consumed": false})
 	return result
 
-static func evaluate(die: Dictionary, dice: Array, ids: Array, category: String) -> Dictionary:
+## `rules`: reglas de medallas y monedas de la mano. `water_any` (Sudestada C60, Chaparrón U19) deja sumar al agua con
+## cualquier número.
+static func evaluate(die: Dictionary, dice: Array, ids: Array, category: String, rules: Dictionary = {}) -> Dictionary:
 	var effect := definition(die.get("element", ""))
 	if effect.is_empty(): return {}
 	effect.merge({"active": false, "points": 0.0, "multiplier_addition": 0.0, "matches": 0, "reason": "",
@@ -49,7 +51,7 @@ static func evaluate(die: Dictionary, dice: Array, ids: Array, category: String)
 		if category == "Sin combinación":
 			effect.reason = "Requiere una combinación desde par."
 			return effect
-		var eligible: bool = die.value in ([4, 5, 6] if effect.id == "fire" else [1, 2, 3])
+		var eligible: bool = die.value in ([4, 5, 6] if effect.id == "fire" else [1, 2, 3]) or (effect.id == "water" and rules.get("water_any", false))
 		if not eligible:
 			effect.reason = "La cara debe mostrar 4, 5 o 6." if effect.id == "fire" else "La cara debe mostrar 1, 2 o 3."
 			return effect
@@ -71,7 +73,8 @@ static func earth_points(die: Dictionary) -> float:
 static func wind_multiplier(die: Dictionary) -> float:
 	return float(die.get("hand_effects", {}).get("wind_multiplier", 0.0)) if die.get("element", "") == "wind" else 0.0
 
-static func after_reroll(dice: Array, rolled_ids: Array, kept_ids: Array) -> void:
+## `earth_bonus` suma a la ganancia de la tierra por dado conservado (Terruño C61) y `earth_factor` la multiplica (Terrón U20).
+static func after_reroll(dice: Array, rolled_ids: Array, kept_ids: Array, earth_bonus := 0.0, earth_factor := 1.0) -> void:
 	if rolled_ids.is_empty(): return
 	for die in dice:
 		if die.id in rolled_ids:
@@ -80,4 +83,4 @@ static func after_reroll(dice: Array, rolled_ids: Array, kept_ids: Array) -> voi
 			elif die.element == "wind":
 				die.hand_effects["wind_multiplier"] = wind_multiplier(die) + CATALOG.wind.gain
 		elif die.id in kept_ids and die.element == "earth":
-			die.hand_effects["earth_points"] = earth_points(die) + CATALOG.earth.gain * (kept_ids.size() - 1)
+			die.hand_effects["earth_points"] = earth_points(die) + (CATALOG.earth.gain + earth_bonus) * earth_factor * (kept_ids.size() - 1)

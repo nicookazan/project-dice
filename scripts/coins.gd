@@ -11,18 +11,24 @@ const PASSIVES = [
 	"first_roll", "unused_rolls", "last_roll", "second_hand", "thermos", "collection", "interest",
 	"pocket", "pocket_small", "discount", "tempered_gem", "jeweler",
 	"veteran", "accumulated", "streak", "bosshunter",
-	"reserve_roll", "collector", "level_veteran", "served", "leftovers", "extra_hand", "vendor_gift"]
+	"reserve_roll", "collector", "level_veteran", "served", "leftovers", "extra_hand", "vendor_gift",
+	"fire_brazier", "water_sudestada", "earth_terruno", "wind_pampero", "electric_storm",
+	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "aces", "lucky_number", "long_brew", "yerba",
+	"fans", "counterpower", "on_credit", "all_or_nothing",
+	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
+	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
 ## Monedas que se pueden tener varias veces (una copia por ranura). El resto de las pasivas es de una sola copia.
 const STACKABLE = ["vendor_gift"]
 ## Monedas bloqueadas: no salen en la tienda hasta que la partida guardada las desbloquea (ver achievements.gd).
 const LOCKED = ["vendor_gift"]
 const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "free_renewal_use", "repair_gem", "free_reroll_use",
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
-	"reroll_all", "flip_die", "boss_shield"]
-const RARITIES = ["common", "rare", "epic", "legendary"]
-const RARITY_NAMES = {"common": "Común", "rare": "Rara", "epic": "Épica", "legendary": "Legendaria"}
+	"reroll_all", "flip_die", "boss_shield",
+	"downpour", "clod", "file_up", "tip", "infusion", "lent_sticker", "wild_once", "double_or_nothing", "set_six", "second_chance"]
+const RARITIES = ["common", "rare", "epic", "legendary", "iconic"]
+const RARITY_NAMES = {"common": "Común", "rare": "Rara", "epic": "Épica", "legendary": "Legendaria", "iconic": "Icónica"}
 ## [price, resale] by rarity.
-const PASSIVE_PRICES = {"common": [4, 2], "rare": [6, 3], "epic": [9, 4], "legendary": [14, 7]}
+const PASSIVE_PRICES = {"common": [4, 2], "rare": [6, 3], "epic": [9, 4], "legendary": [14, 7], "iconic": [18, 9]}
 const CONSUMABLE_PRICES = {"common": [2, 1], "rare": [3, 1], "epic": [5, 2]}
 const EVENTS = ["hand_scored", "hand_combo", "hand_plain", "encounter_won", "boss_won"]
 const BASE_SHARED := 5
@@ -39,7 +45,14 @@ const SHORT = {
 	"reserve_roll": "TR", "collector": "Cb", "level_veteran": "VN", "served": "Sv", "leftovers": "So", "extra_hand": "M3", "vendor_gift": "-$",
 	"boost_25": "25", "boost_36": "36", "double_mult": "x2", "free_renewal_use": "R0", "repair_gem": "Rp", "free_reroll_use": "R1",
 	"mult_plus2": "+2", "points_bag": "Bp", "two_rolls": "T2", "quick_cash": "$5", "visit_discount": "-V", "repair_all": "RT", "even_boost": "246",
-	"reroll_all": "R*", "flip_die": "VD", "boss_shield": "EJ"}
+	"reroll_all": "R*", "flip_die": "VD", "boss_shield": "EJ",
+	"fire_brazier": "Fu", "water_sudestada": "Ag", "earth_terruno": "Ti", "wind_pampero": "Vi", "electric_storm": "Ek",
+	"iron_forge": "Fe", "copper_wire": "Cu", "gold_fever": "Au", "wood_quebracho": "Ma", "aces": "1x", "lucky_number": "?#",
+	"long_brew": "St", "yerba": "Yb", "fans": "Hi", "counterpower": "CP", "on_credit": "Fi", "all_or_nothing": "TN",
+	"napa": "½$", "eternal_brewer": "CE", "full_moon": "LL", "the_house": "x½", "orbit": "Or", "instant": "In", "all_seeing_eye": "Oj",
+	"icon_debut": "I1", "icon_elements": "I2", "icon_materials": "I3", "icon_electrician": "I4", "icon_mixed": "I5",
+	"downpour": "Ch", "clod": "Tr", "file_up": "+1", "tip": "Pr", "infusion": "If", "lent_sticker": "S+", "wild_once": "?1",
+	"double_or_nothing": "DN", "set_six": "→6", "second_chance": "+M"}
 
 ## Per coin: code, name, description, rarity, family, effects (+ optional overrides).
 const DATA = {
@@ -200,8 +213,96 @@ const DATA = {
 		"effects": [{"kind": "use_boss_shield", "amount": 1}]},
 	# C58 va al final: el orden de DATA fija las celdas de las hojas de arte (coin_art.gd) y esta no tiene celda en la de fichas.
 	"vendor_gift": {"code": "C58", "name": "El regalo del vendedor", "description": "Las medallas y monedas sueltas de la tienda cuestan $1 menos (mínimo $1). Se acumula: cada copia resta otro $1. No abarata los paquetes ni las renovaciones.", "rarity": "rare", "family": "economy",
-		"effects": [{"kind": "coin_discount_flat", "amount": 1}]}
+		"effects": [{"kind": "coin_discount_flat", "amount": 1}]},
+	# Segunda tanda (30/11/2026, tema 1 de «Pendientes para terminar»): solo existen como medallas (sin celda en la hoja de
+	# fichas). Elementos y materiales puntuales, números, stickers, jefes y riesgo; después las legendarias por nivel y las icónicas.
+	"fire_brazier": {"code": "C59", "name": "Brasero", "description": "+1 mult por cada dado de fuego en la combinación.", "rarity": "common", "family": "element",
+		"effects": [{"kind": "die_mult_if", "filter": {"element_is": ["fire"]}, "amount": 1}]},
+	"water_sudestada": {"code": "C60", "name": "Sudestada", "description": "El agua suma su +5 con cualquier número, no solo con 1, 2 o 3.", "rarity": "rare", "family": "element",
+		"effects": [{"kind": "rule", "rule": "water_any"}]},
+	"earth_terruno": {"code": "C61", "name": "Terruño", "description": "La tierra gana +1 más por cada otro dado conservado al relanzar (3 en vez de 2).", "rarity": "common", "family": "element",
+		"effects": [{"kind": "earth_gain", "amount": 1}]},
+	"wind_pampero": {"code": "C62", "name": "Pampero", "description": "El viento no se reinicia entre manos: conserva lo acumulado hasta terminar el encuentro.", "rarity": "rare", "family": "element",
+		"effects": [{"kind": "rule", "rule": "wind_keeps"}]},
+	"electric_storm": {"code": "C63", "name": "Tormenta", "description": "Cada dado con electricidad suma +1 mult por cada otro dado con electricidad en la misma combinación.", "rarity": "epic", "family": "element",
+		"effects": [{"kind": "electric_link", "amount": 1}]},
+	"iron_forge": {"code": "C64", "name": "Herrería", "description": "+4 puntos por cada dado de hierro.", "rarity": "common", "family": "material",
+		"effects": [{"kind": "die_points_if", "filter": {"material_is": ["steel"]}, "amount": 4}]},
+	"copper_wire": {"code": "C65", "name": "Alambre de cobre", "description": "+1 mult por cada dado de cobre en la combinación.", "rarity": "rare", "family": "material",
+		"effects": [{"kind": "die_mult_if", "filter": {"material_is": ["copper"]}, "amount": 1}]},
+	"gold_fever": {"code": "C66", "name": "Fiebre del oro", "description": "Al ganar un encuentro, +$1 por cada dado de oro.", "rarity": "rare", "family": "material",
+		"effects": [{"kind": "encounter_cash_per_die", "filter": {"material_is": ["gold"]}, "amount": 1}]},
+	"wood_quebracho": {"code": "C67", "name": "Quebracho", "description": "La madera no olvida entre manos: lo que recuerda se conserva hasta terminar el encuentro.", "rarity": "epic", "family": "material",
+		"effects": [{"kind": "rule", "rule": "wood_keeps"}]},
+	"aces": {"code": "C68", "name": "Ases", "description": "+1 mult por cada 1 en la combinación.", "rarity": "common", "family": "number",
+		"effects": [{"kind": "die_mult_if", "filter": {"numbers": [1]}, "amount": 1}]},
+	"lucky_number": {"code": "C69", "name": "Número de la suerte", "description": "Al empezar cada encuentro sale un número del 1 al 6. Cada dado con ese número en la combinación suma +1,5 mult.", "rarity": "rare", "family": "number",
+		"effects": [{"kind": "die_mult_if", "filter": {"lucky": true}, "amount": 1.5}]},
+	"long_brew": {"code": "C70", "name": "Cebada larga", "description": "+4 puntos por cada nivel del sticker de la categoría que anotás.", "rarity": "common", "family": "sticker",
+		"effects": [{"kind": "sticker_points", "amount": 4}]},
+	"yerba": {"code": "C71", "name": "Yerba", "description": "Cada 3 manos anotadas con la misma categoría, su sticker del termo sube un nivel (si no tenía, recibe el nivel 1).", "rarity": "epic", "family": "sticker",
+		"effects": [{"kind": "sticker_growth", "every": 3}],
+		"state": {"pair_loose": 0, "trio": 0, "straight": 0, "full": 0, "poker": 0, "generala": 0}},
+	"fans": {"code": "C72", "name": "Hinchada", "description": "Contra un jefe, +1 mult a la combinación.", "rarity": "common", "family": "boss",
+		"effects": [{"kind": "cond_mult", "when": "boss", "amount": 1}]},
+	"counterpower": {"code": "C73", "name": "Contrapoder", "description": "En la primera mano de cada encuentro con jefe, su poder queda apagado.", "rarity": "epic", "family": "boss",
+		"effects": [{"kind": "boss_first_hand_off", "amount": 1}]},
+	"on_credit": {"code": "C74", "name": "Fiado", "description": "+2 mult a la combinación. Cada mano anotada te cobra $2 (si no tenés, no cobra).", "rarity": "rare", "family": "risk",
+		"effects": [{"kind": "flat_group_mult", "amount": 2}, {"kind": "hand_cost", "amount": 2}]},
+	"all_or_nothing": {"code": "C75", "name": "Todo o nada", "description": "Si anotás escalera, full, póker o generala, la mano vale el doble. Con cualquier otra categoría, vale la mitad.", "rarity": "epic", "family": "risk",
+		"effects": [{"kind": "gamble", "categories": ["Escalera", "Full", "Póker", "Generala"], "win": 2.0, "lose": 0.5}]},
+	"napa": {"code": "C76", "name": "Ñapa", "description": "Las medallas y monedas sueltas de la tienda cuestan la mitad.", "rarity": "legendary", "family": "economy",
+		"effects": [{"kind": "coin_discount_rate", "amount": 0.5}]},
+	"eternal_brewer": {"code": "C77", "name": "Cebador eterno", "description": "Los stickers del termo cuentan el doble de niveles.", "rarity": "legendary", "family": "sticker",
+		"effects": [{"kind": "rule", "rule": "sticker_double"}]},
+	"full_moon": {"code": "C78", "name": "Luna llena", "description": "Cada 6 suma +6 puntos (vale 12) y +1 mult si está en la combinación.", "rarity": "legendary", "family": "number",
+		"effects": [{"kind": "die_points_if", "filter": {"numbers": [6]}, "amount": 6}, {"kind": "die_mult_if", "filter": {"numbers": [6]}, "amount": 1}]},
+	"the_house": {"code": "C79", "name": "La casa", "description": "La mano vale ×1,5.", "rarity": "legendary", "family": "general",
+		"effects": [{"kind": "hand_factor", "amount": 1.5}]},
+	"orbit": {"code": "C80", "name": "Órbita", "description": "+0,5 mult por cada categoría distinta que anotaste en la partida.", "rarity": "legendary", "family": "growth",
+		"effects": [{"kind": "scaled_mult", "per": "run_categories", "amount": 0.5}]},
+	"instant": {"code": "C81", "name": "Instante", "description": "Las tiradas que no usás en una mano pasan a la mano siguiente del mismo encuentro.", "rarity": "legendary", "family": "rhythm",
+		"effects": [{"kind": "carry_rolls", "key": "saved", "amount": 1}], "state": {"saved": 0}},
+	"all_seeing_eye": {"code": "C82", "name": "Ojo que todo lo ve", "description": "Ningún jefe puede prohibir la generala, y la generala vale el doble de mult.", "rarity": "legendary", "family": "rule",
+		"effects": [{"kind": "rule", "rule": "generala_free"}, {"kind": "category_factor", "categories": ["Generala"], "amount": 2.0}]},
+	# Icónicas (una por vaso): nombres provisionales hasta que el autor traiga las referencias. Como mucho una equipada.
+	"icon_debut": {"code": "C83", "name": "Estreno", "description": "Icónica. +4 mult si es la primera vez que anotás esa categoría en la partida.", "rarity": "iconic", "family": "iconic",
+		"effects": [{"kind": "debut_mult", "amount": 4}]},
+	"icon_elements": {"code": "C84", "name": "Doble elemento", "description": "Icónica. El efecto de cada elemento cuenta dos veces.", "rarity": "iconic", "family": "iconic",
+		"effects": [{"kind": "rule", "rule": "element_double"}]},
+	"icon_materials": {"code": "C85", "name": "Doble material", "description": "Icónica. El efecto de cada material cuenta dos veces.", "rarity": "iconic", "family": "iconic",
+		"effects": [{"kind": "rule", "rule": "material_double"}]},
+	"icon_electrician": {"code": "C86", "name": "Electricista", "description": "Icónica. Cada dado de metal con electricidad en la combinación suma su número como mult.", "rarity": "iconic", "family": "iconic",
+		"effects": [{"kind": "die_mult_if", "filter": {"material_is": ["steel", "copper", "gold", "wood"], "element_is": ["electricity"]}, "amount": "face"}]},
+	"icon_mixed": {"code": "C87", "name": "Mezcla", "description": "Icónica. +1 mult por cada elemento distinto y cada material distinto en la combinación.", "rarity": "iconic", "family": "iconic",
+		"effects": [{"kind": "variety_mult", "amount": 1}]},
+	# Monedas de un uso de la segunda tanda.
+	"downpour": {"code": "U19", "name": "Chaparrón", "description": "En esta mano, el agua suma su +5 con cualquier número. Se consume.", "rarity": "common", "family": "use", "scope": "element", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_hand_flag", "flag": "water_any"}]},
+	"clod": {"code": "U20", "name": "Terrón", "description": "En esta mano, la tierra gana el doble en cada relanzamiento. Usala antes de relanzar. Se consume.", "rarity": "common", "family": "use", "scope": "element", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_hand_flag", "flag": "earth_double"}]},
+	"file_up": {"code": "U21", "name": "Lima", "description": "Elegí un dado suelto ya tirado: su número sube 1 (el 6 queda en 6). Se consume al elegir el dado.", "rarity": "common", "family": "use", "scope": "die", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_face_up", "amount": 1}]},
+	"tip": {"code": "U22", "name": "Propina", "description": "+$1 por cada medalla equipada. Solo durante el encuentro. Se consume.", "rarity": "common", "family": "use", "scope": "economy", "duration": "instant", "contexts": ["play"],
+		"effects": [{"kind": "use_cash_per_medal", "amount": 1}]},
+	"infusion": {"code": "U23", "name": "Infusión", "description": "Elegí un dado sin elemento: gana un elemento al azar para siempre. Se consume al elegir el dado.", "rarity": "rare", "family": "use", "scope": "die", "duration": "run", "contexts": ["play"],
+		"effects": [{"kind": "use_add_element", "amount": 1}]},
+	"lent_sticker": {"code": "U24", "name": "Sticker prestado", "description": "En esta mano, el sticker de la categoría que anotes cuenta un nivel más (si no tenés, cuenta como nivel 1). Se consume.", "rarity": "rare", "family": "use", "scope": "sticker", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_hand_flag", "flag": "sticker_plus"}]},
+	"wild_once": {"code": "U25", "name": "Comodín de un uso", "description": "En esta mano, el dado que sale 1 funciona como comodín. Se consume.", "rarity": "rare", "family": "use", "scope": "rule", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_hand_flag", "flag": "wildcard"}]},
+	"double_or_nothing": {"code": "U26", "name": "Doble o nada", "description": "En esta mano: si anotás full, póker o generala, vale el doble; si no, vale la mitad. Se consume.", "rarity": "rare", "family": "use", "scope": "hand", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_hand_flag", "flag": "double_or_nothing"}]},
+	"set_six": {"code": "U27", "name": "Al seis", "description": "Elegí un dado suelto ya tirado: pasa a 6. No afecta dados fijados por un jefe. Se consume al elegir el dado.", "rarity": "epic", "family": "use", "scope": "die", "duration": "hand", "contexts": ["play"],
+		"effects": [{"kind": "use_set_face", "amount": 6}]},
+	"second_chance": {"code": "U28", "name": "Segunda oportunidad", "description": "+1 mano en este encuentro. Aparece una sola vez por partida. Se consume.", "rarity": "epic", "family": "use", "scope": "hand", "duration": "encounter", "contexts": ["play"], "once_per_run": true,
+		"effects": [{"kind": "use_extra_hand", "amount": 1}]}
 }
+
+## Hand flags de las monedas de un uso que se comportan como una regla durante la mano (Comodín de un uso, Chaparrón…).
+const HAND_FLAGS = ["water_any", "earth_double", "sticker_plus", "wildcard", "double_or_nothing"]
+## Categorías que ganan con Doble o nada (U26).
+const DOUBLE_OR_NOTHING_WINS = ["Full", "Póker", "Generala"]
 
 static func definition(id: String) -> Dictionary:
 	if not DATA.has(id): return {}
@@ -234,7 +335,14 @@ static func locked(id: String) -> bool:
 
 ## Monedas que piden elegir un dado al usarse.
 static func targeted(id: String) -> bool:
-	return not effects(id).is_empty() and effects(id)[0].kind == "use_flip_die"
+	return not effects(id).is_empty() and effects(id)[0].kind in ["use_flip_die", "use_face_up", "use_add_element", "use_set_face"]
+
+## Icónicas: como mucho una equipada (30/11/2026).
+static func iconic(id: String) -> bool:
+	return rarity_of(id) == "iconic"
+
+static func _iconic_conflict(equipped_ids: Array, incoming_id: String) -> bool:
+	return iconic(incoming_id) and equipped_ids.any(func(other): return iconic(other))
 
 static func catalog() -> Dictionary:
 	var result: Dictionary = {}
@@ -298,7 +406,7 @@ static func can_store(inventory: Dictionary, id: String) -> bool:
 	var data := definition(id)
 	if data.is_empty(): return false
 	if data.type in ["passive", "active"]:
-		return inventory.equipped.size() < inventory.shared_capacity and (stackable(id) or id not in ids(inventory.equipped))
+		return inventory.equipped.size() < inventory.shared_capacity and (stackable(id) or id not in ids(inventory.equipped)) and not _iconic_conflict(ids(inventory.equipped), id)
 	return data.type == "consumable" and inventory.consumables.size() < inventory.consumable_capacity
 
 static func can_remove(inventory: Dictionary, id: String) -> bool:
@@ -327,6 +435,7 @@ static func can_replace(inventory: Dictionary, instance_id: int, incoming_id: St
 	if not found: return false
 	if passive:
 		if incoming_id in ids(equipped) and not stackable(incoming_id): return false
+		if _iconic_conflict(ids(equipped), incoming_id): return false
 		equipped.append(instance(incoming_id, 0))
 	else: consumables.append(instance(incoming_id, 0))
 	var limits := capacity(ids(equipped))

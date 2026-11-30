@@ -180,6 +180,22 @@ static func one_group_v13(game: Dictionary) -> String:
 	return ""
 
 ## v14 (30/11/2026, D22): saltear rivales (nada salteado todavía) y la segunda ranura de monedas de un uso.
+## v14 -> v15 (segunda tanda de medallas, 30/11/2026): monedas de un uso de la mano y manos de más del encuentro.
+## La tabla de monedas de la tienda, si es la estándar, se rehace para que entren las medallas nuevas.
+static func medals_v15(game: Dictionary) -> String:
+	if not game.has("hand_flags"): game["hand_flags"] = []
+	if not game.has("bonus_hands"): game["bonus_hands"] = 0
+	if game.get("shop_tables") is Dictionary and game.shop_tables.get("coins") is Array:
+		var standard := true
+		for entry in game.shop_tables.coins:
+			if not entry is Dictionary or entry.get("kind") != "coin" or entry.get("weight") != 1.0: standard = false
+		if standard:
+			const Shop = preload("res://scripts/shop.gd")
+			game.shop_tables["coins"] = Shop.default_tables().coins
+			if game.shop_tables.get("coin_rarity_weights") is Dictionary and game.shop_tables.coin_rarity_weights.get("passive") is Dictionary:
+				game.shop_tables.coin_rarity_weights.passive["iconic"] = Shop.default_tables().coin_rarity_weights.passive.iconic
+	return ""
+
 static func skip_v14(game: Dictionary) -> String:
 	var inventory = game.get("coin_inventory")
 	if not inventory is Dictionary or not inventory.get("equipped") is Array or not inventory.get("consumables") is Array: return "inventario anterior inválido"

@@ -32,13 +32,18 @@ RIMS = sf.sm.RIMS
 GROUPS = [
     ("mult", "Multiplican una combinación", ["pair_mult", "twopair_mult", "trio_mult", "straight", "full", "poker", "generala"]),
     ("pts", "Suman puntos a una combinación", ["pair_pts", "twopair_pts", "trio_pts", "straight_pts", "full_pts", "poker_pts", "generala_pts"]),
-    ("num", "Premian números", ["num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "sixes", "even", "odd"]),
-    ("dice", "Materiales y gemas", ["metal", "elemental", "gems", "tempered_gem", "jeweler"]),
-    ("rule", "Cambian una regla", ["straight4", "wildcard", "free_reroll", "pair_double"]),
-    ("roll", "Tiradas y manos", ["first_roll", "served", "unused_rolls", "last_roll", "second_hand", "reserve_roll", "extra_roll_perm", "extra_hand"]),
-    ("grow", "Crecen o se gastan", ["veteran", "accumulated", "streak", "bosshunter", "spent"]),
-    ("bonus", "Bono según lo que tenés", ["flat_mult", "thermos", "collection", "level_veteran", "leftovers", "interest"]),
-    ("money", "Plata, tienda y bolsillos", ["gold", "collector", "discount", "free_renewal", "vendor_gift", "pocket", "pocket_small"]),
+    ("num", "Premian números", ["num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "sixes", "even", "odd", "aces", "lucky_number", "full_moon"]),
+    ("dice", "Materiales y gemas", ["metal", "elemental", "gems", "tempered_gem", "jeweler", "iron_forge", "copper_wire", "gold_fever", "wood_quebracho"]),
+    ("rule", "Cambian una regla", ["straight4", "wildcard", "free_reroll", "pair_double", "all_seeing_eye"]),
+    ("roll", "Tiradas y manos", ["first_roll", "served", "unused_rolls", "last_roll", "second_hand", "reserve_roll", "extra_roll_perm", "extra_hand", "instant"]),
+    ("grow", "Crecen o se gastan", ["veteran", "accumulated", "streak", "bosshunter", "spent", "orbit"]),
+    ("bonus", "Bono según lo que tenés", ["flat_mult", "thermos", "collection", "level_veteran", "leftovers", "interest", "long_brew", "yerba", "eternal_brewer"]),
+    ("money", "Plata, tienda y bolsillos", ["gold", "collector", "discount", "free_renewal", "vendor_gift", "pocket", "pocket_small", "napa"]),
+    # Segunda tanda (30/11/2026): grupos nuevos, solo en el juego B.
+    ("elem", "Un elemento puntual", ["fire_brazier", "water_sudestada", "earth_terruno", "wind_pampero", "electric_storm"]),
+    ("boss", "Contra los jefes", ["fans", "counterpower"]),
+    ("risk", "Riesgo: más poder con costo", ["on_credit", "all_or_nothing", "the_house"]),
+    ("iconic", "Icónicas, una por vaso", ["icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]),
 ]
 COMBO = {"pair": "pair", "twopair": "twopair", "trio": "trio", "straight": "straight", "full": "full", "poker": "poker", "generala": "generala"}
 ENAMEL = {
@@ -51,6 +56,10 @@ ENAMEL = {
     "grow": ramp("08240e", "0e3e18", "186228", "288a34", "76cc6c"),
     "bonus": ramp("2e0822", "540e3a", "82185a", "b03080", "ec7cbc"),
     "money": ramp("2e1c04", "4e3208", "745010", "9a6e1c", "d8aa48"),
+    "elem": ramp("101820", "1c2c3c", "2c4458", "40607a", "7c9cb8"),
+    "boss": ramp("0a2038", "143a60", "205c8c", "3a84b8", "8cc4ec"),
+    "risk": ramp("0c0c0c", "1a1a1a", "2a2a2a", "3e3e3e", "6a6a6a"),
+    "iconic": ramp("1c4c78", "3476a8", "5aa0d0", "86c4ea", "c4e6fa"),
 }
 ACCENT = {"r": (hexc("ff8a70"), hexc("e0383c"), hexc("8c1420")), "b": (hexc("a8d4ff"), hexc("3c8ce4"), hexc("1c4690")),
           "g": (hexc("b4f09c"), hexc("4cb84c"), hexc("1c6a30")), "y": (hexc("fff4a8"), hexc("f0c040"), hexc("a86e14")),
@@ -122,6 +131,10 @@ SHAPES_B = {
     "grow": ("Flecha hacia arriba", sf.poly([(0, -17), (15, -3), (12, -3), (12, 15), (-12, 15), (-12, -3), (-15, -3)], 1.0), (0, 2)),
     "bonus": ("Trébol", multi(disc_at(0, -7.1, 8.5), disc_at(-7.1, 0, 8.5), disc_at(7.1, 0, 8.5), disc_at(0, 7.1, 8.5), rect_at(-7.5, -7.5, 7.5, 7.5)), (0, 0)),
     "money": ("Bolsa de plata", multi(disc_at(0, 4, 12.6), rect_at(-12.4, 2, 12.4, 11, 4), sf.poly([(-8, -16), (-3, -13.5), (0, -16.5), (3, -13.5), (8, -16), (4.5, -9), (-4.5, -9)]), rect_at(-6.5, -11, 6.5, -6, 1)), (0, 4)),
+    "elem": ("Orbe", sf.ellipse(31, 31), (0, 0)),
+    "boss": ("Chapa octogonal", sf.poly(ngon(8, 16.6, -90 + 22.5), 1.0), (0, 0)),
+    "risk": ("Rombo de naipe", sf.poly([(0, -17.5), (15.8, 0), (0, 17.5), (-15.8, 0)], 1.5), (0, 0)),
+    "iconic": ("Sol de Mayo", sf.poly(starpts(16, 16.6, 13.4)), (0, 0)),
 }
 CELLS = {"A": (30, 41), "B": (32, 36)}
 
