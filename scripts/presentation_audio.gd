@@ -1,76 +1,172 @@
 extends Node
-## Original synthesized PCM. No recordings, external assets or gameplay random draws.
-const FAMILIES = ["dice", "club", "ambient", "effects"]
-var players: Dictionary = {}
+## Sonidos y música del juego (docs/AUDIO.md). Dos canales con volumen propio: juego y música.
+## Los archivos son originales y se generan con tools/audio; acá solo se reproducen. No usa el azar de la partida.
+
+signal cued(cue: String)
+
+const CupThrow = preload("res://scripts/cup_throw.gd")
+const SFX_PATH := "res://assets/audio/sfx/%s.wav"
+const MUSIC_PATH := "res://assets/audio/musica/%s.res"
+## Archivos de cada sonido. Si hay varios, se alternan en orden para que no se repita siempre el mismo.
+const SOUNDS := {
+	"mix": ["mezclar_0", "mezclar_1", "mezclar_2"],
+	"throw": ["tirar_0", "tirar_1", "tirar_2"],
+	"land": ["mesa_0", "mesa_1", "mesa_2", "mesa_3", "mesa_4"],
+	"cup": ["vaso_0", "vaso_1"],
+	"score": ["anotar"],
+	"score_big": ["anotar_grande"],
+	"move": ["agrupar"],
+	"buy": ["comprar"],
+	"repair": ["reparar"],
+	"break": ["resquebrajar"],
+	"level": ["nivel"],
+	"speak": ["vendedor_0", "vendedor_1", "vendedor_2", "vendedor_3", "vendedor_4"],
+}
+## Tema de cada ambiente; «semilla» es el del jefe final.
+const MUSIC := {"dia": "nivel_1", "tarde": "nivel_2", "noche": "nivel_3", "cierre": "nivel_4", "espacio": "nivel_5", "agujero_negro": "nivel_6", "cielo": "nivel_7", "semilla": "semilla"}
+const VOICES := 12
+const CROSSFADE := 0.7
+
+var voices: Array[AudioStreamPlayer] = []
+var music_players: Array[AudioStreamPlayer] = []
 var preferences: Dictionary = {}
-var environment := "dia"
 var last_cue := ""
-static var cache: Dictionary = {}
+## Tema que corresponde a este momento, suene o no.
+var track := ""
+## Sonidos que faltan de una secuencia sin animación: [{"time": segundos, "cue": nombre}].
+var pending: Array = []
+var _clock := 0.0
+var _next_voice := 0
+var _turns: Dictionary = {}
+var _active := 0
+var _weights := [0.0, 0.0]
+var _fade: Tween
 
 func _ready() -> void:
-	for family in FAMILIES:
+	_protect_master()
+	for index in range(VOICES):
+		var voice := AudioStreamPlayer.new()
+		voice.name = "Juego%d" % index
+		add_child(voice)
+		voices.append(voice)
+	for index in range(2):
 		var player := AudioStreamPlayer.new()
-		player.name = family.capitalize()
+		player.name = "Musica%d" % index
 		add_child(player)
-		players[family] = player
+		music_players.append(player)
 
-static func synth(cue: String, environment_id := "dia") -> AudioStreamWAV:
-	var key := cue + ":" + environment_id
-	if cache.has(key): return cache[key]
-	var looped := cue in ["club", "ambient"]
-	var duration := 2.0 if looped else 0.30
-	var rate := 22050
-	var count := int(duration * rate)
-	var bytes := PackedByteArray()
-	bytes.resize(count * 2)
-	var environment_index: int = ["dia", "tarde", "noche", "cierre", "espacio", "agujero_negro", "cielo"].find(environment_id)
-	for i in range(count):
-		var t := float(i) / rate
-		var sample := 0.0
-		var noise := fposmod(sin(i * 12.9898 + 78.233) * 43758.5453, 1.0) * 2.0 - 1.0
-		if cue == "club": sample = 0.07 * sin(TAU * 60 * t) + 0.025 * sin(TAU * 180 * t)
-		elif cue == "ambient":
-			var frequency := 100.0 + maxi(0, environment_index) * 20.0
-			sample = 0.08 * sin(TAU * frequency * t) + 0.03 * sin(TAU * (frequency * 1.5) * t)
-		elif cue in ["roll", "move"]:
-			var local := fposmod(t, 0.075 if cue == "roll" else 0.13)
-			sample = (noise * 0.42 + sin(TAU * 180 * local) * 0.35) * exp(-local * 65) * maxf(0.0, 1.0 - t / duration)
-		else:
-			var frequency := 260.0 if cue == "score" else 420.0 if cue == "buy" else 520.0 if cue == "repair" else 180.0 if cue == "break" else 210.0 if cue == "speak" else 320.0
-			sample = (sin(TAU * frequency * t) * 0.26 + sin(TAU * frequency * 1.5 * t) * 0.10) * exp(-t * 15)
-			if cue == "break": sample += noise * 0.22 * exp(-t * 25)
-		var encoded := int(clampf(sample, -1, 1) * 32767)
-		bytes[i * 2] = encoded & 255
-		bytes[i * 2 + 1] = (encoded >> 8) & 255
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = rate
-	stream.stereo = false
-	stream.data = bytes
-	if looped:
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_begin = 0
-		stream.loop_end = count
-	cache[key] = stream
-	return stream
+## Con varios golpes encima de la música y todo al máximo la suma se pasa: un limitador evita que sature.
+static func _protect_master() -> void:
+	for index in range(AudioServer.get_bus_effect_count(0)):
+		if AudioServer.get_bus_effect(0, index) is AudioEffectHardLimiter: return
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, limiter)
+
+static func path_of(cue_name: String, variant := 0) -> String:
+	return SFX_PATH % SOUNDS[cue_name][variant % SOUNDS[cue_name].size()]
+
+func game_volume() -> float:
+	return 0.0 if preferences.get("muted", false) else float(preferences.get("game_volume", 0.0))
+
+func music_volume() -> float:
+	return 0.0 if preferences.get("muted", false) else float(preferences.get("music_volume", 0.0))
+
+func _audible() -> bool:
+	return DisplayServer.get_name() != "headless"
 
 func configure(values: Dictionary, environment_id: String) -> void:
-	var changed: bool = environment != environment_id
-	environment = environment_id
 	preferences = values.duplicate()
-	for family in players:
-		var volume: float = preferences.get(family + "_volume", 0.5)
-		players[family].volume_db = linear_to_db(maxf(0.00001, volume))
-		if preferences.get("muted", false) or volume == 0: players[family].stop()
-	for family in ["club", "ambient"]:
-		if preferences.get("muted", false) or preferences.get(family + "_volume", 0.0) == 0 or DisplayServer.get_name() == "headless": continue
-		if changed or not players[family].playing:
-			players[family].stream = synth(family, environment)
-			players[family].play()
+	if game_volume() <= 0.0:
+		stop_sequence()
+		for voice in voices: voice.stop()
+	for voice in voices: voice.volume_linear = game_volume()
+	track = MUSIC.get(environment_id, MUSIC.dia)
+	_update_music()
 
-func cue(name_value: String) -> void:
-	last_cue = name_value
-	var family := "dice" if name_value in ["roll", "move"] else "effects"
-	if preferences.get("muted", false) or preferences.get(family + "_volume", 0.0) <= 0 or DisplayServer.get_name() == "headless": return
-	players[family].stream = synth(name_value, environment)
-	players[family].play()
+## Todo callado, por ejemplo al silenciar.
+func is_silent() -> bool:
+	return voices.all(func(voice): return not voice.playing) and music_players.all(func(player): return not player.playing)
+
+func cue(cue_name: String) -> void:
+	if not SOUNDS.has(cue_name): return
+	last_cue = cue_name
+	var turn: int = _turns.get(cue_name, 0)
+	_turns[cue_name] = turn + 1
+	cued.emit(cue_name)
+	if game_volume() <= 0.0 or not _audible(): return
+	var voice := _free_voice()
+	voice.stream = load(path_of(cue_name, turn))
+	voice.volume_linear = game_volume()
+	voice.play()
+
+func _free_voice() -> AudioStreamPlayer:
+	for voice in voices:
+		if not voice.playing: return voice
+	_next_voice = (_next_voice + 1) % voices.size()
+	return voices[_next_voice]
+
+## Tirada sin animación: los dados ya están en la mesa, así que solo se oye cómo la tocan.
+func throw_without_animation(count: int) -> void:
+	var first := CupThrow.landed_frame(0)
+	var items: Array = []
+	for order in range(count): items.append({"time": (CupThrow.landed_frame(order) - first) * CupThrow.FRAME_SECONDS, "cue": "land"})
+	play_sequence(items)
+
+## «Probar sonidos» de Opciones: una tirada entera de cinco dados con sus tiempos.
+func preview_throw() -> void:
+	var items: Array = []
+	for entry in CupThrow.sound_cues(5): items.append({"time": entry[0] * CupThrow.FRAME_SECONDS, "cue": entry[1]})
+	play_sequence(items)
+
+func play_sequence(items: Array) -> void:
+	pending = items.duplicate()
+	_clock = 0.0
+	_advance(0.0)
+
+func stop_sequence() -> void:
+	pending.clear()
+
+func _process(delta: float) -> void:
+	_advance(delta)
+
+func _advance(delta: float) -> void:
+	_clock += delta
+	while not pending.is_empty() and pending[0].time <= _clock:
+		cue(pending.pop_front().cue)
+
+## Cambia de tema con un fundido y sigue en el mismo punto del compás: todos tienen la misma forma.
+func _update_music() -> void:
+	if music_volume() <= 0.0 or not _audible():
+		if _fade != null: _fade.kill()
+		for index in range(2):
+			music_players[index].stop()
+			_weights[index] = 0.0
+		return
+	var current := music_players[_active]
+	if current.playing and current.get_meta("track", "") == track:
+		_apply_music_volume()
+		return
+	var stream: AudioStream = load(MUSIC_PATH % track)
+	var from := 0.0
+	if current.playing: from = fposmod(current.get_playback_position() / current.stream.get_length(), 1.0) * stream.get_length()
+	if _fade != null: _fade.kill()
+	_active = 1 - _active
+	var next := music_players[_active]
+	next.stop()
+	next.stream = stream
+	next.set_meta("track", track)
+	_weights[_active] = 0.0
+	_apply_music_volume()
+	next.play(from)
+	var old := _active ^ 1
+	var old_weight: float = _weights[old]
+	_fade = create_tween()
+	_fade.tween_method(func(t: float):
+		_weights[_active] = t
+		_weights[old] = old_weight * (1.0 - t)
+		_apply_music_volume(), 0.0, 1.0, CROSSFADE)
+	_fade.tween_callback(music_players[old].stop)
+
+func _apply_music_volume() -> void:
+	for index in range(2): music_players[index].volume_linear = music_volume() * float(_weights[index])

@@ -46,7 +46,7 @@ El menú todavía no tiene un campo para ingresar una semilla a mano (quedó sin
 - Mientras corre una animación la mesa no se puede tocar. **La primera vez se ve entera**; desde la segunda aparece «Omitir animación». La marca se guarda en la partida guardada (`seed_finale_seen`, clave opcional que no cambia la versión; sin partida, vale para la sesión).
 - Sin movimiento (o velocidad 0) no hay animaciones: se pasa directo a cada estado quieto.
 - La muerte del guardián (decisión del autor del 24/11) pasa al salir de la tienda, no al vencerlo. Al volver con «Continuar partida» a la mano con el maletín, el guardián sigue vivo y muere al salir.
-- Sin sonido todavía (D10).
+- Tiene su propio arreglo del tango desde el encuentro hasta el final ([AUDIO.md](AUDIO.md)); las animaciones todavía no tienen efectos (D10).
 - Todo el azar de la presentación es visual: sale de la semilla y del tiempo, nunca del azar de la jugada.
 
 ## Arte
@@ -64,6 +64,6 @@ Generado por código (`py -3.13 tools/art/make_semilla.py`) en `assets/art/pixel
 
 ## Pendiente
 
-Premio al ganar, contenido de los créditos, música y efectos (D10), objetivo final (D07/D11), campo para ingresar semilla a mano (sin confirmar) y sesión humana de juego.
+Premio al ganar, contenido de los créditos, efectos de sus animaciones (D10), objetivo final (D07/D11), campo para ingresar semilla a mano (sin confirmar) y sesión humana de juego.
 
 **25/11/2026:** si La Semilla sorteó el poder de Don Cebador (`thermos_theft`), solo anula los stickers: el termo no se mueve de la mesa (`Game.thermos_stolen()` es falso en La Semilla). Tras vencer al guardián se entra directo a la mano con el maletín (tienda obligatoria después de cada jefe).

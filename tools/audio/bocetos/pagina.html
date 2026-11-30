@@ -1,0 +1,298 @@
+<meta charset="utf-8">
+<title>Sonidos de la mesa</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Mesa de bar: paño, madera, hueso y latón. Un solo aspecto oscuro, como el juego.
+   Layout: mezclador fijo; la tirada animada con sus sonidos y después la música. */
+:root{
+  --noche:#10141b; --pano:#18352c; --pano2:#214839; --madera:#3a2519; --hueso:#efe6cf; --gris:#aaa795; --laton:#e2ad45; --tinta:#141008;
+  --display:"Jersey 15",ui-monospace,monospace; --texto:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+body{background:var(--noche);color:var(--hueso);font:15px/1.5 var(--texto);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:960px;margin:0 auto;padding-block:24px 56px;display:grid;gap:36px}
+main > *{min-width:0}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;font-weight:400;letter-spacing:.02em}
+h1{font-size:2.8rem;line-height:1.1;color:var(--laton)}
+h2{font-size:2rem;margin-bottom:4px}
+h3{font-size:1.6rem;color:var(--laton);margin-bottom:8px}
+p{margin:0;max-width:66ch;color:var(--gris)}
+button{font:inherit;color:var(--hueso);background:var(--madera);border:2px solid #6b4a30;border-radius:2px;padding:8px 10px;cursor:pointer}
+button:hover{border-color:var(--laton)}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button[aria-pressed="true"],button.sonando{background:var(--laton);border-color:var(--laton);color:var(--tinta)}
+#mezclador{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--noche);border-bottom:2px solid var(--madera);padding-block:10px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--noche);z-index:10}
+#mezclador label{display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:1.35rem;flex:1 1 230px;min-width:0}
+#mezclador label span{width:4.2em}
+#mezclador input{flex:1;min-width:0;accent-color:var(--laton)}
+#mezclador output{width:2.6em;text-align:right;font-variant-numeric:tabular-nums;font-family:var(--texto);font-size:.85rem;color:var(--gris)}
+#aviso{color:#ffb4a0;flex-basis:100%}
+.fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#escena{margin-top:14px;background:var(--pano);border:6px solid var(--madera)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+#tiempos{position:relative;height:36px;background:var(--tinta);margin-bottom:12px;overflow:hidden}
+#tiempos span{position:absolute;top:0;bottom:0;border-left:2px solid var(--laton);padding-left:5px;font:500 .74rem/36px var(--texto);white-space:nowrap}
+#tiempos i{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0}
+.principal{font-family:var(--display);font-size:1.55rem;padding:8px 28px}
+.panel{background:var(--pano);border:2px solid var(--pano2);padding:16px;display:grid;gap:12px;margin-top:14px}
+.panel h3{margin:0}
+.panel p{color:#c9c6b2}
+.niveles{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px}
+.niveles button{display:grid;padding:8px 4px;line-height:1.25;min-width:0}
+.niveles b{font-family:var(--display);font-weight:400;font-size:1.6rem}
+.niveles small{font-size:.72rem;opacity:.85}
+.barra{height:8px;background:var(--tinta);position:relative;overflow:hidden}
+.barra i{position:absolute;inset:0 auto 0 0;width:0;background:var(--laton)}
+.ahora{min-height:4.6em}
+.ahora strong{color:var(--hueso);display:block;font-weight:600}
+</style>
+
+<main>
+  <header>
+    <h1>Sonidos de la mesa</h1>
+    <p>Selección completa de música y sonidos. Todavía no se integró nada al juego.</p>
+  </header>
+
+  <div id="mezclador">
+    <label><span>Juego</span><input id="vol-juego" type="range" min="0" max="100" value="85"><output></output></label>
+    <label><span>Música</span><input id="vol-musica" type="range" min="0" max="100" value="60"><output></output></label>
+    <button id="parar" type="button">Parar todo</button>
+    <p id="aviso" role="status" hidden></p>
+  </div>
+
+  <section aria-labelledby="t-dados">
+    <h2 id="t-dados">Cuero y hueso</h2>
+    <div id="escena"><canvas id="lienzo" width="800" height="390" aria-label="Animación del vaso tirando los dados"></canvas></div>
+    <div id="tiempos"><i id="cabezal"></i></div>
+    <div class="fila"><button type="button" class="principal" id="tirar">Tirada completa</button></div>
+    <div class="fila" id="elegidos" style="margin-top:14px"></div>
+  </section>
+
+  <section aria-labelledby="tema">
+    <h2 id="tema"></h2>
+    <div class="panel">
+      <p>Típica de 16 bits: bandoneón, violín, piano y contrabajo.</p>
+      <div class="niveles" id="niveles"></div>
+      <div class="barra"><i id="avance"></i></div>
+      <div class="ahora" id="ahora"></div>
+      <div class="fila"><button type="button" id="solo">Escuchar</button><button type="button" id="tour" aria-pressed="false">Recorrer los niveles</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const D = /*DATOS*/null;
+const FRAME = D.sfx.timeline.frame;
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+/* ------------------------------------------------ audio */
+let ctx, bus = {}, buffers = new Map(), vivos = new Set();
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    for (const canal of ["juego", "musica"]) { bus[canal] = ctx.createGain(); bus[canal].connect(ctx.destination); volumen(canal); }
+  }
+  if (ctx.state !== "running") ctx.resume();
+  return ctx;
+}
+function volumen(canal) {
+  const input = $("#vol-" + canal), v = input.value / 100;
+  input.nextElementSibling.textContent = input.value;
+  if (bus[canal]) bus[canal].gain.setTargetAtTime(v * v * 1.25, ctx.currentTime, .02);
+}
+function cargar(ruta) {
+  if (!buffers.has(ruta)) {
+    const pedido = fetch(ruta).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(data => new Promise((ok, no) => audio().decodeAudioData(data, ok, no)));
+    pedido.catch(() => { buffers.delete(ruta); aviso("No se pudo cargar " + ruta + ". Volvé a tocar el botón."); });
+    buffers.set(ruta, pedido);
+  }
+  return buffers.get(ruta);
+}
+function aviso(texto) { $("#aviso").textContent = texto; $("#aviso").hidden = !texto; }
+function disparar(buffer, cuando) {
+  const s = ctx.createBufferSource();
+  s.buffer = buffer; s.connect(bus.juego); s.start(cuando); vivos.add(s);
+  s.onended = () => vivos.delete(s);
+}
+function callar() { vivos.forEach(s => s.stop()); vivos.clear(); }
+const turno = new Map();
+function variante(lista) {
+  turno.set(lista, ((turno.get(lista) ?? -1) + 1) % lista.length);
+  return lista[turno.get(lista)];
+}
+let ultimo = 0;
+async function sonar(lista, cincoDados) {
+  audio(); aviso("");
+  const pedido = ++ultimo;
+  const rutas = Array.from({ length: cincoDados ? 5 : 1 }, () => variante(lista));
+  let bufs;
+  try { bufs = await Promise.all(rutas.map(cargar)); } catch (e) { return; }
+  if (pedido !== ultimo) return;
+  tirada = null; callar(); dibujar(-1);
+  const t = ctx.currentTime + .04, l = D.sfx.timeline.land;   // cinco dados, con la separación real de la tirada
+  bufs.forEach((b, i) => disparar(b, t + (cincoDados ? l[i] - l[0] : 0)));
+}
+
+/* ------------------------------------------------ sonidos */
+const NOMBRES = { mix: "Mezclar", throw: "Tirar", land: "Tocan la mesa", cup: "Vuelve el vaso", score: "Anotar", big: "Anotar grande", agrupar: "Armar grupo", comprar: "Comprar", reparar: "Reparar", romper: "Se resquebraja", nivel: "Nivel nuevo", vendedor: "Habla el vendedor" };
+for (const [evento, nombre] of Object.entries(NOMBRES)) {
+  const b = el("button", { type: "button", textContent: "▶ " + nombre });
+  b.onclick = () => { b.classList.add("sonando"); setTimeout(() => b.classList.remove("sonando"), 350); sonar(D.sfx.elegidos[evento], evento === "land"); };
+  $("#elegidos").append(b);
+}
+
+/* ------------------------------------------------ música */
+let pista = null, pedidoMusica = 0, recorrido = false;
+const duracion = clave => D.musica.loops[clave];
+function posicion() { return pista ? (pista.desde + ctx.currentTime - pista.inicio) % duracion(pista.clave) : 0; }
+function cortar(p, fundido) {
+  if (!p) return;
+  const t = ctx.currentTime;
+  p.ganancia.gain.cancelScheduledValues(t);
+  p.ganancia.gain.setValueAtTime(p.ganancia.gain.value, t);
+  p.ganancia.gain.linearRampToValueAtTime(0, t + fundido);
+  p.fuente.stop(t + fundido + .02);
+}
+async function tocarMusica(clave) {
+  audio(); aviso("");
+  const pedido = ++pedidoMusica;
+  marcar(clave, true);
+  let buffer;
+  try { buffer = await cargar("musica/" + clave + ".mp3"); } catch (e) { marcar(pista?.clave); return; }
+  if (pedido !== pedidoMusica) return;
+  const L = duracion(clave), lead = D.musica.lead_in;
+  const desde = pista ? posicion() / duracion(pista.clave) * L : 0;   // sigue en el mismo compás
+  cortar(pista, .7);
+  const fuente = ctx.createBufferSource(), ganancia = ctx.createGain(), t = ctx.currentTime;
+  fuente.buffer = buffer; fuente.loop = true; fuente.loopStart = lead; fuente.loopEnd = lead + L;
+  ganancia.gain.setValueAtTime(0, t); ganancia.gain.linearRampToValueAtTime(1, t + (pista ? .7 : .03));
+  fuente.connect(ganancia).connect(bus.musica);
+  fuente.start(t, lead + desde);
+  pista = { clave, fuente, ganancia, inicio: t, desde, desdeCambio: t };
+  marcar(clave);
+}
+function pararMusica() {
+  pedidoMusica++; recorrido = false;
+  if (pista) cortar(pista, .15);
+  pista = null; marcar();
+}
+function marcar(clave, cargando) {
+  document.querySelectorAll("#niveles button").forEach(b => b.setAttribute("aria-pressed", b.dataset.clave === clave));
+  const nivel = clave && D.musica.levels.find(l => l.id === clave.slice(1)), caja = $("#ahora");
+  caja.replaceChildren();
+  if (nivel) caja.append(el("strong", { textContent: `${nivel.name} · ${nivel.place}: ${nivel.mood.toLowerCase()}${cargando ? " (cargando)" : ""}` }), el("p", { textContent: `${nivel.what} ${nivel.bpm} pulsos por minuto.` }));
+  else caja.append(el("p", { textContent: "Elegí un nivel para escucharlo." }));
+  $("#solo").textContent = clave ? "Parar" : "Escuchar";
+  $("#tour").setAttribute("aria-pressed", recorrido);
+  if (!clave) $("#avance").style.width = "0";
+}
+$("#tema").textContent = D.musica.songs.B.name;
+for (const n of D.musica.levels) {
+  const b = el("button", { type: "button", title: n.name + ": " + n.what }, el("b", { textContent: n.id === "8" ? "★" : n.id }), el("small", { textContent: n.id === "8" ? "Semilla" : n.place.replace(" · Dios", "") }));
+  b.dataset.clave = "B" + n.id; b.setAttribute("aria-pressed", "false");
+  b.onclick = () => { recorrido = false; tocarMusica("B" + n.id); };
+  $("#niveles").append(b);
+}
+$("#solo").onclick = () => pista ? pararMusica() : (recorrido = false, tocarMusica("B1"));
+$("#tour").onclick = () => { if (recorrido) { recorrido = false; marcar(pista?.clave); } else { recorrido = true; tocarMusica("B1"); } };
+marcar();
+
+/* ------------------------------------------------ escena: misma cuenta que scripts/cup_throw.gd */
+const lienzo = $("#lienzo"), g = lienzo.getContext("2d");
+const arte = {}; for (const n of ["vaso", "frente", "dado"]) { arte[n] = new Image(); arte[n].onload = () => dibujar(-1); arte[n].src = `art/${n}.png`; }
+const REST = [1352, 520], LIFT = [1230, 372], TILT = 118, ORIGEN = [640, 230];
+const SX = [0, -6, 6, -8, 8, -6, 6, -4, 4, 0], SY = [0, -2, 0, -4, 0, -2, 0, -2, 0, 0];
+const SPIN = [540, -480, 600, -520, 460], DELAYS = D.sfx.timeline.delays;
+const LUGARES = [[770, 505], [860, 462], [935, 530], [1015, 470], [1090, 520]];
+let valores = [2, 5, 3, 6, 1], tirada = null;
+const suave = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const entre = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function pose(f) {
+  if (f < 10) return { c: [REST[0] + SX[f], REST[1] + SY[f]], r: 0, sacude: true };
+  f -= 10; if (f < 9) { const t = suave((f + 1) / 9); return { c: entre(REST, LIFT, t), r: -TILT * t }; }
+  f -= 9; if (f < 22) { const golpe = f < 8 && f % 2; return { c: [LIFT[0], LIFT[1] + (golpe ? 3 : 0)], r: -(TILT + (golpe ? 6 : 0)) }; }
+  f -= 22; if (f < 10) { const t = suave((f + 1) / 10), c = entre(REST, LIFT, 1 - t); c[1] -= Math.sin(t * Math.PI) * 10; return { c, r: -TILT * (1 - t) }; }
+  return { c: [REST[0], REST[1] - (f - 10 === 1 ? 4 : 0)], r: 0 };
+}
+function estadoDado(i, f) {
+  const fin = LUGARES[i], salida = 19;
+  if (f < 0 || f >= salida + 22) return { c: fin, giro: 0 };
+  let t = (f - salida - DELAYS[i]) / 12;
+  if (f < salida || t <= 0) return null;
+  t = Math.min(1, t);
+  const a = -TILT * Math.PI / 180, boca = [LIFT[0] + 88 * Math.sin(a) + (i - 2) * 6, LIFT[1] - 88 * Math.cos(a) + 6];
+  const c = entre(boca, fin, 1 - (1 - t) ** 2);
+  c[1] = boca[1] + (fin[1] - boca[1]) * t + Math.sin(t * Math.PI) * 28 * (1 - t);
+  if (t > .75) c[1] -= Math.sin((t - .75) / .25 * Math.PI) * 5;
+  return { c, giro: SPIN[i] * (1 - t) };
+}
+const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function dado(c, giro, valor, escala = 1) {
+  g.save(); g.translate(Math.round(c[0] - ORIGEN[0]), Math.round(c[1] - ORIGEN[1])); g.rotate(giro * Math.PI / 180); g.scale(escala, escala);
+  g.drawImage(arte.dado, -31, -31, 62, 62);
+  g.fillStyle = "#1c130d";
+  for (const p of PUNTOS[valor]) g.fillRect(-18 + (p % 3) * 14, -18 + Math.floor(p / 3) * 14, 8, 8);
+  g.restore();
+}
+function dibujar(f) {
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#18352c"; g.fillRect(0, 0, 800, 390);
+  g.fillStyle = "#1c3e33"; for (let y = 0; y < 390; y += 6) for (let x = (y % 12) / 2; x < 800; x += 12) g.fillRect(x, y, 2, 2);
+  const p = f < 0 ? { c: REST, r: 0 } : pose(Math.min(54, Math.floor(f))), n = Math.floor(f);
+  const vaso = img => { g.save(); g.translate(p.c[0] - ORIGEN[0], p.c[1] - ORIGEN[1]); g.rotate(p.r * Math.PI / 180); g.drawImage(img, -72, -94, 144, 188); g.restore(); };
+  vaso(arte.vaso);
+  if (p.sacude) {
+    [-32, 0, 30].forEach((dx, k) => dado([p.c[0] + dx, 452 + (p.c[1] - REST[1]) - ((n + k) % 3) * 5], n * 37 + k * 50, valores[k], .78));
+    vaso(arte.frente);
+  }
+  for (let i = 0; i < 5; i++) { const s = estadoDado(i, f < 0 ? -1 : n); if (s) dado(s.c, s.giro, valores[i]); }
+}
+const TOTAL = D.sfx.timeline.end + .35;
+for (const [nombre, t] of [["Mezcla", 0], ["Tiro", D.sfx.timeline.throw], ["Mesa", D.sfx.timeline.land[0]], ["Vaso", D.sfx.timeline.cup]]) {
+  const s = el("span", { textContent: nombre }); s.style.left = t / TOTAL * 100 + "%"; $("#tiempos").append(s);
+}
+async function tirar() {
+  audio(); aviso("");
+  const pedido = ++ultimo, tl = D.sfx.timeline;
+  const plan = [[D.sfx.elegidos.mix, tl.mix], [D.sfx.elegidos.throw, tl.throw], ...tl.land.map(t => [D.sfx.elegidos.land, t]), [D.sfx.elegidos.cup, tl.cup]].map(([lista, t]) => ({ ruta: variante(lista), t }));
+  let bufs;
+  try { bufs = await Promise.all(plan.map(p => cargar(p.ruta))); } catch (e) { return; }
+  if (pedido !== ultimo) return;
+  callar();
+  const t0 = ctx.currentTime + .08;
+  plan.forEach((p, i) => disparar(bufs[i], t0 + p.t));
+  valores = valores.map(() => 1 + Math.floor(Math.random() * 6));
+  tirada = { t0 };
+}
+$("#tirar").onclick = tirar;
+$("#parar").onclick = () => { ultimo++; tirada = null; callar(); if (ctx) pararMusica(); dibujar(-1); $("#cabezal").style.left = "0"; };
+for (const canal of ["juego", "musica"]) {
+  const input = $("#vol-" + canal);
+  try { const v = localStorage.getItem("vol-" + canal); if (v !== null) input.value = v; } catch (e) {}
+  input.oninput = () => { volumen(canal); try { localStorage.setItem("vol-" + canal, input.value); } catch (e) {} };
+  volumen(canal);
+}
+function cuadro() {
+  if (tirada) {
+    const t = Math.max(0, ctx.currentTime - tirada.t0 - (ctx.outputLatency || 0));
+    dibujar(Math.min(t / FRAME, 55));
+    $("#cabezal").style.left = Math.min(100, t / TOTAL * 100) + "%";
+    if (t > TOTAL) tirada = null;
+  }
+  if (pista) {
+    $("#avance").style.width = posicion() / duracion(pista.clave) * 100 + "%";
+    // el recorrido pasa de nivel cada ocho compases
+    if (recorrido && ctx.currentTime - pista.desdeCambio > duracion(pista.clave) / 2) {
+      pista.desdeCambio = Infinity;
+      const sig = Number(pista.clave.slice(1)) + 1;
+      if (sig <= 8) tocarMusica("B" + sig); else { recorrido = false; marcar(pista.clave); }
+    }
+  }
+  requestAnimationFrame(cuadro);
+}
+dibujar(-1); requestAnimationFrame(cuadro);
+</script>

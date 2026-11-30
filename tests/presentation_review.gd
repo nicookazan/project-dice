@@ -41,16 +41,22 @@ func _initialize() -> void:
 	# Verify actual playback routing with a silent output on the player itself.
 	# Synthesis and routing are checked; this does not assert human auditory approval.
 	scene.preferences.muted = false
-	scene.preferences.club_volume = 0
-	scene.preferences.ambient_volume = 0
+	scene.preferences.game_volume = 0.001
+	scene.preferences.music_volume = 0.001
 	scene.audio.configure(scene.preferences, "dia")
-	scene.audio.players.dice.volume_db = -80
-	scene.audio.cue("roll")
-	if not scene.audio.players.dice.playing: failures.append("Dice player did not start")
+	scene.audio.cue("mix")
+	await process_frame
+	if not scene.audio.voices.any(func(voice): return voice.playing): failures.append("Game sound did not start")
+	if not scene.audio.music_players.any(func(player): return player.playing): failures.append("Music did not start")
+	# Cambio de nivel: el tema nuevo arranca y el anterior se apaga al terminar el fundido.
+	scene.audio.configure(scene.preferences, "noche")
+	await create_timer(1.2).timeout
+	var playing: Array = scene.audio.music_players.filter(func(player): return player.playing)
+	if playing.size() != 1 or playing[0].get_meta("track") != "nivel_3" or playing[0].get_playback_position() <= 0: failures.append("Level change did not crossfade to the new theme")
 	scene.preferences.muted = true
 	scene.audio.configure(scene.preferences, "dia")
-	if scene.audio.players.values().any(func(player): return player.playing): failures.append("Mute did not stop audio")
-	preload("res://scripts/presentation_audio.gd").synth("roll").save_to_wav("res://test-results/presentacion-dados.wav")
+	await process_frame
+	if not scene.audio.is_silent(): failures.append("Mute did not stop audio")
 	print("PRESENTATION REVIEW: 12 captures; routing/mute/instant invariants; failures=" + str(failures))
 	quit(0 if failures.is_empty() else 1)
 

@@ -9,3 +9,4 @@
 *.png binary
 *.wav binary
 *.ogg binary
+*.res binary

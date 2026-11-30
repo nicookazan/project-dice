@@ -2,6 +2,8 @@
 
 # Presentación, audio y accesibilidad — paso 19
 
+> Actualización del 29/11/2026: el audio y sus volúmenes se rehicieron. Lo vigente está en [AUDIO.md](AUDIO.md); reemplaza lo que sigue sobre sonido (cuatro categorías, club y ambiente, PCM de `presentation_audio.gd`).
+
 27 de octubre de 2026. Implementación de prototipo; dirección artística, textos y mezcla finales pendientes de revisión del autor.
 
 ## Decisión D10 del usuario

@@ -60,5 +60,6 @@ Al completar, registrar archivos modificados, pruebas ejecutadas, demostración,
 - `presentation_state.gd`, `presentation_audio.gd`, `presentation_preferences.gd` y `main.gd`: frases/avisos, cuatro familias de audio original, silencio, volumen, velocidad, reducción de estímulos y contraste. Preferencias persistidas aparte del guardado.
 - Suite completa: **2017 comprobaciones, cero fallos** (1959 anteriores + 58 nuevas). Partida natural por UI con semilla 3 idéntica en tres velocidades; snapshots incluyen azar, stock, recibos y puntuación. Compra, rotura y reparación emiten señales una sola vez.
 - `tests/presentation_review.gd`: doce capturas por resolución y prueba real de reproducción/silencio, sin errores. Evidencias `test-results/<resolución>-presentacion-*.png`, WAV de dados e informe `presentation_demo`.
+- 29/11/2026: el audio pasa a dos canales (Juego y Música), con tango por nivel y sonidos elegidos por el autor sobre bocetos; reemplaza el punto 7. Contrato en [AUDIO.md](../AUDIO.md).
 - [Contrato, inventario de procedencia y límites](../PRESENTACION-Y-ACCESIBILIDAD.md). D10 resuelta para bebida; propuestas de arte/texto/sonido listas para revisión, sin atribuir aprobación humana ni catálogo D07 final. Próximo: 20, balance y ejecutable.
 
