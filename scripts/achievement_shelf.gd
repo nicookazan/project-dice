@@ -1,6 +1,6 @@
 extends "res://scripts/coin_shelf.gd"
 ## Colecciones · Logros (tema 4, 30/11/2026): la vitrina. El mismo mueble que las medallas (pared de tablones y tres
-## estantes), con los 30 logros en una sola página, ordenados por grupo. Lo conseguido se ve en color; lo que falta, en
+## estantes), con los logros de a 30 por página, ordenados por grupo. Lo conseguido se ve en color; lo que falta, en
 ## silueta. Al pasar el mouse se lee el nombre, el grupo, la condición, el progreso (jefes) y qué desbloquea.
 ## Solo presentación: no toca la partida ni la partida guardada.
 const AchievementArt = preload("res://scripts/achievement_art.gd")
@@ -20,11 +20,14 @@ func _init() -> void:
 func collect_ids() -> Array:
 	return Achievements.ids()
 
-func page_count() -> int:
-	return 1
+## Tres estantes de diez por página. Con los logros de sinergias (tema 7) son 42: dos páginas.
+const ACHIEVEMENTS_PER_PAGE := SHELVES * PER_ROW
 
-func show_page(_index: int) -> void:
-	page = 0
+func page_count() -> int:
+	return maxi(1, ceili(float(ids.size()) / ACHIEVEMENTS_PER_PAGE))
+
+func show_page(index: int) -> void:
+	page = clampi(index, 0, page_count() - 1)
 	for child in shelf_layer.get_children(): child.free()
 	var pitch_y := SHELF_AREA.size.y / SHELVES
 	var pitch_x := SHELF_AREA.size.x / PER_ROW
@@ -32,13 +35,21 @@ func show_page(_index: int) -> void:
 		var plank_y := (shelf + 1) * pitch_y - 26.0
 		_plank(Rect2(0, plank_y, SHELF_AREA.size.x, 22))
 		for slot in PER_ROW:
-			var index: int = shelf * PER_ROW + slot
-			if index >= ids.size(): continue
-			_icon(ids[index], Rect2(slot * pitch_x + (pitch_x - ICON_SIZE.x) / 2.0, plank_y - ICON_SIZE.y + 4, ICON_SIZE.x, ICON_SIZE.y))
+			var at: int = page * ACHIEVEMENTS_PER_PAGE + shelf * PER_ROW + slot
+			if at >= ids.size(): continue
+			_icon(ids[at], Rect2(slot * pitch_x + (pitch_x - ICON_SIZE.x) / 2.0, plank_y - ICON_SIZE.y + 4, ICON_SIZE.x, ICON_SIZE.y))
 	page_label.text = "%d / %d logros%s" % [earned.filter(func(id): return id in ids).size(), ids.size(), " · progreso con todo desbloqueado: ya no suma logros" if all_unlocked else ""]
-	left_arrow.hide()
-	right_arrow.hide()
-	select(selected if selected in ids else ids[0])
+	if page_count() > 1:
+		page_label.text += " · página %d / %d" % [page + 1, page_count()]
+		left_arrow.show()
+		right_arrow.show()
+		left_arrow.disabled = page == 0
+		right_arrow.disabled = page == page_count() - 1
+	else:
+		left_arrow.hide()
+		right_arrow.hide()
+	var first: String = ids[page * ACHIEVEMENTS_PER_PAGE]
+	select(selected if selected in ids and ids.find(selected) / ACHIEVEMENTS_PER_PAGE == page else first)
 
 func _icon(id: String, spot: Rect2) -> void:
 	var button := Button.new()
@@ -64,7 +75,7 @@ func select(id: String) -> void:
 	for group in Achievements.GROUPS:
 		if group[0] == Achievements.DATA[id].group: group_name = group[1]
 	var status := "Conseguido" if id in earned else "Falta"
-	var progress := Achievements.progress_of(id, bosses_defeated)
+	var progress := Achievements.progress_of(id, bosses_defeated, synergies_seen)
 	if id not in earned and not progress.is_empty(): status += " (%d/%d)" % [progress.done, progress.total]
 	meta_label.text = group_name + " · " + status
 	var text := Achievements.text_of(id)

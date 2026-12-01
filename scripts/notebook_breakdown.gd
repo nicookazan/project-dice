@@ -9,6 +9,7 @@ const Gems = preload("res://scripts/gems.gd")
 const DieCard = preload("res://scripts/die_card.gd")
 const BossRules = preload("res://scripts/boss_rules.gd")
 const Stickers = preload("res://scripts/stickers.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 
 ## Orden de los iconos en libreta-iconos-v4.png (tools/art/make_libreta_v4.py); -1 = sin icono.
 const ICON_GEM := 0
@@ -43,6 +44,8 @@ static func family(source: String) -> Array:
 		"number": return ["numero", ICON_NUMBER]
 		"coin", "consumable": return ["coin", ICON_COIN]
 		"sticker": return ["sticker", ICON_STICKER]
+		# Sinergia (tema 7): con el color de su elemento y el icono de elemento.
+		"synergy": return [Synergies.element_of(parts[1]), ICON_ELEMENT]
 	return ["boss", ICON_BOSS]
 
 static func rule_text(source: String, context: Dictionary) -> String:
@@ -54,6 +57,7 @@ static func rule_text(source: String, context: Dictionary) -> String:
 		"number": return "Mejora global: los dados que muestran %s valen puntos extra." % parts[2]
 		"coin", "consumable": return Coins.definition(parts[1]).get("description", "")
 		"boss": return BossRules.description(context.get("boss_rule", {}), context.get("boss_state", {}), context.get("hand", 1))
+		"synergy": return Synergies.text_of(parts[1])
 	return ""
 
 static func title_of(source: String, context: Dictionary) -> String:
@@ -61,6 +65,7 @@ static func title_of(source: String, context: Dictionary) -> String:
 	var name: String = names.call(source) if names.is_valid() else source
 	if source.begins_with("coin:"): return "Medalla · " + name
 	if source.begins_with("consumable:"): return "Moneda · " + name
+	if source.begins_with("synergy:"): return "Sinergia · " + name
 	return name
 
 static func term(op: String, value: float, color: String, icon: int, data: Dictionary) -> Dictionary:

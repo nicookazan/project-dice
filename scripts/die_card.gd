@@ -8,6 +8,7 @@ const Materials = preload("res://scripts/materials.gd")
 const BossRules = preload("res://scripts/boss_rules.gd")
 const FeltLayout = preload("res://scripts/felt_layout.gd")
 const Tip = preload("res://scripts/item_tooltip.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 
 enum Style { FELT, SHOP }
 
@@ -24,6 +25,7 @@ const NAMES := {
 const HINTS := {
 	"steel": "+3 puntos cada vez que se conserva al relanzar otros dados. Si se relanza, vuelve a 0.",
 	"copper": "+0,5 al multiplicador cada vez que se relanza.",
+	"gold": "+$3 si está en la combinación de la mano que gana el encuentro.",
 	"wood": "Recuerda los números que sacó en esta mano: cuando forma grupo, los suma todos como puntos.",
 	"emerald": "Duplica los puntos propios del dado.",
 	"sapphire": "Suma +2 al multiplicador del grupo.",
@@ -52,6 +54,7 @@ var shop_hint_panel: PanelContainer
 var hint_panel: Polygon2D
 var hint_border: Line2D
 var hint_label: RichTextLabel
+var shown_synergies: Array = []
 
 func _ready() -> void:
 	name = "DieCard"
@@ -104,7 +107,9 @@ func _ready() -> void:
 	hide()
 
 ## Muestra la ficha de `die`. En la tienda, `anchor` es el rectángulo del dado y la ficha va arriba.
-func show_for(die: Dictionary, global_points: Dictionary, boss_context: Dictionary, style: Style, anchor := Rect2(), felt_top := FELT_TOP) -> void:
+## `synergies` (tema 7): sinergias del dado en la mesa (Game.table_synergies); van en la ventana de arriba.
+func show_for(die: Dictionary, global_points: Dictionary, boss_context: Dictionary, style: Style, anchor := Rect2(), felt_top := FELT_TOP, synergies: Array = []) -> void:
+	shown_synergies = synergies
 	label.text = bbcode(die, global_points, boss_context)
 	if style == Style.FELT:
 		var points := FeltLayout.band(felt_top, felt_top + FELT_HEIGHT)
@@ -159,6 +164,13 @@ func hint_lines(die: Dictionary, boss_context: Dictionary) -> Dictionary:
 		if entry[0] == "shell" and die.get("shell_broken", false): continue
 		rich.append("%s: %s" % [color_text(id, NAMES[id]), HINTS[key]])
 		plain.append("%s: %s" % [NAMES[id], HINTS[key]])
+	# Sinergias del dado (tema 7): nombre en el color de su elemento; las de entre dados dicen con cuántos.
+	for id in shown_synergies:
+		var name := "Sinergia %s" % Synergies.name_of(id)
+		var text := Synergies.text_of(id)
+		if Synergies.kind_of(id) == "pair": text = "(con otro dado igual) " + text
+		rich.append("%s: %s" % [color_text(Synergies.element_of(id), name), text])
+		plain.append("%s: %s" % [name, text])
 	return {"rich": rich, "plain": plain}
 
 ## Ventana sobre la ficha con lo que hace cada modificador del dado (mismo ancho que la ficha).
@@ -175,6 +187,11 @@ func show_hints(die: Dictionary, boss_context: Dictionary, felt_top: float) -> v
 	var width := FeltLayout.RIGHT - x_left - 14.0
 	var text_height := Tip.pixel_font().get_multiline_string_size("\n".join(plain), HORIZONTAL_ALIGNMENT_LEFT, width, HINT_FONT_SIZE).y + 6.0
 	var top := bottom - maxf(text_height + HINT_PAD.y * 2.0, 50.0)
+	# El paño se angosta hacia arriba: se vuelve a medir con el ancho de arriba (con las sinergias el texto es más largo).
+	for pass_index in 2:
+		var narrow := FeltLayout.RIGHT - (FeltLayout.left(top) + HINT_PAD.x) - 14.0
+		text_height = Tip.pixel_font().get_multiline_string_size("\n".join(plain), HORIZONTAL_ALIGNMENT_LEFT, narrow, HINT_FONT_SIZE).y + 6.0
+		top = bottom - maxf(text_height + HINT_PAD.y * 2.0, 50.0)
 	var points := FeltLayout.band(top, bottom)
 	hint_panel.polygon = points
 	hint_border.points = points

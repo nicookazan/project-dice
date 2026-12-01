@@ -68,3 +68,7 @@ Contrato del sistema de vasos. Plan y decisiones: [5. vasos nuevos](https://app.
 
 - Balance: un vaso con mejoras de entrada facilita la jugada; se mide en el tema 6 (simulación).
 - Prueba del autor en el juego.
+
+## Tienda después del jefe (01/12/2026, tema 7)
+
+Con los cuatro vasos que arrancan con mejoras, la sección de componentes abre en la tienda después del jefe y vende solo elementos (también al renovar), para poder armar sinergias. Con el vaso de cuero no cambia nada. Ver [SINERGIAS.md](SINERGIAS.md).

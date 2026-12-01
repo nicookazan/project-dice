@@ -41,6 +41,10 @@ BORROW = {
     "five_earth": "earth_terruno", "five_wind": "wind_pampero",
     "five_steel": "iron_forge", "five_copper": "copper_wire", "five_gold": "gold_fever", "five_wood": "wood_quebracho",
     "sixes_generala": "sixes", "served_generala": "served", "full_notebook": "collection",
+    # Sinergias (tema 7): cada logro muestra la medalla que desbloquea.
+    "synergy_first": "syn_affinity", "synergy_steel": "syn_forge", "synergy_copper": "syn_cable", "synergy_gold": "syn_goldsmith",
+    "synergy_wood": "syn_carpenter", "synergy_fire": "syn_stove", "synergy_water": "syn_cistern", "synergy_electricity": "syn_rod",
+    "synergy_earth": "syn_furrow", "synergy_wind": "syn_whirl", "synergy_three": "syn_chain", "synergy_all": "syn_alchemist",
 }
 LEVELS = {"level_3": "3", "level_5": "5", "level_7": "7"}
 

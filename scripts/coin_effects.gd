@@ -27,11 +27,21 @@ static func matches(filter: Dictionary, die: Dictionary, number: int, context: D
 static func die_amount(effect: Dictionary, number: int) -> float:
 	return float(number) if str(effect.amount) == "face" else float(effect.amount)
 
+## Decisión 7.15 (tema 7): una medalla de un elemento o material puntual cuenta el doble en un dado cuya sinergia activa
+## usa ese elemento o material (rules.gd marca el dado con `syn_tags`).
+static func synergy_boost(filter: Dictionary, die: Dictionary) -> float:
+	var tags: Array = die.get("syn_tags", [])
+	if tags.is_empty(): return 1.0
+	for key in ["element_is", "material_is"]:
+		for id in filter.get(key, []):
+			if id in tags: return 2.0
+	return 1.0
+
 static func die_points(equipped: Array, impulses: Array, die: Dictionary, number: int, context: Dictionary = {}) -> Array:
 	var result: Array = []
 	for item in _each(equipped, ["die_points_if"]):
 		if matches(item.effect.filter, die, number, context):
-			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number)})
+			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number) * synergy_boost(item.effect.filter, die)})
 	for item in _each(impulses, ["impulse"]):
 		if number in item.effect.numbers:
 			result.append({"source": "consumable:" + item.id, "amount": float(item.effect.amount)})
@@ -42,7 +52,30 @@ static func die_mult(equipped: Array, die: Dictionary, number: int, context: Dic
 	var result: Array = []
 	for item in _each(equipped, ["die_mult_if"]):
 		if matches(item.effect.filter, die, number, context):
-			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number)})
+			result.append({"source": "coin:" + item.id, "amount": die_amount(item.effect, number) * synergy_boost(item.effect.filter, die)})
+	return result
+
+## Medallas de sinergia (C88–C99) que miran cuántas sinergias hay activas en la combinación (`context.synergy_count`):
+## Afinidad suma puntos, Alquimista suma mult y Reacción en cadena multiplica con tres o más.
+static func synergy_points(equipped: Array, context: Dictionary) -> Array:
+	var count := int(context.get("synergy_count", 0))
+	var result: Array = []
+	for item in _each(equipped, ["synergy_points"]):
+		if count > 0: result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount) * count})
+	return result
+
+static func synergy_mult(equipped: Array, context: Dictionary) -> Array:
+	var count := int(context.get("synergy_count", 0))
+	var result: Array = []
+	for item in _each(equipped, ["synergy_mult"]):
+		if count > 0: result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount) * count})
+	return result
+
+static func synergy_factors(equipped: Array, context: Dictionary) -> Array:
+	var count := int(context.get("synergy_count", 0))
+	var result: Array = []
+	for item in _each(equipped, ["synergy_factor"]):
+		if count >= int(item.effect.minimum): result.append({"source": "coin:" + item.id, "amount": float(item.effect.factor)})
 	return result
 
 ## Efectos de la segunda tanda que miran toda la combinación. `live` son los dados del grupo ya marcados con lo que el jefe
@@ -54,8 +87,11 @@ static func combo_mult(equipped: Array, category: String, live: Array, context: 
 		var amount := 0.0
 		match effect.kind:
 			"electric_link":
-				var charged := live.filter(func(die): return die.get("element", "") == "electricity" and not die.get("off_element", false)).size()
-				amount = float(charged * maxi(charged - 1, 0)) * float(effect.amount)
+				var charged_dice := live.filter(func(die): return die.get("element", "") == "electricity" and not die.get("off_element", false))
+				var charged := charged_dice.size()
+				# Cada dado cargado suma por los otros; con una sinergia de electricidad, ese dado suma el doble (7.15).
+				for die in charged_dice:
+					amount += float(maxi(charged - 1, 0)) * float(effect.amount) * (2.0 if "electricity" in die.get("syn_tags", []) else 1.0)
 			"variety_mult": amount = float(variety_count(live)) * float(effect.amount)
 			"debut_mult":
 				if category not in context.get("run_categories", []): amount = float(effect.amount)
@@ -127,12 +163,13 @@ static func category_factors(equipped: Array, category: String) -> Array:
 		if category in item.effect.categories: result.append({"source": "coin:" + item.id, "amount": float(item.effect.amount)})
 	return result
 
-## Plata al ganar el encuentro por dado que cumple el filtro (Fiebre del oro).
+## Plata al ganar el encuentro por dado que cumple el filtro (Fiebre del oro). Un dado marcado con `syn_tags` (sinergia
+## activa en la mano ganadora) cobra el doble (7.15).
 static func cash_per_die(equipped: Array, dice: Array) -> int:
 	var total := 0
 	for item in _each(equipped, ["encounter_cash_per_die"]):
 		for die in dice:
-			if matches(item.effect.filter, die, int(die.get("value", 0))): total += int(item.effect.amount)
+			if matches(item.effect.filter, die, int(die.get("value", 0))): total += int(item.effect.amount) * int(synergy_boost(item.effect.filter, die))
 	return total
 
 static func categories_for(category: String, rules: Dictionary) -> Array:

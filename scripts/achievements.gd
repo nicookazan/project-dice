@@ -14,8 +14,12 @@ extends RefCounted
 ## - {"kind": "seed", "cup": id}: vencer a La Semilla con ese vaso.
 ## - {"kind": "five", "field": "element"|"material", "value": id}: anotar escalera, full o generala con los 5 dados de ese elemento o material.
 ## - {"kind": "sixes_generala"}, {"kind": "served_generala"}, {"kind": "full_notebook"}.
+## - Sinergias (tema 7, 01/12/2026; la partida guardada lleva las vistas en `synergies_seen`):
+##   {"kind": "synergy_any"} la primera; {"kind": "synergy_material"|"synergy_element", "value": id} todas las de ese
+##   material o elemento; {"kind": "synergy_group", "count": N} N sinergias en una misma combinación; {"kind": "synergy_all"}.
 const Coins = preload("res://scripts/coins.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 
 ## Vasos (tema 5, scripts/cups.gd): cada logro de La Semilla da la icónica de ese vaso y desbloquea el vaso siguiente
 ## de la cadena (Cups.unlocked_by_achievement); el vaso no va en `unlocks`, que son solo monedas.
@@ -26,7 +30,7 @@ const ELEMENT_NAMES := {"fire": "fuego", "water": "agua", "electricity": "electr
 const MATERIAL_NAMES := {"steel": "hierro", "copper": "cobre", "gold": "oro", "wood": "madera"}
 
 ## Grupos de la vitrina, en orden.
-const GROUPS := [["progress", "Progreso"], ["bosses", "Jefes"], ["seed", "La Semilla"], ["elements", "Elementos"], ["materials", "Materiales"], ["combos", "Combinaciones"], ["tutorial", "Tutorial"]]
+const GROUPS := [["progress", "Progreso"], ["bosses", "Jefes"], ["seed", "La Semilla"], ["elements", "Elementos"], ["materials", "Materiales"], ["combos", "Combinaciones"], ["synergies", "Sinergias"], ["tutorial", "Tutorial"]]
 
 const DATA := {
 	"tutorial_completed": {"name": "Tutorial completado", "text": "Terminaste el tutorial con el vendedor.", "group": "tutorial", "when": {"kind": "tutorial"}, "unlocks": ["vendor_gift"]},
@@ -58,7 +62,19 @@ const DATA := {
 	"five_wood": {"name": "Cinco de madera", "text": "Anotá escalera, full o generala con los 5 dados de madera.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "wood"}, "unlocks": ["wood_quebracho"]},
 	"sixes_generala": {"name": "Generala de seises", "text": "Anotá una generala de seises.", "group": "combos", "when": {"kind": "sixes_generala"}, "unlocks": ["sixes"]},
 	"served_generala": {"name": "Servida", "text": "Anotá una generala en la primera tirada.", "group": "combos", "when": {"kind": "served_generala"}, "unlocks": ["served"]},
-	"full_notebook": {"name": "Libreta llena", "text": "Anotá las 7 categorías en una misma partida.", "group": "combos", "when": {"kind": "full_notebook"}, "unlocks": ["collection"]}}
+	"full_notebook": {"name": "Libreta llena", "text": "Anotá las 7 categorías en una misma partida.", "group": "combos", "when": {"kind": "full_notebook"}, "unlocks": ["collection"]},
+	"synergy_first": {"name": "Primera sinergia", "text": "Anotá una combinación con una sinergia activa.", "group": "synergies", "when": {"kind": "synergy_any"}, "unlocks": ["syn_affinity"]},
+	"synergy_steel": {"name": "Herrero", "text": "Activá las 5 sinergias del hierro.", "group": "synergies", "when": {"kind": "synergy_material", "value": "steel"}, "unlocks": ["syn_forge"]},
+	"synergy_copper": {"name": "Electricista", "text": "Activá las 5 sinergias del cobre.", "group": "synergies", "when": {"kind": "synergy_material", "value": "copper"}, "unlocks": ["syn_cable"]},
+	"synergy_gold": {"name": "Buscador de oro", "text": "Activá las 5 sinergias del oro.", "group": "synergies", "when": {"kind": "synergy_material", "value": "gold"}, "unlocks": ["syn_goldsmith"]},
+	"synergy_wood": {"name": "Ebanista", "text": "Activá las 5 sinergias de la madera.", "group": "synergies", "when": {"kind": "synergy_material", "value": "wood"}, "unlocks": ["syn_carpenter"]},
+	"synergy_fire": {"name": "Parrillero", "text": "Activá las 4 sinergias del fuego.", "group": "synergies", "when": {"kind": "synergy_element", "value": "fire"}, "unlocks": ["syn_stove"]},
+	"synergy_water": {"name": "Aguatero", "text": "Activá las 4 sinergias del agua.", "group": "synergies", "when": {"kind": "synergy_element", "value": "water"}, "unlocks": ["syn_cistern"]},
+	"synergy_electricity": {"name": "Chispero", "text": "Activá las 4 sinergias de la electricidad.", "group": "synergies", "when": {"kind": "synergy_element", "value": "electricity"}, "unlocks": ["syn_rod"]},
+	"synergy_earth": {"name": "Chacarero", "text": "Activá las 4 sinergias de la tierra.", "group": "synergies", "when": {"kind": "synergy_element", "value": "earth"}, "unlocks": ["syn_furrow"]},
+	"synergy_wind": {"name": "Barrilete cósmico", "text": "Activá las 4 sinergias del viento.", "group": "synergies", "when": {"kind": "synergy_element", "value": "wind"}, "unlocks": ["syn_whirl"]},
+	"synergy_three": {"name": "Reacción", "text": "Anotá una combinación con 3 sinergias activas a la vez.", "group": "synergies", "when": {"kind": "synergy_group", "count": 3}, "unlocks": ["syn_chain"]},
+	"synergy_all": {"name": "Alquimia", "text": "Activá las 20 sinergias.", "group": "synergies", "when": {"kind": "synergy_all"}, "unlocks": ["syn_alchemist"]}}
 
 ## Orden de la vitrina: por grupo y, dentro del grupo, en el orden de DATA.
 static func ids() -> Array:
@@ -94,12 +110,12 @@ static func unlocker_of(coin_id: String) -> String:
 		if coin_id in DATA[id].unlocks: return id
 	return ""
 
-## Texto de la condición para la ficha de una medalla bloqueada (con el progreso de jefes si corresponde).
-static func unlock_hint(coin_id: String, bosses_defeated: Array = []) -> String:
+## Texto de la condición para la ficha de una medalla bloqueada (con el progreso de jefes o sinergias si corresponde).
+static func unlock_hint(coin_id: String, bosses_defeated: Array = [], synergies_seen: Array = []) -> String:
 	var id := unlocker_of(coin_id)
 	if id == "": return ""
 	var text: String = DATA[id].text
-	var progress := progress_of(id, bosses_defeated)
+	var progress := progress_of(id, bosses_defeated, synergies_seen)
 	if not progress.is_empty(): text += " (%d/%d)" % [progress.done, progress.total]
 	return text
 
@@ -112,19 +128,30 @@ static func all_boss_ids() -> Array:
 	for level in range(1, 8): result.append_array(level_bosses(level))
 	return result
 
-## Progreso de los logros de jefes: {"done", "total"}; vacío para los demás.
-static func progress_of(id: String, bosses_defeated: Array) -> Dictionary:
+## Progreso de los logros de jefes y de sinergias: {"done", "total"}; vacío para los demás.
+static func progress_of(id: String, bosses_defeated: Array, synergies_seen: Array = []) -> Dictionary:
 	var when: Dictionary = DATA.get(id, {}).get("when", {})
 	var wanted: Array = []
+	var seen: Array = bosses_defeated
 	match when.get("kind", ""):
 		"bosses": wanted = level_bosses(int(when.level))
 		"all_bosses": wanted = all_boss_ids()
+		"synergy_material":
+			wanted = Synergies.of_material(when.value)
+			seen = synergies_seen
+		"synergy_element":
+			wanted = Synergies.of_element(when.value)
+			seen = synergies_seen
+		"synergy_all":
+			wanted = Synergies.ids()
+			seen = synergies_seen
 		_: return {}
-	return {"done": wanted.filter(func(boss): return boss in bosses_defeated).size(), "total": wanted.size()}
+	return {"done": wanted.filter(func(item): return item in seen).size(), "total": wanted.size()}
 
 ## Logros que se cumplen con un hecho de la jugada (`fact`, ver Game.progress_facts) y los jefes vencidos hasta ahora
 ## (ya incluido el del hecho). Devuelve ids en el orden de DATA; el llamador descarta los que ya tenía.
-static func earned_by(fact: Dictionary, bosses_defeated: Array) -> Array:
+## `synergies_seen`: sinergias activadas alguna vez por la partida guardada (ya incluidas las del hecho).
+static func earned_by(fact: Dictionary, bosses_defeated: Array, synergies_seen: Array = []) -> Array:
 	var result: Array = []
 	for id in DATA:
 		var when: Dictionary = DATA[id].when
@@ -140,6 +167,11 @@ static func earned_by(fact: Dictionary, bosses_defeated: Array) -> Array:
 			"sixes_generala": hit = fact.kind == "hand" and fact.get("sixes_generala", false)
 			"served_generala": hit = fact.kind == "hand" and fact.get("served_generala", false)
 			"full_notebook": hit = fact.kind == "hand" and fact.get("full_notebook", false)
+			"synergy_any": hit = fact.kind == "hand" and not fact.get("synergies", []).is_empty()
+			"synergy_group": hit = fact.kind == "hand" and int(fact.get("synergy_count", 0)) >= int(when.count)
+			"synergy_material", "synergy_element", "synergy_all":
+				var progress := progress_of(id, bosses_defeated, synergies_seen)
+				hit = fact.kind == "hand" and not fact.get("synergies", []).is_empty() and progress.done == progress.total
 		if hit: result.append(id)
 	return result
 
@@ -147,6 +179,13 @@ static func earned_by(fact: Dictionary, bosses_defeated: Array) -> Array:
 ## `categories`: las categorías anotadas en la jugada (incluida esta).
 static func hand_fact(score: Dictionary, dice: Array, categories: Array) -> Dictionary:
 	var fact := {"kind": "hand"}
+	# Sinergias activas en la combinación anotada (tema 7): distintas, en el orden del catálogo.
+	var synergies: Array = []
+	for row in score.get("rows", []):
+		for entry in row.get("synergies", []):
+			if entry.id not in synergies: synergies.append(entry.id)
+	fact["synergies"] = synergies
+	fact["synergy_count"] = synergies.size()
 	var combo: Dictionary = {}
 	for row in score.get("rows", []):
 		if row.get("category", "") in FIVE_DICE and row.get("ids", []).size() == 5: combo = row

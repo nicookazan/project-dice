@@ -96,7 +96,8 @@ static func _test_suspension(check: Callable) -> void:
 	mixed.dice[0].material = "steel"
 	mixed.dice[0].encounter_effects.steel_points = 3.0
 	mixed.dice[0].element = "fire"
-	check.call(mixed.preview().rows[0].die_rows[0].points == 12, "gems: suspended shell preserves active material and element")
+	# Tema 7: hierro y fuego en el mismo dado (Forja) suman otra vez el hierro: 4 + 3 + 5 + 3.
+	check.call(mixed.preview().rows[0].die_rows[0].points == 15, "gems: suspended shell preserves active material and element")
 
 static func _test_mixed(check: Callable) -> Dictionary:
 	var game = Game.new(73)

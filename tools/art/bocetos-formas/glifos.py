@@ -1525,3 +1525,202 @@ def _(g):
         ".nnnnnnnnnn.",
         "..nnnnnnnn..",
         "...nnnnnn..."])
+
+
+# ---- Medallas de sinergia (tema 7, 01/12/2026): grupo «syn», forma de eslabón doble.
+@glyph(B, "syn_affinity")
+def _(g):
+    centered(g, [
+        "..yyyy.......",
+        ".y....y......",
+        "y......y.....",
+        "y...ssssss...",
+        "y..s...y..s..",
+        ".y.s..y...s..",
+        "..yyyy....s..",
+        "...s......s..",
+        "...s.....s...",
+        "....ssssss...",
+    ])
+
+
+@glyph(B, "syn_forge")
+def _(g):
+    centered(g, [
+        "..ssssssss.....",
+        ".swssssssss....",
+        ".ssssssssss....",
+        "..ssssssss.....",
+        ".....nn........",
+        ".....nn...y.y..",
+        ".....nn....y...",
+        ".....nn...y.y..",
+        ".....nn........",
+        "..ssssssssss...",
+        ".sssssssssss...",
+        "...sssssss.....",
+    ])
+
+
+@glyph(B, "syn_cable")
+def _(g):
+    centered(g, [
+        "y.y..........",
+        ".y...........",
+        "y.nn.........",
+        "...nnn.......",
+        "....n#n......",
+        ".....n#n.....",
+        "......n#n....",
+        ".......n#n...",
+        "........nnn..",
+        ".........nn.y",
+        "...........y.",
+        "..........y.y",
+    ])
+
+
+@glyph(B, "syn_goldsmith")
+def _(g):
+    centered(g, [
+        ".....tt.....",
+        "....twtt....",
+        "....tttt....",
+        ".....yy.....",
+        "...yyyyyy...",
+        "..yy....yy..",
+        ".yy......yy.",
+        ".y........y.",
+        ".y........y.",
+        ".yy......yy.",
+        "..yy....yy..",
+        "...yyyyyy...",
+    ])
+
+
+@glyph(B, "syn_carpenter")
+def _(g):
+    centered(g, [
+        "nnnn...........",
+        "n##n...........",
+        "n##nsssssssssss",
+        "n##nswsssssssss",
+        "n##nsssssssssss",
+        "nnnns.s.s.s.s.s",
+    ])
+
+
+@glyph(B, "syn_stove")
+def _(g):
+    centered(g, [
+        "......r......",
+        ".....rr...r..",
+        "....rrnr..rr.",
+        "...rrnnrrrnr.",
+        "..rrnnynnrnr.",
+        "..rnnyyynnnr.",
+        "..rnyywyynnr.",
+        "...nyyyyyn...",
+        "#############",
+        "#.#.#.#.#.#.#",
+        "#############",
+    ])
+
+
+@glyph(B, "syn_cistern")
+def _(g):
+    centered(g, [
+        "....nnnnn....",
+        "...nnnnnnn...",
+        "..n...s...n..",
+        "..n...s...n..",
+        "..n..sss..n..",
+        "..n..sbs..n..",
+        "#############",
+        "#bbbbbbbbbbb#",
+        "#bwbbbbbbbbb#",
+        "#############",
+        "#.###.###.#.#",
+    ])
+
+
+@glyph(B, "syn_rod")
+def _(g):
+    centered(g, [
+        "......w......",
+        "......s......",
+        "......s..yy..",
+        "......s.yy...",
+        "......syyyy..",
+        "......s..yy..",
+        "......s.yy...",
+        "......sy.....",
+        "......s......",
+        "....sssss....",
+        "...#######...",
+        "..#########..",
+    ])
+
+
+@glyph(B, "syn_furrow")
+def _(g):
+    centered(g, [
+        "...g.....g.....",
+        "..ggg...ggg....",
+        "...g.....g.....",
+        "nnnnnnnnnnnnnnn",
+        ".nnnnnnnnnnnnn.",
+        "...............",
+        "nnnnnnnnnnnnnnn",
+        ".nnnnnnnnnnnnn.",
+        "...............",
+        "nnnnnnnnnnnnnnn",
+        ".nnnnnnnnnnnnn.",
+    ])
+
+
+@glyph(B, "syn_whirl")
+def _(g):
+    centered(g, [
+        "....ttttt....",
+        "..tt.....tt..",
+        ".t...ttt...t.",
+        "t...t...t...t",
+        "t..t..w..t..t",
+        "t..t...t.t..t",
+        "t...ttt..t..t",
+        ".t......t..t.",
+        "..tt..tt..t..",
+        "....tt...t...",
+        ".........t...",
+    ])
+
+
+@glyph(B, "syn_chain")
+def _(g):
+    centered(g, [
+        ".rrr.....bbb.",
+        "r...r...b...b",
+        "r...ryyyb...b",
+        "r..yr...by..b",
+        ".rrry...bbbb.",
+        "....y...y....",
+        "....yyyyy....",
+    ])
+
+
+@glyph(B, "syn_alchemist")
+def _(g):
+    centered(g, [
+        "....###....",
+        ".....#.....",
+        ".....#..g..",
+        ".....#.g.g.",
+        "....#.#....",
+        "...#...#...",
+        "..#.g...#..",
+        ".#ggggggg#.",
+        "#ggwgggggg#",
+        "#ggggggggg#",
+        ".#########.",
+    ])
