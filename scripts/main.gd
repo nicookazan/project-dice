@@ -6,6 +6,7 @@ const Die = preload("res://scripts/die.gd")
 const Zone = preload("res://scripts/drop_zone.gd")
 const FeltLayout = preload("res://scripts/felt_layout.gd")
 const TableDragOverlay = preload("res://scripts/table_drag_overlay.gd")
+const SynergyFx = preload("res://scripts/synergy_fx.gd")
 const CupEntry = preload("res://scripts/cup_entry.gd")
 const DieCard = preload("res://scripts/die_card.gd")
 const DiePanel = preload("res://scripts/die_panel.gd")
@@ -36,6 +37,7 @@ const Notebook = preload("res://scripts/notebook.gd")
 const NotebookTip = preload("res://scripts/notebook_tip.gd")
 const Materials = preload("res://scripts/materials.gd")
 const Elements = preload("res://scripts/elements.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 const Gems = preload("res://scripts/gems.gd")
 const Stickers = preload("res://scripts/stickers.gd")
 const Coins = preload("res://scripts/coins.gd")
@@ -1387,7 +1389,7 @@ func update_hover_description() -> void:
 			die_card.hide()
 		else:
 			var rect := Rect2(hovered_die.global_position, hovered_die.size * hovered_die.scale)
-			die_card.show_for(game.dice[hovered_die.die_index], game.global_points, game.boss_context(), DieCard.Style.SHOP if background.shop_mode else DieCard.Style.FELT, rect, PlaysPanel.CARD_TOP if is_instance_valid(plays_panel) and not plays_panel.rows.is_empty() else DieCard.FELT_TOP)
+			die_card.show_for(game.dice[hovered_die.die_index], game.global_points, game.boss_context(), DieCard.Style.SHOP if background.shop_mode else DieCard.Style.FELT, rect, PlaysPanel.CARD_TOP if is_instance_valid(plays_panel) and not plays_panel.rows.is_empty() else DieCard.FELT_TOP, game.table_synergies().get(hovered_die.die_index, []))
 	hover_description.visible = not text.is_empty()
 	if text.is_empty(): return
 	if hover_description_body.text != text:
@@ -1699,6 +1701,8 @@ func source_name(source: String) -> String:
 		return "%s · dado %d" % [material, source.get_slice(":", 2).to_int() + 1]
 	if source.begins_with("number:global:"):
 		return "Mejora global del " + source.get_slice(":", 2)
+	if source.begins_with("synergy:"):
+		return "%s · dado %d" % [Synergies.name_of(source.get_slice(":", 1)), source.get_slice(":", 2).to_int() + 1]
 	if source.begins_with("boss:face:"): return "Jefe · cara " + source.get_slice(":", 2) + " rebajada"
 	if source == "boss:roulette": return "Jefe · ruleta de la mano"
 	var coin := source.trim_prefix("coin:").trim_prefix("consumable:")
@@ -1916,6 +1920,26 @@ func render_table() -> void:
 	overlay.smooth = not preferences.reduced_motion and preferences.speed != 0
 	overlay.reserve_ok = func(index: int) -> bool: return preferences.drag_groups and game.phase == "play" and game.groups.is_empty() and index >= 0 and index < game.dice.size() and game.dice[index].zone == "reserve" and not game.is_grouped(index) and index not in selected
 	ui.add_child(overlay)
+	ui.add_child(synergy_fx())
+
+## Animaciones de las sinergias (tema 7): la chispa de cada dado con sinergia de mismo dado y la conexión entre los
+## dados iguales del grupo armado (o de la selección, mientras se arma).
+func synergy_fx() -> Control:
+	var fx := SynergyFx.new()
+	fx.dice_nodes = table_dice
+	fx.animated = motion_enabled() and not preferences.reduced_flashes
+	if game.phase not in ["play", "hand_result"] or game.rolls_made == 0: return fx
+	var table: Dictionary = game.table_synergies()
+	for index in table:
+		for id in table[index]:
+			if Synergies.kind_of(id) == "same": fx.same[index] = [Synergies.element_of(id), Synergies.material_of(id)]
+	var ids: Array = game.groups[0].ids if not game.groups.is_empty() else selected
+	var live: Array = game.dice.map(func(die): return Rules.live_die(die, game.boss_context()))
+	var pairs := Synergies.pairs_in(live, ids, game.active_rules())
+	for id in pairs:
+		var members: Array = pairs[id]
+		for i in range(1, members.size()): fx.links.append([members[i - 1], members[i], Synergies.element_of(id), Synergies.material_of(id)])
+	return fx
 
 func add_die(parent: Node, index: int, pos: Vector2, grouped := false, angle := 0.0) -> void:
 	var die := Die.new()
@@ -2082,7 +2106,7 @@ func shop_offer_text(offer: Dictionary) -> Array:
 	match offer.kind:
 		"coin": return [Coins.definition(effect.coin_id).name, "%s · %s
 %s" % [Coins.definition(effect.coin_id).code, Coins.RARITY_NAMES[Coins.definition(effect.coin_id).rarity], Coins.definition(effect.coin_id).description]]
-		"material": return [Materials.display_name(effect.id), "Recuerda los números que sacó en la mano; cuando forma grupo, los suma todos como puntos. Se borra al empezar otra mano." if Materials.base_of(effect.id) == "wood" else "+3 puntos propios al conservarlo en un relanzamiento ajeno; relanzarlo borra el bono. Dura el encuentro." if Materials.base_of(effect.id) == "steel" else "+0.5 al multiplicador de su grupo por relanzamiento propio. Dura el encuentro."]
+		"material": return [Materials.display_name(effect.id), "Recuerda los números que sacó en la mano; cuando forma grupo, los suma todos como puntos. Se borra al empezar otra mano." if Materials.base_of(effect.id) == "wood" else "+3 puntos propios al conservarlo en un relanzamiento ajeno; relanzarlo borra el bono. Dura el encuentro." if Materials.base_of(effect.id) == "steel" else "+$3 si está en la combinación de la mano que gana el encuentro." if Materials.base_of(effect.id) == "gold" else "+0.5 al multiplicador de su grupo por relanzamiento propio. Dura el encuentro."]
 		"shell":
 			var shell: Dictionary = Gems.definition(effect.id)
 			return ["Puntos · " + shell.name, "%s\nRotura: %d%% · Reparación: $%d" % [shell.description, int(shell.break_risk * 100), shell.repair_cost]]
@@ -2313,7 +2337,7 @@ func render_shop() -> void:
 		title.add_theme_font_size_override("font_size", 18)
 		var count: int = Shop.SIZES[section]
 		var width: float = (zones[section].size.x - 24) / count
-		if section == "components" and game.components_closed():
+		if section == "components" and game.components_closed() and not game.elements_only_shop():
 			# Vasos con mejoras de arranque: la sección queda deshabilitada, sin ofertas ni renovar. El dibujo
 			# (make_tienda_deshabilitada_v1.py) oscurece el paño con su perspectiva y dice DESHABILITADA en letra pixel.
 			var closed := TextureRect.new()

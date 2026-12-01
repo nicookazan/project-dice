@@ -92,3 +92,7 @@ El nombre «Hierro» reemplaza a «Acero» en toda la interfaz; el id interno si
 ## Cambio del 22/11/2026
 
 Se quitan `rust_iron` y `rust_copper`: los metales son hierro (`steel`), cobre y oro (`Materials.METALS`). Las partidas guardadas con dados oxidados dejan de ser válidas (no existen guardados de jugadas fuera de «Continuar partida», que es nuevo). Los cuerpos 3 y 4 del shader `die_body.gdshader` y sus máscaras quedan sin uso. El oro sigue funcionando como el hierro. La madera (acumula los números de la mano) está en diseño: bocetos en `tools/art/bocetos-madera/`.
+
+## Cambio del 01/12/2026 (tema 7)
+
+El oro tiene mecánica propia: no acumula puntos y paga +$3 por cada dado de oro de la combinación de la mano que gana el encuentro (base `gold` en `Materials.TABLE`). La madera lleva además la cuenta de lo que recuerda (`wood_mem_N`, `wood_count`) para Barrilete y Rayo. Sinergias con los elementos en [SINERGIAS.md](SINERGIAS.md).

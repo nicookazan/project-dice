@@ -11,7 +11,8 @@ const IDS = [
 	"level_5_bosses", "level_6_bosses", "level_7_bosses", "all_bosses", "seed_classic", "seed_elements", "seed_materials",
 	"seed_electrician", "seed_mixed", "five_fire", "five_water", "five_electricity", "five_earth", "five_wind",
 	"five_steel", "five_copper", "five_gold", "five_wood", "sixes_generala", "served_generala", "full_notebook",
-	"tutorial_completed"]
+	"synergy_first", "synergy_steel", "synergy_copper", "synergy_gold", "synergy_wood", "synergy_fire", "synergy_water",
+	"synergy_electricity", "synergy_earth", "synergy_wind", "synergy_three", "synergy_all", "tutorial_completed"]
 ## Silueta de lo que todavía no se consiguió: el dibujo queda oscuro, sin color.
 const LOCKED_TINT := Color(0.16, 0.17, 0.22, 0.95)
 

@@ -17,6 +17,7 @@ const Tutorial = preload("res://scripts/tutorial_script.gd")
 const SkipPerks = preload("res://scripts/skip_perks.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const Cups = preload("res://scripts/cups.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 const INITIAL_ROLL := "initial_roll"
 const REROLL := "reroll"
 const HAND_SCORED := "hand_scored"
@@ -254,9 +255,14 @@ func start_hand() -> void:
 	var rules := CoinEffects.rules(active)
 	var kept: Dictionary = {}
 	if hand > 1:
+		# Turbina (tema 7): el viento de un dado de cobre con viento dura todo el encuentro, como con Pampero.
+		var table := table_synergies()
 		for die in dice:
-			if rules.get("wind_keeps", false) and die.get("element", "") == "wind" and die.hand_effects.has("wind_multiplier"): kept[die.id] = {"wind_multiplier": die.hand_effects.wind_multiplier}
-			if rules.get("wood_keeps", false) and die.get("material", "") == "wood" and die.hand_effects.has("wood_points"): kept[die.id] = {"wood_points": die.hand_effects.wood_points}
+			var turbine: bool = "turbine" in table.get(die.id, [])
+			if (rules.get("wind_keeps", false) or turbine) and die.get("element", "") == "wind" and die.hand_effects.has("wind_multiplier"): kept[die.id] = {"wind_multiplier": die.hand_effects.wind_multiplier}
+			if rules.get("wood_keeps", false) and die.get("material", "") == "wood" and die.hand_effects.has("wood_points"):
+				if not kept.has(die.id): kept[die.id] = {}
+				for key in Materials.wood_keys(die): kept[die.id][key] = die.hand_effects[key]
 	for die in dice:
 		DiceState.reset_hand(die)
 		if kept.has(die.id): die.hand_effects.merge(kept[die.id])
@@ -306,10 +312,44 @@ func _after_roll(event: Dictionary) -> void:
 		var suspended_materials: Array = []
 		for id in ["steel", "copper"]:
 			if BossRules.suspended(boss_context(), "material", id): suspended_materials.append(id)
-		Materials.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, suspended_materials)
-		# Terruño (C61) suma a la ganancia de la tierra y Terrón (U20) la duplica.
+		# Sinergias de tirada (tema 7): miran los dados en la mesa, no la combinación (todavía no hay una anotada).
+		var table := table_synergies()
+		var rules := active_rules()
+		var steel_keeps: Array = []
+		for id in table:
+			if "weathervane" in table[id] or "temper" in table[id]: steel_keeps.append(id)
+		Materials.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, suspended_materials, steel_keeps)
+		# Terruño (C61) suma a la ganancia de la tierra y Terrón (U20) la duplica. Con una sinergia de tierra, Terruño
+		# cuenta doble en ese dado (7.15); con Remolino, el viento de un dado con sinergia de viento gana el doble.
 		var earth_bonus := CoinEffects.sum_of(_active_passives(), "earth_gain")
-		Elements.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, earth_bonus, 2.0 if "earth_double" in hand_flags else 1.0)
+		var per_die := {"earth_bonus": {}, "wind_factor": {}}
+		for id in table:
+			var elements: Array = table[id].map(func(syn): return Synergies.element_of(syn))
+			if "earth" in elements and earth_bonus > 0: per_die.earth_bonus[id] = earth_bonus * 2.0
+			if "wind" in elements and rules.get("wind_double_syn", false): per_die.wind_factor[id] = 2.0
+		Elements.after_reroll(dice, event.payload.rolled_ids, event.payload.kept_ids, earth_bonus, 2.0 if "earth_double" in hand_flags else 1.0, per_die)
+		# Raíz: la madera conservada también recuerda su número.
+		for id in event.payload.kept_ids:
+			if "root" in table.get(id, []): Materials.remember_wood(dice[id], int(dice[id].value))
+		# Polvo de oro: cada relanzamiento propio da plata, con tope por encuentro (Remolino lo cuenta dos veces).
+		for id in event.payload.rolled_ids:
+			if "gold_dust" not in table.get(id, []): continue
+			var used := int(dice[id].encounter_effects.get("gold_dust", 0))
+			if used >= int(Synergies.NUMBERS.gold_dust_cap): continue
+			var times := 2 if rules.get("wind_double_syn", false) else 1
+			times = mini(times, int(Synergies.NUMBERS.gold_dust_cap) - used)
+			dice[id].encounter_effects["gold_dust"] = used + times
+			cash += int(Synergies.NUMBERS.gold_dust_cash) * times
+
+## Sinergias de cada dado en la mesa, sin mirar la combinación (mismo dado y parejas entre los cinco dados): {id: [sinergias]}.
+## Respeta lo que apaga el jefe. La usan las partes de tirada, la ficha del dado y las animaciones.
+func table_synergies() -> Dictionary:
+	var context := boss_context()
+	var live: Array = dice.map(func(die): return Rules.live_die(die, context))
+	var rules := active_rules()
+	var result: Dictionary = {}
+	for die in dice: result[die.id] = Synergies.on_table(live, die.id, rules)
+	return result
 
 func _breakage_roll() -> float:
 	return rng.randf()
@@ -835,7 +875,10 @@ func score_hand() -> bool:
 		return false
 	last_score = calculation
 	points += last_score.total
-	history.append({"hand": hand, "score": last_score.duplicate(true), "accumulated": points})
+	# Oro (7.9, 7.17): +$3 por dado de oro de la combinación en la mano que gana; Yacimiento paga en cada mano.
+	var gold := Synergies.gold_cash(dice, combination_row(last_score))
+	if gold.now > 0: cash += gold.now
+	history.append({"hand": hand, "score": last_score.duplicate(true), "accumulated": points, "gold_now": gold.now, "gold_on_win": gold.on_win})
 	for row in last_score.rows:
 		if row.get("category", "") in BossRules.CATEGORIES: category_counts[row.category] = int(category_counts.get(row.category, 0)) + 1
 	phase = "hand_result"
@@ -860,6 +903,22 @@ func score_hand() -> bool:
 		impulses = []
 		message = "Se terminaron las manos. El azar se queda con esta."
 	return true
+
+## La fila de la combinación anotada ({} si la mano fue solo sobrantes).
+static func combination_row(score: Dictionary) -> Dictionary:
+	for row in score.get("rows", []):
+		if not row.get("ids", []).is_empty() and row.get("category", "Sin combinación") in BossRules.CATEGORIES: return row
+	return {}
+
+## Dados de la mano ganadora marcados con las sinergias que tuvieron (Fiebre del oro cuenta doble en ellos, 7.15).
+func _dice_with_synergy_tags() -> Array:
+	var row := combination_row(last_score)
+	var tags: Dictionary = {}
+	for detail in row.get("die_rows", []): tags[detail.id] = Rules.synergy_tags(detail.get("synergies", []))
+	return dice.map(func(die):
+		var copy: Dictionary = die.duplicate()
+		copy["syn_tags"] = tags.get(die.id, [])
+		return copy)
 
 ## Medallas de la segunda tanda que actúan al anotar: Fiado cobra, Yerba hace crecer el sticker e Instante guarda las tiradas.
 func _after_coin_hand(score: Dictionary) -> void:
@@ -907,10 +966,15 @@ func close_encounter() -> bool:
 	if not campaign.is_empty() and is_boss(): base_reward = Campaign.candidate(campaign[level_index], selected_bosses[str(level_index)]).base_reward
 	payout = Rules.reward(cash, points, target(), hand_limit() - hand, base_reward)
 	# Cobrador (C54): suma aparte del cobro base, solo si el jefe no la suspende (el cierre ocurre en hand_result).
-	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash")) + CoinEffects.cash_per_die(_active_passives(), dice)
+	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash")) + CoinEffects.cash_per_die(_active_passives(), _dice_with_synergy_tags())
 	if collected > 0:
 		payout["coins"] = collected
 		payout.total += collected
+	# Oro de la mano ganadora (lo de Yacimiento ya se cobró al anotar).
+	var gold: int = int(history[-1].get("gold_on_win", 0)) if not history.is_empty() else 0
+	if gold > 0:
+		payout["gold"] = gold
+		payout.total += gold
 	cash += payout.total
 	# El Vendedor (tutorial): al cerrar el encuentro se queda con toda la plata. No da recompensa.
 	if boss_power_on() and BossRules.is_power(boss_rule, "cash_drain"):
@@ -969,8 +1033,10 @@ func _generated_shop() -> Dictionary:
 		staged_rng = fixed.state
 	var serial: int = shop_offer_sequence
 	var seen: Array = once_coins_seen.duplicate()
+	var elements_only := elements_only_shop()
 	for section in Shop.SECTIONS:
-		var generated := Shop.generate(section, shop_tables, sticker_catalog, passives, staged_rng, serial, seen, [] if tutorial else unlocked_coins)
+		var tables: Dictionary = elements_only_tables() if section == "components" and elements_only else shop_tables
+		var generated := Shop.generate(section, tables, sticker_catalog, passives, staged_rng, serial, seen, [] if tutorial else unlocked_coins)
 		if not generated.valid: return {"valid": false}
 		state[section] = generated.section
 		staged_rng = generated.rng_state
@@ -978,12 +1044,25 @@ func _generated_shop() -> Dictionary:
 		seen = generated.once_seen
 	# Vasos con mejoras de arranque: componentes cerrada. Se sortea igual (las demás secciones salen como con el de
 	# cuero) y se vacían sus lugares.
-	if components_closed(): state.components.slots = state.components.slots.map(func(_offer): return {})
+	# Tema 7 (7.10, 7.14): con esos vasos, la tienda después del jefe abre componentes, pero solo con elementos.
+	if components_closed() and not elements_only: state.components.slots = state.components.slots.map(func(_offer): return {})
 	return {"valid": true, "state": state, "rng_state": staged_rng, "sequence": serial, "once_seen": seen}
 
 ## La sección de componentes de la tienda está cerrada y los jefes no dan gema (Cups.components_shop).
 func components_closed() -> bool:
 	return not Cups.components_shop(cup_kind)
+
+## Tienda después de un jefe con un vaso de mejoras de arranque (tema 7, decisiones 7.10 y 7.14): componentes abre y vende
+## solo elementos, para poder armar sinergias. Con el vaso de cuero no cambia nada. Mientras dura esa visita, `rival`
+## sigue siendo el jefe vencido.
+func elements_only_shop() -> bool:
+	return components_closed() and not campaign.is_empty() and is_boss(rival)
+
+## Tablas de la tienda con solo los elementos en componentes.
+func elements_only_tables() -> Dictionary:
+	var tables := shop_tables.duplicate(true)
+	tables.components = tables.get("components", []).filter(func(offer): return offer.get("kind", "") == "element")
+	return tables
 
 ## Tienda de la mano con el maletín (antes de La Semilla): se queda solo el primer ítem de cada sección. En la visita
 ## gratis cuestan 0; las tandas nuevas que trae el restock tienen su precio normal.
@@ -1321,8 +1400,9 @@ func refresh_shop(section: String = "coins") -> bool:
 	var price := renewal_price(section)
 	if is_seed_shop_visit(): return false # la mano con el maletín solo tiene restock completo (restock_seed_shop)
 	if phase != "shop" or not can_afford(price) or not shop_state.has(section) or not reroll_prices.has(section): return false
-	if section == "components" and components_closed(): return false
-	var generated := Shop.generate(section, shop_tables, sticker_catalog, passives, rng.state, shop_offer_sequence, once_coins_seen)
+	if section == "components" and components_closed() and not elements_only_shop(): return false
+	var tables: Dictionary = elements_only_tables() if section == "components" and elements_only_shop() else shop_tables
+	var generated := Shop.generate(section, tables, sticker_catalog, passives, rng.state, shop_offer_sequence, once_coins_seen)
 	if not generated.valid or not generated.section.configured: return false
 	if free_renewals > 0: free_renewals -= 1
 	else:

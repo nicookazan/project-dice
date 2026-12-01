@@ -139,11 +139,12 @@ static func _test_composition(check: Callable) -> Dictionary:
 	Fixture.set_results(game, [4, 4, 1, 2, 3])
 	game.form_group([0, 1])
 	var row: Dictionary = game.preview().rows[0]
-	check.call(row.die_rows[0].points == 54 and row.die_rows[1].points == 19 and row.total == 78, "elements: steel, global upgrades and fire sum before equipped emerald doubles own points")
+	# Tema 7: hierro y fuego en el mismo dado arman Forja: el hierro (+3) cuenta otra vez antes de la esmeralda.
+	check.call(row.die_rows[0].points == 60 and row.die_rows[1].points == 19 and row.total == 84, "elements: steel, global upgrades and fire sum before equipped emerald doubles own points")
 	check.call(row.die_rows[0].element_effect.points == 5 and row.die_rows[0].element_effect.source == "element:fire:0", "elements: fire appears once with its source in own-point calculation")
 	check.call(game.dice[0].shell == "emerald" and game.dice[0].material == "steel" and game.dice[0].element == "fire", "elements: material, shell and element coexist")
 	game.passives = ["even"]
-	check.call(game.preview().rows[0].die_rows[0].points == 58 and game.preview().rows[0].die_rows[1].points == 21, "elements: parity coins compose with material/numeric/element points before emerald")
+	check.call(game.preview().rows[0].die_rows[0].points == 64 and game.preview().rows[0].die_rows[1].points == 21, "elements: parity coins compose with material/numeric/element points before emerald")
 	var copied: Dictionary = game.preview().rows[0].die_rows[0]
 	copied.element_effect.points = 999
 	check.call(game.preview().rows[0].die_rows[0].element_effect.points == 5, "elements: returned eligibility data is detached")
@@ -165,7 +166,8 @@ static func _test_composition(check: Callable) -> Dictionary:
 	Fixture.set_results(copper, [2, 2, 3, 3, 3])
 	copper.form_group([0, 1, 2, 3, 4])
 	var water_full: Dictionary = copper.preview().rows[0]
-	check.call(water_full.die_rows[0].points == 7 and water_full.subtotal == 48 and water_full.multiplier == 2.5 and water_full.total == 120, "elements: water applies before copper and category multiplier")
+	# Tema 7: cobre y agua en el mismo dado arman Pátina (+0,5 mult con el agua activa).
+	check.call(water_full.die_rows[0].points == 7 and water_full.subtotal == 48 and water_full.multiplier == 3.0 and water_full.total == 144, "elements: water applies before copper and category multiplier")
 	return {"steel_fire_pair": row, "water_copper_full": water_full, "future_own_factor": factored.points}
 
 static func _test_purity_and_lifetime(check: Callable) -> void:

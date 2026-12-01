@@ -5,6 +5,7 @@ const Materials = preload("res://scripts/materials.gd")
 const Elements = preload("res://scripts/elements.gd")
 const Gems = preload("res://scripts/gems.gd")
 const Stickers = preload("res://scripts/stickers.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 
 const BASES = {"Par": 5, "Doble par": 15, "Trío": 10, "Escalera": 20, "Full": 30, "Póker": 40, "Generala": 50, "Sin combinación": 0}
 # Doble par has no extra served bonus until its value is defined by design.
@@ -202,6 +203,89 @@ static func live_die(die: Dictionary, boss_context: Dictionary) -> Dictionary:
 	if BossRules.suspended(boss_context, "shell", die.get("shell", "")): live["off_shell"] = true
 	return live
 
+## Materiales y elementos de las sinergias activas de un dado: las medallas de ese material o elemento cuentan el doble en
+## ese dado (decisión 7.15: la sinergia potencia el efecto de la medalla).
+static func synergy_tags(syn_ids: Array) -> Array:
+	var tags: Array = []
+	for id in syn_ids:
+		for tag in [Synergies.material_of(id), Synergies.element_of(id)]:
+			if tag not in tags: tags.append(tag)
+	return tags
+
+## Reglas con las que se evalúa el elemento de un dado con sinergias: Soldadura y Fogón dejan activar el fuego con
+## cualquier número; Batea y Aljibe, el agua.
+static func synergy_element_rules(rules: Dictionary, syn_ids: Array) -> Dictionary:
+	if syn_ids.is_empty(): return rules
+	var result := rules.duplicate()
+	var fire_syn := syn_ids.any(func(id): return Synergies.element_of(id) == "fire")
+	var water_syn := syn_ids.any(func(id): return Synergies.element_of(id) == "water")
+	if "solder" in syn_ids or (fire_syn and rules.get("fire_any_syn", false)): result["fire_any"] = true
+	if "panning" in syn_ids or (water_syn and rules.get("water_any_syn", false)): result["water_any"] = true
+	return result
+
+## Dados de la pareja de una sinergia «pair» a la que pertenece `index` (o solo él).
+static func _synergy_members(list: Array, id: String, index: int) -> Array:
+	for entry in list:
+		if entry.id == id and index in entry.dice: return entry.dice
+	return [index]
+
+## Puntos propios que agregan las sinergias a un dado de la combinación (fuente `synergy:<id>:<dado>`). Los aportes al
+## multiplicador van a `mult_out` para sumarse después con los del grupo.
+static func synergy_points(dice: Array, index: int, number: int, group_ids: Array, syn_ids: Array, list: Array,
+		element_effect: Dictionary, steel_bonus: float, wood_bonus: float, element_factor: float, material_factor: float,
+		rules: Dictionary, mult_out: Array) -> Array:
+	var result: Array = []
+	var die: Dictionary = dice[index]
+	var tag := ":" + str(die.id)
+	var element_on: bool = element_effect.get("active", false)
+	var element_id: String = element_effect.get("id", "")
+	if "forge" in syn_ids and element_id == "fire" and element_on and steel_bonus > 0:
+		result.append({"source": "synergy:forge" + tag, "amount": steel_bonus * (Synergies.number("forge_factor") - 1.0)})
+	if "temper" in syn_ids and steel_bonus > 0:
+		result.append({"source": "synergy:temper" + tag, "amount": steel_bonus * (Synergies.number("temper_factor") - 1.0)})
+	if "vein" in syn_ids:
+		var earth: float = (float(element_effect.get("points", 0.0)) * element_factor) if element_id == "earth" else 0.0
+		var extra := (steel_bonus + earth) * (Synergies.number("vein_factor") - 1.0)
+		if extra > 0: result.append({"source": "synergy:vein" + tag, "amount": extra})
+	if "firewood" in syn_ids and element_id == "fire" and element_on and wood_bonus > 0:
+		result.append({"source": "synergy:firewood" + tag, "amount": wood_bonus * (Synergies.number("firewood_factor") - 1.0)})
+	if "irrigation" in syn_ids:
+		var shared := 0.0
+		for other in _synergy_members(list, "irrigation", index):
+			if other != index: shared += Materials.wood_points(dice[other]) * material_factor
+		if shared > 0: result.append({"source": "synergy:irrigation" + tag, "amount": shared})
+	if "grounding" in syn_ids:
+		var copper := Materials.copper_multiplier(die) * material_factor
+		if copper > 0: result.append({"source": "synergy:grounding" + tag, "amount": copper * Synergies.number("grounding_points")})
+	# Electricidad: coincidencias de más (Electroimán, Pararrayos, Rayo), la ganancia de Contacto y el doble de Rayo.
+	if element_id == "electricity":
+		var gain: float = Elements.CATALOG.electricity.gain
+		var extra_magnet := 0
+		if "electromagnet" in syn_ids:
+			for other in group_ids:
+				if other != index and int(dice[other].value) != number and Materials.is_metal(str(dice[other].get("material", ""))) and not dice[other].get("off_material", false): extra_magnet += 1
+		var extra_rod := 1 if rules.get("elec_extra_syn", false) else 0
+		var extra_light := 0
+		if "lightning" in syn_ids:
+			for other in _synergy_members(list, "lightning", index): extra_light += Materials.wood_memory_of(dice[other], number)
+		var matches: int = int(element_effect.get("matches", 0)) + extra_magnet + extra_rod + extra_light
+		if extra_magnet > 0: result.append({"source": "synergy:electromagnet" + tag, "amount": gain * extra_magnet * element_factor})
+		if extra_rod > 0: result.append({"source": "coin:syn_rod", "amount": gain * extra_rod * element_factor})
+		if extra_light > 0: result.append({"source": "synergy:lightning" + tag, "amount": gain * extra_light * element_factor})
+		var contact := 0.0
+		if "contact" in syn_ids and matches > 0:
+			contact = (Synergies.number("contact_gain") - gain) * matches * element_factor
+			result.append({"source": "synergy:contact" + tag, "amount": contact})
+		if "lightning" in syn_ids and matches > 0:
+			var total := gain * matches * element_factor + contact
+			result.append({"source": "synergy:lightning" + tag, "amount": total * (Synergies.number("lightning_factor") - 1.0)})
+		if "conductor" in syn_ids and matches > 0:
+			mult_out.append({"source": "synergy:conductor" + tag, "amount": Synergies.number("conductor_mult") * matches})
+	if "solder" in syn_ids: mult_out.append({"source": "synergy:solder" + tag, "amount": Synergies.number("solder_mult")})
+	if "patina" in syn_ids and element_id == "water" and element_on: mult_out.append({"source": "synergy:patina" + tag, "amount": Synergies.number("patina_mult")})
+	if "kite" in syn_ids and Materials.wood_count(die) > 0: mult_out.append({"source": "synergy:kite" + tag, "amount": Synergies.number("kite_mult") * Materials.wood_count(die)})
+	return result
+
 static func impulse_ids(boost: Variant) -> Array:
 	# Compatibility: the old bool meant the single Impulso (U01).
 	if boost is Array: return boost.duplicate()
@@ -267,6 +351,12 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		if not used.has(index): leftovers.append(index)
 	if not leftovers.is_empty():
 		actual.append({"ids": leftovers, "category": "Sin combinación"})
+	# Sinergias (tema 7): solo las de la combinación anotada. Los dados llegan marcados con lo que apaga el jefe.
+	var live_all: Array = dice.map(func(die): return live_die(die, boss_context))
+	var combo_ids: Array = []
+	for group in groups: combo_ids.append_array(group.ids)
+	var synergy := Synergies.active(live_all, combo_ids, leftovers, rules) if combo != "Sin combinación" else {"list": [], "by_die": {}}
+	context["synergy_count"] = synergy.list.size()
 	for group in actual:
 		var cat: String = group.category
 		var category_base: int = BASES[cat]
@@ -279,6 +369,8 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		for index in group.ids:
 			var die: Dictionary = dice[index]
 			var live := live_die(die, boss_context)
+			var syn_ids: Array = synergy.by_die.get(index, []) if cat != "Sin combinación" else []
+			live["syn_tags"] = synergy_tags(syn_ids)
 			live_dice.append(live)
 			var number: int = effective_value(die, group, rules)
 			numbers[index] = number
@@ -297,15 +389,22 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 				additions.append({"source": "material:steel:" + str(die.id), "amount": steel_bonus})
 			var wood_bonus := Materials.wood_points(die) * material_factor
 			if wood_bonus > 0 and cat != "Sin combinación": additions.append({"source": "material:wood:" + str(die.id), "amount": wood_bonus})
-			var element_effect := {} if BossRules.suspended(boss_context, "element", die.get("element", "")) else Elements.evaluate(die, dice, group.ids, cat, rules)
+			var element_effect := {} if BossRules.suspended(boss_context, "element", die.get("element", "")) else Elements.evaluate(die, dice, group.ids, cat, synergy_element_rules(rules, syn_ids))
 			if not element_effect.is_empty() and element_effect.points > 0:
 				additions.append({"source": element_effect.source, "amount": element_effect.points * element_factor})
+			var syn_mult: Array = []
+			if not syn_ids.is_empty():
+				additions.append_array(synergy_points(live_all, index, number, group.ids, syn_ids, synergy.list, element_effect, steel_bonus, wood_bonus, element_factor, material_factor, rules, syn_mult))
 			additions.append_array(CoinEffects.die_points(effective_passives, effective_impulses, live, number, context))
 			var shell_effect := Gems.evaluate(die, cat, BossRules.suspended(boss_context, "shell", die.shell))
 			var own_factors: Array = []
 			if not shell_effect.is_empty() and shell_effect.point_factor != 1.0:
 				own_factors.append({"source": shell_effect.source, "amount": shell_effect.point_factor})
 			var detail := resolve_die(shown, additions, own_factors)
+			if not syn_ids.is_empty():
+				detail["synergies"] = syn_ids.duplicate()
+				detail["synergy_mult"] = syn_mult
+			if live.get("off_material", false): detail["off_material"] = true
 			if not shell_effect.is_empty(): detail.shell_effect = shell_effect
 			if not element_effect.is_empty():
 				detail.element_effect = element_effect
@@ -340,12 +439,18 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 					multiplier_additions.append({"source": "element:wind:" + str(dice[index].id), "amount": wind_bonus})
 				if copper_bonus > 0:
 					multiplier_additions.append({"source": "material:copper:" + str(dice[index].id), "amount": copper_bonus})
-				multiplier_additions.append_array(CoinEffects.die_mult(effective_passives, live_die(dice[index], boss_context), numbers[index], context))
+				var live_mult := live_die(dice[index], boss_context)
+				live_mult["syn_tags"] = synergy_tags(synergy.by_die.get(index, []))
+				multiplier_additions.append_array(CoinEffects.die_mult(effective_passives, live_mult, numbers[index], context))
+			for detail in die_rows: multiplier_additions.append_array(detail.get("synergy_mult", []))
 			multiplier_additions.append_array(CoinEffects.group_mult(effective_passives, cat, rules, context))
 			multiplier_additions.append_array(CoinEffects.combo_mult(effective_passives, cat, live_dice, context))
 			multiplier_factors.append_array(CoinEffects.category_factors(effective_passives, cat))
 			multiplier_factors.append_array(CoinEffects.combo_factors(effective_passives, live_dice))
 			coin_points = CoinEffects.group_points(effective_passives, cat, rules)
+			coin_points.append_array(CoinEffects.synergy_points(effective_passives, context))
+			multiplier_additions.append_array(CoinEffects.synergy_mult(effective_passives, context))
+			multiplier_factors.append_array(CoinEffects.synergy_factors(effective_passives, context))
 			if not sticker_effect.is_empty(): coin_points.append_array(CoinEffects.sticker_points(effective_passives, int(sticker_effect.level)))
 			# Mult +2 (U10) se suma antes de Doble mult; solo combinaciones, nunca los sobrantes.
 			var mult_bonus: int = 0 if BossRules.suspended(boss_context, "coin", "mult_plus2") else int(context.get("hand_mult_bonus", 0))
@@ -366,6 +471,7 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 			"category_base": category_base, "served_bonus": base - category_base, "coin_points": coin_points
 		})
 		if not group.get("assigned", {}).is_empty(): row["assigned"] = group.assigned.duplicate()
+		if cat != "Sin combinación" and not synergy.list.is_empty(): row["synergies"] = synergy.list.duplicate(true)
 		rows.append(row)
 		if cat not in ["Par", "Doble par", "Sin combinación"]:
 			counts[cat] = counts.get(cat, 0) + 1

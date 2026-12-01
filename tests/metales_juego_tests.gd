@@ -22,13 +22,13 @@ static func _play(material: String) -> Dictionary:
 	return {"game": game, "preview": game.preview(), "points": Materials.steel_points(game.dice[0]), "mult": Materials.copper_multiplier(game.dice[0])}
 
 static func run(check: Callable) -> void:
-	for pair in [["gold", "steel"]]:
-		var nuevo: Dictionary = _play(pair[0])
-		var base: Dictionary = _play(pair[1])
-		check.call(nuevo.points == base.points and nuevo.mult == base.mult, "TX4: %s acumula igual que %s (%s puntos, %s mult)" % [pair[0], pair[1], nuevo.points, nuevo.mult])
-		check.call(nuevo.preview.rows.size() == base.preview.rows.size() and nuevo.preview.total == base.preview.total, "TX4: %s puntúa igual que %s en la previsión" % [pair[0], pair[1]])
-		var info: Dictionary = Materials.inspect(nuevo.game.dice[0])
-		check.call(info.id == pair[0] and info.name == Materials.display_name(pair[0]) and info.gain == Materials.inspect(base.game.dice[0]).gain, "TX4: %s se inspecciona con su nombre y la ganancia de su base" % pair[0])
+	# Tema 7 (7.9): el oro ya no acumula como el hierro; paga plata en la mano ganadora (synergy_tests.gd).
+	var gold: Dictionary = _play("gold")
+	var steel: Dictionary = _play("steel")
+	check.call(gold.points == 0.0 and steel.points > 0.0, "TX4: el oro ya no acumula puntos de hierro (%s; el hierro %s)" % [gold.points, steel.points])
+	check.call(gold.preview.total < steel.preview.total, "TX4: en la previsión el oro no suma lo del hierro")
+	var info: Dictionary = Materials.inspect(gold.game.dice[0])
+	check.call(info.id == "gold" and info.name == "Oro" and info.gain == 0.0, "TX4: el oro se inspecciona con su nombre y sin ganancia de puntos")
 	# Guardado: un metal nuevo se guarda y vuelve igual; partidas viejas y valores inválidos.
 	for id in Materials.METALS:
 		var game = Game.new(7)
@@ -50,7 +50,7 @@ static func run(check: Callable) -> void:
 		check.call(Shop.valid_candidate("components", {"kind": "material", "price": 3, "weight": 1.0, "effect": {"id": id}}, {}), "TX4: la tienda acepta ofertas de %s" % id)
 	# Jefes: suspender el metal base suspende también a sus variantes.
 	var boss := {"kind": "suspend_material", "target": "steel"}
-	check.call(BossRules.suspended(boss, "material", Materials.base_of("gold")) and not BossRules.suspended(boss, "material", Materials.base_of("copper")), "TX4: el jefe que suspende hierro alcanza al oro, no al cobre")
+	check.call(not BossRules.suspended(boss, "material", Materials.base_of("gold")) and not BossRules.suspended(boss, "material", Materials.base_of("copper")), "TX4: el jefe que suspende hierro ya no alcanza al oro (tema 7) ni al cobre")
 	# Guardados con la tabla vieja (solo hierro y cobre): al continuar se suman los metales nuevos, una sola vez.
 	var old := {"shop_tables": {"coins": [], "components": [{"kind": "material", "price": 3, "weight": 1.0, "effect": {"id": "steel"}}, {"kind": "material", "price": 5, "weight": 2.0, "effect": {"id": "copper"}}, {"kind": "element", "price": 3, "weight": 1.0, "effect": {"id": "fire"}}]}}
 	preload("res://scripts/save_migrations.gd").coins_v9(old)

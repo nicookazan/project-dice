@@ -76,7 +76,8 @@ static func coins_v9(game: Dictionary) -> String:
 		for entry in game.shop_tables.components:
 			if entry is Dictionary and entry.get("kind") == "material" and entry.get("effect") is Dictionary: by_id[entry.effect.get("id", "")] = entry
 		for id in Materials.METALS:
-			var base_entry = by_id.get(Materials.base_of(id))
+			# El oro tomaba precio y peso del hierro cuando se agregó (TX4); desde el tema 7 tiene base propia.
+			var base_entry = by_id.get({"gold": "steel"}.get(id, Materials.base_of(id)))
 			if not by_id.has(id) and base_entry != null and (by_id.has("steel") or by_id.has("copper")):
 				game.shop_tables.components.append({"kind": "material", "price": base_entry.price, "weight": base_entry.weight, "effect": {"id": id}})
 	return ""

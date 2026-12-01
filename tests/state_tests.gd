@@ -116,7 +116,8 @@ static func _test_two_hands_and_encounter(check: Callable) -> Dictionary:
 	var before: Dictionary = game.snapshot()
 	var preview: Dictionary = game.preview()
 	check.call(game.snapshot() == before, "state: grouped preview also leaves all scopes and RNG unchanged")
-	check.call(preview.total == 43, "state: steel and fire apply while numeric upgrades to four do not affect sixes")
+	# Tema 7: hierro y fuego en el mismo dado arman Forja (el hierro cuenta el doble con el fuego activo): 43 + 6.
+	check.call(preview.total == 49, "state: steel and fire apply while numeric upgrades to four do not affect sixes")
 	game.score_hand()
 	var first: Dictionary = {"hand": game.hand, "score": game.last_score.total, "ids": [0, 1, 2, 3, 4], "die": game.dice[0].duplicate(true)}
 	Fixture.keep_playing(game)
@@ -135,7 +136,7 @@ static func _test_two_hands_and_encounter(check: Callable) -> Dictionary:
 	Fixture.set_values(game, [6, 6, 6, 6, 6])
 	check.call(game.form_group([0, 1, 2, 3, 4]), "state: same five ids can regroup in next hand")
 	game.score_hand()
-	check.call(game.points == 134 and game.last_score.total == 91, "state: two-hand example includes steel and fire each hand without consuming either")
+	check.call(game.points == 146 and game.last_score.total == 97, "state: two-hand example includes steel and fire each hand without consuming either")
 	var second: Dictionary = {"hand": game.hand, "score": game.last_score.total, "accumulated": game.points, "die": game.dice[0].duplicate(true)}
 	var closed: bool = game.close_encounter()
 	if game.phase == "repair": game.resolve_repairs([])

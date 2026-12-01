@@ -8,8 +8,9 @@ const BODY_SHADER = preload("res://scripts/die_body.gdshader")
 static func run(scene, check: Callable) -> void:
 	check.call(Materials.METALS == ["steel", "copper", "gold", "wood"], "TX3: el catálogo de materiales tiene cuatro entradas (hierro, cobre, oro y madera)")
 	for id in Materials.METALS:
-		check.call(Materials.TABLE.has(id) and Materials.base_of(id) in ["steel", "copper", "wood"], "TX3: %s toma su mecánica de un metal base" % id)
-	check.call(Materials.base_of("gold") == "steel" and not Materials.TABLE.has("rust_iron") and not Materials.TABLE.has("rust_copper"), "TX3: el oro hereda la mecánica del hierro y los oxidados ya no existen")
+		check.call(Materials.TABLE.has(id) and Materials.base_of(id) == id, "TX3: %s tiene su propia mecánica" % id)
+	# Tema 7 (7.9): el oro deja de heredar la mecánica del hierro.
+	check.call(Materials.base_of("gold") == "gold" and not Materials.TABLE.has("rust_iron") and not Materials.TABLE.has("rust_copper"), "TX3: el oro tiene mecánica propia y los oxidados ya no existen")
 	check.call(Materials.display_name("steel") == "Hierro" and Materials.display_name("gold") == "Oro", "TX3: se muestra «Hierro» y no «Acero»")
 	check.call(Materials.body_kind("steel") == 1 and Materials.body_kind("copper") == 2, "TX3: acero y cobre conservan sus cuerpos de siempre")
 	var kinds := {}

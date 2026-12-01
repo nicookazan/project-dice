@@ -5,6 +5,7 @@ extends RefCounted
 ## convierte (conserva estadísticas y el logro del tutorial; arranca con el set básico) y se reescribe en v2 al guardar.
 const Achievements = preload("res://scripts/achievements.gd")
 const Coins = preload("res://scripts/coins.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 const FORMAT := "dios-no-juega-partida-guardada"
 const VERSION := 2
 const KEYS_V1 := ["plays", "wins", "best_level", "achievements", "unlocked_coins"]
@@ -12,6 +13,8 @@ const SLOTS := 3
 const KEYS := ["plays", "wins", "best_level", "achievements", "unlocked_coins", "bosses_defeated", "unseen", "unlock_all"]
 ## Opcional (no cambia la versión): ya se vio entero el final de La Semilla, así que se puede omitir la animación.
 const SEED_FINALE_KEY := "seed_finale_seen"
+## Opcional (tema 7, 01/12/2026, no cambia la versión): sinergias activadas alguna vez, para sus logros y Colecciones.
+const SYNERGIES_KEY := "synergies_seen"
 var directory: String
 var fail_at := "" # Inyección de fallos, solo para pruebas.
 
@@ -23,8 +26,14 @@ static func empty_data() -> Dictionary:
 
 static func valid_data(data: Variant) -> bool:
 	if not data is Dictionary: return false
-	var optional := 1 if data.has(SEED_FINALE_KEY) else 0
-	if data.size() != KEYS.size() + optional or (optional == 1 and not data[SEED_FINALE_KEY] is bool): return false
+	var optional := (1 if data.has(SEED_FINALE_KEY) else 0) + (1 if data.has(SYNERGIES_KEY) else 0)
+	if data.size() != KEYS.size() + optional or (data.has(SEED_FINALE_KEY) and not data[SEED_FINALE_KEY] is bool): return false
+	if data.has(SYNERGIES_KEY):
+		if not data[SYNERGIES_KEY] is Array: return false
+		var known: Array = []
+		for id in data[SYNERGIES_KEY]:
+			if not id is String or id in known or not Synergies.defined(id): return false
+			known.append(id)
 	for key in KEYS:
 		if not data.has(key): return false
 	for key in ["plays", "wins", "best_level"]:
@@ -195,7 +204,13 @@ func record_progress(slot: int, facts: Array) -> Dictionary:
 		if fact.get("kind") == "boss" and fact.get("id", "") in Achievements.all_boss_ids() and fact.id not in data.bosses_defeated:
 			data.bosses_defeated.append(fact.id)
 			changed = true
-		for id in Achievements.earned_by(fact, data.bosses_defeated):
+		for synergy in fact.get("synergies", []):
+			if not Synergies.defined(str(synergy)): continue
+			if not data.has(SYNERGIES_KEY): data[SYNERGIES_KEY] = []
+			if synergy not in data[SYNERGIES_KEY]:
+				data[SYNERGIES_KEY].append(synergy)
+				changed = true
+		for id in Achievements.earned_by(fact, data.bosses_defeated, data.get(SYNERGIES_KEY, [])):
 			if id not in earned: earned.append(id)
 	var added := _add_achievements(data, earned)
 	if added.is_empty() and not changed and not found.get("migrated", false): return {"ok": true, "added": []}

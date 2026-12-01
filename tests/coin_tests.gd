@@ -9,7 +9,7 @@ static func run(check: Callable) -> Dictionary:
 	return _test_effects_and_contexts(check)
 
 static func _test_catalog_and_instances(check: Callable) -> void:
-	check.call(Coins.catalog().size() == 115 and Coins.PASSIVES.size() == 87 and Coins.CONSUMABLES.size() == 28, "coins: 87 passives (C01-C87) and 28 single-use coins")
+	check.call(Coins.catalog().size() == 127 and Coins.PASSIVES.size() == 99 and Coins.CONSUMABLES.size() == 28, "coins: 99 passives (C01-C99) and 28 single-use coins")
 	for id in Coins.catalog():
 		var data := Coins.definition(id)
 		var complete := true

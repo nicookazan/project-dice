@@ -70,3 +70,7 @@ Las 5 icónicas tienen una animación leve: una franja de luz diagonal las cruza
 - Reparto de icónicas por vaso confirmado y vasos implementados el 01/12/2026 ([VASOS.md](VASOS.md)).
 - Logros de sinergias (tema 7).
 - Balance (tema 6): cuánto cuesta en la práctica cada legendaria.
+
+## Logros de sinergias (01/12/2026, tema 7)
+
+12 logros más (42 en total) en el grupo «Sinergias», cada uno desbloquea una medalla de sinergia (C88–C99): la primera sinergia, las 5 de cada material, las 4 de cada elemento, tres en una misma combinación y las 20. La partida guardada suma la clave opcional `synergies_seen` (sin cambiar la versión). La vitrina pasa a dos páginas. Ver [SINERGIAS.md](SINERGIAS.md).

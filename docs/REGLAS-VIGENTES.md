@@ -2,6 +2,8 @@
 
 Fecha: 25 de octubre de 2026. Este documento guía la implementación; no afirma que todos los sistemas estén programados. El estado comprobado está en [DESARROLLO.md](DESARROLLO.md).
 
+**Actualización del 01/12/2026 (tema 7):** **sinergias** material × elemento ([SINERGIAS.md](SINERGIAS.md)). El **oro** deja de funcionar como el hierro: paga +$3 por cada dado de oro de la combinación de la mano que gana el encuentro. Con los vasos que arrancan con mejoras, la tienda después del jefe vende elementos (solo elementos).
+
 **Actualización del 30/11/2026 (D24):** al anotar una mano que alcanza el objetivo, **el encuentro se termina**: no se juegan las manos que sobran, solo se cobra.
 
 **Actualización del 30/11/2026 (D23):** la tienda se visita **una sola vez** entre dos encuentros: al salir queda cerrada hasta ganar otro rival o jefe (vale también para la mano con el maletín y no la reabre «Continuar partida»). Reemplaza el «se entra y se sale las veces que se quiera» de D20.
@@ -42,7 +44,7 @@ Las copias completas consultadas están en [fuentes](fuentes/). Se conservan com
 | Componentes | Material del cuerpo + material de los puntos (antes carcasa) + elemento pueden coexistir. Negro es el punto base; las gemas cambian los puntos, no recubren el cuerpo |
 | Rotura | Se resquebraja la carcasa; el dado permanece y pierde solo el poder de esa carcasa |
 | Tienda objetivo | Cuatro secciones con ofertas y un espacio reservado al vaso |
-| Sinergias especiales | Diferidas; cada componente aplica su efecto normal |
+| Sinergias especiales | 20 sinergias material × elemento (01/12/2026, tema 7): 12 de mismo dado y 8 entre dos dados iguales de la combinación. Contrato en [SINERGIAS.md](SINERGIAS.md) |
 
 El nivel 8/CMD, rescates, activas con cooldown, ferromagnetismo, brillo y otras familias del PRD amplio no son requisitos del primer bloque. La venta de dados y el crecimiento del conjunto quedan fuera del alcance de cinco dados fijos. Los bonos por repetir tríos o categorías mayores son antecedentes no alcanzables con cinco dados.
 

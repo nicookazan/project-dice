@@ -16,7 +16,8 @@ const PASSIVES = [
 	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "aces", "lucky_number", "long_brew", "yerba",
 	"fans", "counterpower", "on_credit", "all_or_nothing",
 	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
-	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
+	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
+	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist"]
 ## Monedas que se pueden tener varias veces (una copia por ranura). El resto de las pasivas es de una sola copia.
 const STACKABLE = ["vendor_gift"]
 ## Monedas bloqueadas: no salen en la tienda ni en las ventajas hasta que la partida guardada las desbloquea con un logro
@@ -26,7 +27,8 @@ const LOCKED = ["vendor_gift", "extra_roll_perm", "extra_hand",
 	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
 	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
 	"bosshunter", "fire_brazier", "water_sudestada", "electric_storm", "earth_terruno", "wind_pampero",
-	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "sixes", "served", "collection"]
+	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "sixes", "served", "collection",
+	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist"]
 const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "free_renewal_use", "repair_gem", "free_reroll_use",
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
 	"reroll_all", "flip_die", "boss_shield",
@@ -57,6 +59,8 @@ const SHORT = {
 	"long_brew": "St", "yerba": "Yb", "fans": "Hi", "counterpower": "CP", "on_credit": "Fi", "all_or_nothing": "TN",
 	"napa": "½$", "eternal_brewer": "CE", "full_moon": "LL", "the_house": "x½", "orbit": "Or", "instant": "In", "all_seeing_eye": "Oj",
 	"icon_debut": "I1", "icon_elements": "I2", "icon_materials": "I3", "icon_electrician": "I4", "icon_mixed": "I5",
+	"syn_affinity": "Af", "syn_forge": "Fr", "syn_cable": "Cp", "syn_goldsmith": "Ob", "syn_carpenter": "Ca", "syn_stove": "Fg",
+	"syn_cistern": "Al", "syn_rod": "Pr", "syn_furrow": "Su", "syn_whirl": "Re", "syn_chain": "RC", "syn_alchemist": "Aq",
 	"downpour": "Ch", "clod": "Tr", "file_up": "+1", "tip": "Pr", "infusion": "If", "lent_sticker": "S+", "wild_once": "?1",
 	"double_or_nothing": "DN", "set_six": "→6", "second_chance": "+M"}
 
@@ -282,6 +286,31 @@ const DATA = {
 		"effects": [{"kind": "modifier_mult", "amount": 1, "factor": 0.5}]},
 	"icon_mixed": {"code": "C87", "name": "Mate", "description": "Icónica (Remendado). +1× mult por cada elemento distinto y cada material distinto en la combinación.", "rarity": "iconic", "family": "iconic",
 		"effects": [{"kind": "variety_factor", "factor": 1}]},
+	# Medallas de sinergia (tema 7, 01/12/2026): bloqueadas; cada una la desbloquea un logro de sinergias.
+	"syn_affinity": {"code": "C88", "name": "Afinidad", "description": "+3 puntos por cada sinergia activa en la combinación.", "rarity": "common", "family": "synergy",
+		"effects": [{"kind": "synergy_points", "amount": 3}]},
+	"syn_forge": {"code": "C89", "name": "Fragua", "description": "Las sinergias entre dados del hierro (Temple y Veta) se activan con un solo dado.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "solo_steel"}]},
+	"syn_cable": {"code": "C90", "name": "Cable pelado", "description": "Las sinergias entre dados del cobre (Soldadura y Descarga a tierra) se activan con un solo dado.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "solo_copper"}]},
+	"syn_goldsmith": {"code": "C91", "name": "Orfebre", "description": "Las sinergias entre dados del oro (Batea y Yacimiento) se activan con un solo dado.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "solo_gold"}]},
+	"syn_carpenter": {"code": "C92", "name": "Carpintero", "description": "Las sinergias entre dados de la madera (Riego y Rayo) se activan con un solo dado.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "solo_wood"}]},
+	"syn_stove": {"code": "C93", "name": "Fogón", "description": "En un dado con sinergia de fuego, el fuego se activa con cualquier número.", "rarity": "common", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "fire_any_syn"}]},
+	"syn_cistern": {"code": "C94", "name": "Aljibe", "description": "En un dado con sinergia de agua, el agua se activa con cualquier número.", "rarity": "common", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "water_any_syn"}]},
+	"syn_rod": {"code": "C95", "name": "Pararrayos", "description": "En un dado con sinergia de electricidad, la electricidad cuenta una coincidencia de más.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "elec_extra_syn"}]},
+	"syn_furrow": {"code": "C96", "name": "Surco", "description": "Las sinergias entre dados de la tierra cuentan también los dados sobrantes para armar la pareja.", "rarity": "common", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "earth_leftover_syn"}]},
+	"syn_whirl": {"code": "C97", "name": "Remolino", "description": "En un dado con sinergia de viento, cada relanzamiento propio cuenta dos veces.", "rarity": "rare", "family": "synergy",
+		"effects": [{"kind": "rule", "rule": "wind_double_syn"}]},
+	"syn_chain": {"code": "C98", "name": "Reacción en cadena", "description": "Con 3 o más sinergias activas en la combinación, ×1,5 mult.", "rarity": "epic", "family": "synergy",
+		"effects": [{"kind": "synergy_factor", "minimum": 3, "factor": 1.5}]},
+	"syn_alchemist": {"code": "C99", "name": "Alquimista", "description": "+1 mult por cada sinergia activa en la combinación.", "rarity": "epic", "family": "synergy",
+		"effects": [{"kind": "synergy_mult", "amount": 1}]},
 	# Monedas de un uso de la segunda tanda.
 	"downpour": {"code": "U19", "name": "Chaparrón", "description": "En esta mano, el agua suma su +5 con cualquier número. Se consume.", "rarity": "common", "family": "use", "scope": "element", "duration": "hand", "contexts": ["play"],
 		"effects": [{"kind": "use_hand_flag", "flag": "water_any"}]},

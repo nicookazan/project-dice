@@ -10,6 +10,7 @@ const StickerBook = preload("res://scripts/sticker_book.gd")
 const ItemTooltip = preload("res://scripts/item_tooltip.gd")
 const CoinShelf = preload("res://scripts/coin_shelf.gd")
 const AchievementShelf = preload("res://scripts/achievement_shelf.gd")
+const SynergyBook = preload("res://scripts/synergy_book.gd")
 const AchievementArt = preload("res://scripts/achievement_art.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const CoinArt = preload("res://scripts/coin_art.gd")
@@ -205,11 +206,13 @@ static func _collections(host, menu: Control) -> void:
 		["CollectionComponents", "Materiales y elementos", host.show_component_gallery],
 		["CollectionStickers", "Stickers", func(): open_stickers(host)],
 		["CollectionCoins", "Medallas y monedas", func(): open_coins(host)],
+		["CollectionSynergies", "Sinergias", func(): open_synergies(host)],
 		["CollectionAchievements", "Logros", func(): open_achievements(host)]]
 	var first: Button
+	# Seis secciones desde las sinergias (tema 7): un poco más juntas para no tapar «Volver».
 	for index in sections.size():
 		var section: Array = sections[index]
-		var item: Button = host.button(menu, section[1], pano2_row(at.y - 6 + index * 43, at.w, 38), section[2])
+		var item: Button = host.button(menu, section[1], pano2_row(at.y - 6 + index * 37, at.w, 34), section[2])
 		item.name = section[0]
 		if index == 0: first = item
 	_back(host, menu, "")
@@ -233,8 +236,19 @@ static func open_coins(host) -> Control:
 	var profile: Dictionary = host.profile_view()
 	shelf.unlocked = profile.unlocked_coins.duplicate()
 	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
+	shelf.synergies_seen = profile.get("synergies_seen", []).duplicate()
 	host.ui.add_child(shelf)
 	return shelf
+
+## Sinergias (tema 7): la tabla material × elemento, con las que ya activó la partida guardada en uso.
+static func open_synergies(host) -> Control:
+	var existing = host.ui.find_child("SynergyBook", false, false)
+	if existing != null: return existing
+	var book := SynergyBook.new()
+	var profile: Dictionary = host.profile_view()
+	book.synergies_seen = profile.get("synergies_seen", []).duplicate()
+	host.ui.add_child(book)
+	return book
 
 ## Logros: la vitrina, con lo conseguido en la partida guardada en uso.
 static func open_achievements(host) -> Control:
@@ -244,6 +258,7 @@ static func open_achievements(host) -> Control:
 	var profile: Dictionary = host.profile_view()
 	shelf.earned = profile.achievements.duplicate()
 	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
+	shelf.synergies_seen = profile.get("synergies_seen", []).duplicate()
 	shelf.unlocked = profile.unlocked_coins.duplicate()
 	shelf.all_unlocked = profile.unlock_all
 	host.ui.add_child(shelf)
