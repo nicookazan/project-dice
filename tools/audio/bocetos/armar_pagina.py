@@ -13,10 +13,9 @@ OUT = ROOT / "test-results" / "bocetos-audio"
 
 data = {"musica": json.loads((OUT / "musica.json").read_text("utf-8")),
         "sfx": json.loads((OUT / "sonidos.json").read_text("utf-8"))}
-# de la primera vuelta solo queda el tango B
+# lo que pide la página lo deja musica_suave.py en musica.json (opciones B, C y D)
 music = data["musica"]
-music["loops"] = {k: v for k, v in music["loops"].items() if k.startswith("B")}
-music["songs"] = {"B": {**music["songs"]["B"], "name": "Orquesta del paño"}}
+assert set(music["opciones"]) == {"B", "C", "D"}
 
 art = OUT / "art"
 art.mkdir(exist_ok=True)
