@@ -348,11 +348,11 @@ Tema 1 de [Pendientes para terminar](https://app.notion.com/p/428c28142b558021b8
 | C80 | `orbit` | Órbita | Legendaria | +0,5 mult por categoría distinta anotada en la partida |
 | C81 | `instant` | Instante | Legendaria | las tiradas sin usar pasan a la mano siguiente del encuentro |
 | C82 | `all_seeing_eye` | Ojo que todo lo ve | Legendaria | ningún jefe prohíbe la generala; la generala ×2 de mult |
-| C83 | `icon_debut` | Obelisco (antes Estreno) | Icónica | +4 mult si la categoría no se anotó antes en la partida |
-| C84 | `icon_elements` | Asado (antes Doble elemento) | Icónica | el efecto de cada elemento cuenta dos veces |
-| C85 | `icon_materials` | Copa del mundo (antes Doble material) | Icónica | el efecto de cada material cuenta dos veces |
-| C86 | `icon_electrician` | Tango (antes Electricista) | Icónica | metal con electricidad en la combinación suma su número como mult |
-| C87 | `icon_mixed` | Mate (antes Mezcla) | Icónica | +1 mult por elemento y por material distintos en la combinación |
+| C83 | `icon_debut` | Obelisco (antes Estreno) | Icónica | el mult de la combinación al cuadrado (desde el 01/12; antes +4 mult la primera vez de cada categoría) |
+| C84 | `icon_elements` | Asado (antes Doble elemento) | Icónica | el efecto de cada elemento cuenta tres veces (desde el 01/12; antes dos) |
+| C85 | `icon_materials` | Copa del mundo (antes Doble material) | Icónica | el efecto de cada material cuenta tres veces (desde el 01/12; antes dos) |
+| C86 | `icon_electrician` | Tango (antes Electricista) | Icónica | +1 mult y +0,5× mult por cada gema, material y elemento de los dados de la combinación (desde el 01/12) |
+| C87 | `icon_mixed` | Mate (antes Mezcla) | Icónica | +1× mult por elemento y por material distintos en la combinación (desde el 01/12; antes +1 mult) |
 | U19 | `downpour` | Chaparrón | Común | en la mano, el agua suma con cualquier número |
 | U20 | `clod` | Terrón | Común | en la mano, la tierra gana el doble por relanzamiento |
 | U21 | `file_up` | Lima | Común | un dado suelto sube 1 (si tiene esa cara) |

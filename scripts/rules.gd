@@ -199,6 +199,7 @@ static func live_die(die: Dictionary, boss_context: Dictionary) -> Dictionary:
 	var live := die.duplicate()
 	if BossRules.suspended(boss_context, "element", die.get("element", "")): live["off_element"] = true
 	if BossRules.suspended(boss_context, "material", Materials.base_of(die.get("material", "basic"))): live["off_material"] = true
+	if BossRules.suspended(boss_context, "shell", die.get("shell", "")): live["off_shell"] = true
 	return live
 
 static func impulse_ids(boost: Variant) -> Array:
@@ -246,8 +247,9 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 	context.merge(coin_context, true)
 	var double_mult: bool = context.double_mult and not BossRules.suspended(boss_context, "coin", "double_mult")
 	var levels := hand_sticker_levels(sticker_levels, sticker_catalog, combo, rules)
-	var element_factor := 2.0 if rules.get("element_double", false) else 1.0
-	var material_factor := 2.0 if rules.get("material_double", false) else 1.0
+	# Asado y Copa del mundo: el efecto de cada elemento / material cuenta tres veces (01/12/2026).
+	var element_factor := CoinEffects.component_factor(effective_passives, "element")
+	var material_factor := CoinEffects.component_factor(effective_passives, "material")
 	# Factores de la mano entera: La casa (C79), Todo o nada (C75) y Doble o nada (U26).
 	var whole_hand := CoinEffects.hand_factors(effective_passives, combo)
 	if rules.get("double_or_nothing", false):
@@ -342,6 +344,7 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 			multiplier_additions.append_array(CoinEffects.group_mult(effective_passives, cat, rules, context))
 			multiplier_additions.append_array(CoinEffects.combo_mult(effective_passives, cat, live_dice, context))
 			multiplier_factors.append_array(CoinEffects.category_factors(effective_passives, cat))
+			multiplier_factors.append_array(CoinEffects.combo_factors(effective_passives, live_dice))
 			coin_points = CoinEffects.group_points(effective_passives, cat, rules)
 			if not sticker_effect.is_empty(): coin_points.append_array(CoinEffects.sticker_points(effective_passives, int(sticker_effect.level)))
 			# Mult +2 (U10) se suma antes de Doble mult; solo combinaciones, nunca los sobrantes.
@@ -352,6 +355,11 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 		if hand_factor != 1.0: multiplier_factors.append({"source": "boss:roulette", "amount": hand_factor})
 		multiplier_factors.append_array(whole_hand)
 		var row := resolve_group(base, face_points, own_points - face_points + sticker_points + _sum(coin_points), 1.0, multiplier_additions, multiplier_factors, copies)
+		# Obelisco (01/12/2026): el mult de la combinación al cuadrado, como un factor más igual al mult ya calculado.
+		if cat != "Sin combinación":
+			for source in CoinEffects.squares_mult(effective_passives):
+				multiplier_factors.append({"source": source, "amount": row.multiplier})
+				row = resolve_group(base, face_points, own_points - face_points + sticker_points + _sum(coin_points), 1.0, multiplier_additions, multiplier_factors, copies)
 		if not sticker_effect.is_empty(): row.sticker_effect = sticker_effect
 		row.merge({
 			"category": cat, "ids": group.ids.duplicate(), "die_rows": die_rows,

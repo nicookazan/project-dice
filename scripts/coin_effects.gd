@@ -49,23 +49,58 @@ static func die_mult(equipped: Array, die: Dictionary, number: int, context: Dic
 ## suspende; `context` es el mismo de la previsión y la anotación.
 static func combo_mult(equipped: Array, category: String, live: Array, context: Dictionary) -> Array:
 	var result: Array = []
-	for item in _each(equipped, ["electric_link", "variety_mult", "debut_mult"]):
+	for item in _each(equipped, ["electric_link", "variety_mult", "debut_mult", "modifier_mult"]):
 		var effect: Dictionary = item.effect
 		var amount := 0.0
 		match effect.kind:
 			"electric_link":
 				var charged := live.filter(func(die): return die.get("element", "") == "electricity" and not die.get("off_element", false)).size()
 				amount = float(charged * maxi(charged - 1, 0)) * float(effect.amount)
-			"variety_mult":
-				var kinds: Dictionary = {}
-				for die in live:
-					if die.get("element", "") != "" and not die.get("off_element", false): kinds["e:" + die.element] = true
-					if die.get("material", "basic") != "basic" and not die.get("off_material", false): kinds["m:" + die.material] = true
-				amount = float(kinds.size()) * float(effect.amount)
+			"variety_mult": amount = float(variety_count(live)) * float(effect.amount)
 			"debut_mult":
 				if category not in context.get("run_categories", []): amount = float(effect.amount)
+			"modifier_mult": amount = float(modifier_count(live)) * float(effect.amount)
 		if amount > 0: result.append({"source": "coin:" + item.id, "amount": amount})
 	return result
+
+## Gemas, materiales y elementos que aportan en los dados de la combinación (Tango, 01/12/2026): cada dado puede sumar
+## hasta tres. No cuentan una gema rota ni lo que el jefe suspende.
+static func modifier_count(live: Array) -> int:
+	var count := 0
+	for die in live:
+		if die.get("shell", "") != "" and not die.get("shell_broken", false) and not die.get("off_shell", false): count += 1
+		if die.get("material", "basic") != "basic" and not die.get("off_material", false): count += 1
+		if die.get("element", "") != "" and not die.get("off_element", false): count += 1
+	return count
+
+## Elementos y materiales distintos que aportan en la combinación (Mate).
+static func variety_count(live: Array) -> int:
+	var kinds: Dictionary = {}
+	for die in live:
+		if die.get("element", "") != "" and not die.get("off_element", false): kinds["e:" + die.element] = true
+		if die.get("material", "basic") != "basic" and not die.get("off_material", false): kinds["m:" + die.material] = true
+	return kinds.size()
+
+## Factores ×mult de la combinación (01/12/2026): Mate (+1× por elemento o material distinto) y la parte × de Tango
+## (+0,5× por gema, material o elemento). Cada medalla da un solo factor, 1 + lo que junta; sin nada, no aparece.
+static func combo_factors(equipped: Array, live: Array) -> Array:
+	var result: Array = []
+	for item in _each(equipped, ["variety_factor", "modifier_mult"]):
+		var count := variety_count(live) if item.effect.kind == "variety_factor" else modifier_count(live)
+		var amount := 1.0 + float(count) * float(item.effect.factor)
+		if count > 0: result.append({"source": "coin:" + item.id, "amount": amount})
+	return result
+
+## Cuántas veces cuenta el efecto de los elementos o los materiales (Asado y Copa del mundo: tres veces).
+static func component_factor(equipped: Array, target: String) -> float:
+	var factor := 1.0
+	for item in _each(equipped, ["component_factor"]):
+		if item.effect.target == target: factor *= float(item.effect.factor)
+	return factor
+
+## Obelisco: el mult de la combinación se eleva al cuadrado.
+static func squares_mult(equipped: Array) -> Array:
+	return _each(equipped, ["mult_square"]).map(func(item): return "coin:" + item.id)
 
 ## Puntos de grupo por nivel del sticker de la categoría (Cebada larga).
 static func sticker_points(equipped: Array, sticker_level: int) -> Array:

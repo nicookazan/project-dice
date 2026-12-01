@@ -2,6 +2,7 @@ extends RefCounted
 ## Segunda tanda de medallas y monedas (30/11/2026): elementos y materiales puntuales, números, stickers, jefes, riesgo,
 ## legendarias por nivel, icónicas por vaso y diez monedas de un uso. Cada prueba compara la misma mano con y sin la pieza.
 const Game = preload("res://scripts/game.gd")
+const CoinEffects = preload("res://scripts/coin_effects.gd")
 const Coins = preload("res://scripts/coins.gd")
 const CoinArt = preload("res://scripts/coin_art.gd")
 const Rules = preload("res://scripts/rules.gd")
@@ -224,19 +225,26 @@ static func _test_legendary(check: Callable) -> void:
 	check.call(Validator.validate(_payload(eye)) == "", "Ojo que todo lo ve: la generala prohibida se guarda (%s)" % Validator.validate(_payload(eye)))
 
 static func _test_iconic(check: Callable) -> void:
-	var debut := _preview(["icon_debut"], [2, 2, 3, 4, 6], [0, 1])
-	var repeat := _preview(["icon_debut"], [2, 2, 3, 4, 6], [0, 1], {}, func(g): g.category_counts = {"Par": 1})
-	check.call(_combo(debut).multiplier == 5.0 and _combo(repeat).multiplier == 1.0, "Estreno: +4 mult la primera vez que anotás la categoría")
+	# Poderes del 01/12/2026.
+	var plain := _preview(["flat_mult"], [2, 2, 3, 4, 6], [0, 1])
+	var squared := _preview(["flat_mult", "icon_debut"], [2, 2, 3, 4, 6], [0, 1])
+	check.call(_combo(plain).multiplier == 2.0 and _combo(squared).multiplier == 4.0, "Obelisco: el mult de la combinación se eleva al cuadrado (×2 → ×4)")
+	check.call(_combo(squared).multiplier_factors.any(func(entry): return entry.source == "coin:icon_debut" and entry.amount == 2.0), "Obelisco: la libreta lo muestra como un ×mult igual al mult")
 	var water := {0: {"element": "water"}, 1: {"element": "water"}}
 	var single := _preview([], [1, 1, 3, 4, 6], [0, 1], water)
-	var double := _preview(["icon_elements"], [1, 1, 3, 4, 6], [0, 1], water)
-	check.call(_combo(double).total == _combo(single).total + 10.0, "Doble elemento: el agua suma dos veces")
+	var triple := _preview(["icon_elements"], [1, 1, 3, 4, 6], [0, 1], water)
+	check.call(_combo(triple).total == _combo(single).total + 20.0, "Asado: el agua suma tres veces (+15 por dado)")
 	var steel := {0: {"material": "steel", "encounter_effects": {"steel_points": 3.0}}}
-	check.call(_combo(_preview(["icon_materials"], [2, 2, 3, 4, 6], [0, 1], steel)).total == _combo(_preview([], [2, 2, 3, 4, 6], [0, 1], steel)).total + 3.0, "Doble material: el hierro suma dos veces")
+	check.call(_combo(_preview(["icon_materials"], [2, 2, 3, 4, 6], [0, 1], steel)).total == _combo(_preview([], [2, 2, 3, 4, 6], [0, 1], steel)).total + 6.0, "Copa del mundo: el hierro suma tres veces")
 	var wired := {0: {"material": "copper", "element": "electricity"}}
-	check.call(_combo(_preview(["icon_electrician"], [4, 4, 3, 1, 6], [0, 1], wired)).multiplier == _combo(_preview([], [4, 4, 3, 1, 6], [0, 1], wired)).multiplier + 4.0, "Electricista: metal con electricidad suma su número como mult")
+	var base_mult: float = _combo(_preview([], [4, 4, 3, 1, 6], [0, 1], wired)).multiplier
+	check.call(is_equal_approx(_combo(_preview(["icon_electrician"], [4, 4, 3, 1, 6], [0, 1], wired)).multiplier, (base_mult + 2.0) * 2.0), "Tango: cobre y electricidad son 2 modificadores: +2 mult y ×2")
+	check.call(CoinEffects.modifier_count([{"shell": "ruby", "material": "gold", "element": "fire"}, {"shell": "ruby", "shell_broken": true}, {"element": "water", "off_element": true}]) == 3, "Tango: cuentan gema, material y elemento; no la gema rota ni lo suspendido")
+	check.call(_combo(_preview(["icon_electrician"], [2, 2, 3, 4, 6], [0, 1])).multiplier == 1.0, "Tango: sin modificadores no hace nada")
 	var mixed := {0: {"element": "fire"}, 1: {"material": "steel"}}
-	check.call(_combo(_preview(["icon_mixed"], [2, 2, 3, 4, 6], [0, 1], mixed)).multiplier == 3.0, "Mezcla: +1 mult por elemento y material distintos")
+	var mate: Dictionary = _combo(_preview(["icon_mixed"], [2, 2, 3, 4, 6], [0, 1], mixed))
+	check.call(mate.multiplier == 3.0 and mate.multiplier_factors.any(func(entry): return entry.source == "coin:icon_mixed" and entry.amount == 3.0), "Mate: fuego y hierro dan ×3 (1 + 1 + 1)")
+	check.call(_combo(_preview(["flat_mult", "icon_mixed"], [2, 2, 3, 4, 6], [0, 1], mixed)).multiplier == 6.0, "Mate: multiplica el mult, no lo suma (+1 mult ×3 = 6)")
 	var inventory := Coins.empty_inventory()
 	inventory.equipped.append(Coins.instance("icon_mixed", 1))
 	check.call(not Coins.can_store(inventory, "icon_debut") and Coins.can_store(inventory, "napa"), "Icónicas: como mucho una equipada")
