@@ -7,6 +7,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const ProfileStore = preload("res://scripts/profile_store.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const AchievementArt = preload("res://scripts/achievement_art.gd")
+const CoinArt = preload("res://scripts/coin_art.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Fixture = preload("res://tests/support/game_fixture.gd")
 const CampaignTests = preload("res://tests/campaign_tests.gd")
@@ -30,7 +31,35 @@ static func _test_data(check: Callable) -> void:
 	var locked: Array = Coins.LOCKED.duplicate()
 	locked.sort()
 	check.call(locked_by_achievements == locked, "Logros: toda moneda bloqueada tiene un logro que la desbloquea, y solo esas")
-	check.call(Coins.LOCKED.size() == 15 and ["extra_roll_perm", "extra_hand", "napa", "all_seeing_eye", "icon_debut", "icon_mixed"].all(func(id): return Coins.locked(id)), "Logros: quedan bloqueadas las 2 legendarias viejas, las 7 por nivel, las 5 icónicas y el regalo del vendedor")
+	check.call(Coins.LOCKED.size() == 28 and ["extra_roll_perm", "extra_hand", "napa", "all_seeing_eye", "icon_debut", "icon_mixed"].all(func(id): return Coins.locked(id)), "Logros: quedan bloqueadas las 2 legendarias viejas, las 7 por nivel, las 5 icónicas, el regalo del vendedor y 13 medallas de logros")
+	var shown := {"all_bosses": "bosshunter", "five_fire": "fire_brazier", "five_wood": "wood_quebracho", "sixes_generala": "sixes", "served_generala": "served", "full_notebook": "collection"}
+	check.call(shown.keys().all(func(id): return Achievements.unlocks_of(id) == [shown[id]]), "Logros: cada logro desbloquea la medalla que muestra su ícono")
+	check.call(Achievements.DATA.keys().filter(func(id): return Achievements.unlocks_of(id).is_empty()) == ["level_3", "level_7"], "Logros: solo Nivel 3 y Nivel 7 no desbloquean nada")
+	_test_shine(check)
+
+## Brillo de las icónicas (01/12/2026).
+static func _shine_of(id: String, shine := true) -> Material:
+	var art = CoinArt.new()
+	art.coin_id = id
+	art.shine = shine
+	art.size = Vector2(96, 108)
+	art._ready()
+	var result: Material = art.material
+	art.free()
+	return result
+
+static func _test_shine(check: Callable) -> void:
+	var old: bool = CoinArt.reduced_motion
+	CoinArt.reduced_motion = false
+	check.call(["icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"].all(func(id): return _shine_of(id) is ShaderMaterial), "Icónicas: las cinco brillan")
+	check.call(_shine_of("napa") == null and _shine_of("full") == null and _shine_of("boost") == null, "Icónicas: las demás medallas y monedas no brillan")
+	check.call(_shine_of("icon_debut", false) == null, "Icónicas: en silueta (bloqueada) no brilla")
+	CoinArt.reduced_motion = true
+	check.call(_shine_of("icon_debut") == null, "Icónicas: con movimiento reducido no brilla")
+	CoinArt.reduced_motion = old
+	var drawn := CoinArt.medal_rect(Vector2(96, 108))
+	var shine: ShaderMaterial = _shine_of("icon_mixed")
+	check.call(shine.get_shader_parameter("art_rect") == Vector4(drawn.position.x, drawn.position.y, drawn.size.x, drawn.size.y), "Icónicas: el brillo sigue la grilla de píxeles de la medalla")
 	check.call(Coins.PASSIVES.filter(func(id): return Coins.rarity_of(id) in ["legendary", "iconic"]).all(func(id): return Coins.locked(id)), "Logros: ninguna legendaria ni icónica está disponible de entrada")
 	check.call(Achievements.unlocks_of("level_5") == ["extra_roll_perm"] and Achievements.unlocks_of("atheist") == ["extra_hand"], "Logros: Tirada permanente con «Nivel 5» y Mano extra con «Ateo»")
 	var names := ["Obelisco", "Asado", "Copa del mundo", "Tango", "Mate"]

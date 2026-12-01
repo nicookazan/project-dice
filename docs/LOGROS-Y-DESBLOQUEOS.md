@@ -4,7 +4,7 @@ Contrato del 30/11/2026. Plan y decisiones (rondas 1–4) en Notion: [4. desbloq
 
 ## Qué está bloqueado
 
-De entrada está todo menos estas 15 (`Coins.LOCKED`). Desbloquear una medalla la suma al pozo de la tienda (y a las ventajas por saltear) **desde la jugada siguiente**; nunca se regala.
+De entrada está todo menos estas 28 (`Coins.LOCKED`). Desbloquear una medalla la suma al pozo de la tienda (y a las ventajas por saltear) **desde la jugada siguiente**; nunca se regala.
 
 | Medalla | Se desbloquea con |
 | --- | --- |
@@ -13,6 +13,7 @@ De entrada está todo menos estas 15 (`Coins.LOCKED`). Desbloquear una medalla l
 | C52 Mano extra | «Ateo»: vencer a Dios (cualquiera de sus formas) |
 | C83 Obelisco, C84 Asado, C85 Copa del mundo, C86 Tango, C87 Mate (icónicas) | Vencer a La Semilla con el vaso actual, de elementos, de materiales, electricista y mezclado. Hoy solo existe el vaso actual (tema 5) |
 | Regalo del vendedor | Terminar el tutorial (ya existía) |
+| Cazajefes, Brasero, Sudestada, Tormenta, Terruño, Pampero, Herrería, Alambre de cobre, Fiebre del oro, Quebracho, Seises, Servida, Colección | Desde el 01/12/2026, el logro cuyo ícono las muestra: Cazador de guardianes; Cinco de fuego, agua, electricidad, tierra y viento; Cinco de hierro, cobre, oro y madera; Generala de seises; Servida; Libreta llena |
 
 Todos los desbloqueos son **por partida guardada**: cada una de las tres ranuras tiene los suyos.
 
@@ -27,7 +28,7 @@ Ids estables en inglés (para mapearlos a Steam más adelante); orden de la vitr
 - **Combinaciones**: Generala de seises, Servida (generala en la primera tirada), Libreta llena (las 7 categorías en una misma partida).
 - **Tutorial**: Tutorial completado.
 
-Los que no desbloquean nada quedan en la vitrina.
+Cada logro desbloquea la medalla que muestra su ícono (pedido del autor, 01/12/2026); solo Nivel 3 y Nivel 7 no desbloquean nada y quedan en la vitrina.
 
 ## Cuándo se registra
 
@@ -55,6 +56,10 @@ Ver [PARTIDAS-GUARDADAS](PARTIDAS-GUARDADAS.md#versión-2-tema-4-30112026). Clav
 
 - Íconos de logros: `assets/art/pixel-v3/logros-v1.png` (`tools/art/make_logros_v1.py`): la medalla con la que tiene que ver cada logro, con borde de oro y colgada de una cinta celeste y blanca; los de nivel llevan el número.
 - Icónicas: nuevos dibujos en `tools/art/bocetos-formas/glifos.py` (obelisco, asado a la parrilla, copa del mundo, bandoneón y mate) sobre el Sol de Mayo de siempre. En `medallas-v1.png` solo cambiaron esas 5 celdas (comprobado píxel por píxel). El reparto entre vasos es una propuesta del 30/11 a confirmar por el autor.
+
+## Brillo de las icónicas (01/12/2026)
+
+Las 5 icónicas tienen una animación leve: una franja de luz diagonal las cruza cada 3,2 segundos (tarda 0,9), en píxeles enteros del arte, y cada una arranca en otro momento para que no brillen juntas (`scripts/iconic_shine.gdshader`, aplicado en `CoinArt`). No brillan en silueta (bloqueadas en Colecciones) ni con «Movimiento reducido». Revisión: `tests/iconicas_brillo_review.gd`.
 
 ## Pruebas
 

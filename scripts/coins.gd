@@ -20,10 +20,13 @@ const PASSIVES = [
 ## Monedas que se pueden tener varias veces (una copia por ranura). El resto de las pasivas es de una sola copia.
 const STACKABLE = ["vendor_gift"]
 ## Monedas bloqueadas: no salen en la tienda ni en las ventajas hasta que la partida guardada las desbloquea con un logro
-## (ver achievements.gd): Regalo del vendedor, las dos legendarias viejas, las 7 legendarias por nivel y las 5 icónicas.
+## (ver achievements.gd): Regalo del vendedor, las dos legendarias viejas, las 7 legendarias por nivel, las 5 icónicas y,
+## desde el 01/12/2026, las 13 medallas que muestran los logros de jefes, elementos, materiales y combinaciones.
 const LOCKED = ["vendor_gift", "extra_roll_perm", "extra_hand",
 	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
-	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
+	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
+	"bosshunter", "fire_brazier", "water_sudestada", "electric_storm", "earth_terruno", "wind_pampero",
+	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "sixes", "served", "collection"]
 const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "free_renewal_use", "repair_gem", "free_reroll_use",
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
 	"reroll_all", "flip_die", "boss_shield",

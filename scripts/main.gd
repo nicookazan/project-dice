@@ -1441,6 +1441,7 @@ func render() -> void:
 	finish_throw()
 	table_dice.clear()
 	flush_progress()
+	CoinArt.reduced_motion = preferences.reduced_motion
 	var profile := Presentation.profile(game)
 	background.shop_mode = game.phase in ["shop", "purchase_target", "sticker_choice", "coin_choice"] or (game.tutorial and game.phase == "level_intro")
 	if game.phase in ["won", "lost"] and session_started and not run_recorded: record_finished_run()

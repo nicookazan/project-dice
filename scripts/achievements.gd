@@ -1,7 +1,8 @@
 extends RefCounted
 ## Logros como datos (tema 4, 30/11/2026; docs/LOGROS-Y-DESBLOQUEOS.md). Cada logro tiene una condición declarativa y
 ## puede desbloquear medallas o monedas bloqueadas (Coins.LOCKED) para la partida guardada que lo consiguió. Desbloquear
-## no regala nada: suma la medalla al pozo de la tienda desde la jugada siguiente.
+## no regala nada: suma la medalla al pozo de la tienda desde la jugada siguiente. Desde el 01/12/2026 cada logro que
+## muestra una medalla en su ícono desbloquea esa medalla (solo Nivel 3 y Nivel 7 no desbloquean nada).
 ## Los ids son estables y en inglés, para poder mapearlos a los logros de Steam más adelante.
 ##
 ## Condiciones (`when`):
@@ -40,24 +41,24 @@ const DATA := {
 	"level_5_bosses": {"name": "Nivel 5 completo", "text": "Vencé a los 3 jefes del nivel 5.", "group": "bosses", "when": {"kind": "bosses", "level": 5}, "unlocks": ["orbit"]},
 	"level_6_bosses": {"name": "Nivel 6 completo", "text": "Vencé a los 3 jefes del nivel 6.", "group": "bosses", "when": {"kind": "bosses", "level": 6}, "unlocks": ["instant"]},
 	"level_7_bosses": {"name": "Nivel 7 completo", "text": "Vencé a Dios en sus tres formas.", "group": "bosses", "when": {"kind": "bosses", "level": 7}, "unlocks": ["all_seeing_eye"]},
-	"all_bosses": {"name": "Cazador de guardianes", "text": "Vencé a los 21 jefes.", "group": "bosses", "when": {"kind": "all_bosses"}, "unlocks": []},
+	"all_bosses": {"name": "Cazador de guardianes", "text": "Vencé a los 21 jefes.", "group": "bosses", "when": {"kind": "all_bosses"}, "unlocks": ["bosshunter"]},
 	"seed_classic": {"name": "La Semilla", "text": "Vencé a La Semilla con el vaso actual.", "group": "seed", "when": {"kind": "seed", "cup": "classic"}, "unlocks": ["icon_debut"]},
 	"seed_elements": {"name": "La Semilla · elementos", "text": "Vencé a La Semilla con el vaso de elementos.", "group": "seed", "when": {"kind": "seed", "cup": "elements"}, "unlocks": ["icon_elements"]},
 	"seed_materials": {"name": "La Semilla · materiales", "text": "Vencé a La Semilla con el vaso de materiales.", "group": "seed", "when": {"kind": "seed", "cup": "materials"}, "unlocks": ["icon_materials"]},
 	"seed_electrician": {"name": "La Semilla · electricista", "text": "Vencé a La Semilla con el vaso electricista.", "group": "seed", "when": {"kind": "seed", "cup": "electrician"}, "unlocks": ["icon_electrician"]},
 	"seed_mixed": {"name": "La Semilla · mezclado", "text": "Vencé a La Semilla con el vaso mezclado.", "group": "seed", "when": {"kind": "seed", "cup": "mixed"}, "unlocks": ["icon_mixed"]},
-	"five_fire": {"name": "Cinco de fuego", "text": "Anotá escalera, full o generala con los 5 dados de fuego.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "fire"}, "unlocks": []},
-	"five_water": {"name": "Cinco de agua", "text": "Anotá escalera, full o generala con los 5 dados de agua.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "water"}, "unlocks": []},
-	"five_electricity": {"name": "Cinco de electricidad", "text": "Anotá escalera, full o generala con los 5 dados de electricidad.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "electricity"}, "unlocks": []},
-	"five_earth": {"name": "Cinco de tierra", "text": "Anotá escalera, full o generala con los 5 dados de tierra.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "earth"}, "unlocks": []},
-	"five_wind": {"name": "Cinco de viento", "text": "Anotá escalera, full o generala con los 5 dados de viento.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "wind"}, "unlocks": []},
-	"five_steel": {"name": "Cinco de hierro", "text": "Anotá escalera, full o generala con los 5 dados de hierro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "steel"}, "unlocks": []},
-	"five_copper": {"name": "Cinco de cobre", "text": "Anotá escalera, full o generala con los 5 dados de cobre.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "copper"}, "unlocks": []},
-	"five_gold": {"name": "Cinco de oro", "text": "Anotá escalera, full o generala con los 5 dados de oro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "gold"}, "unlocks": []},
-	"five_wood": {"name": "Cinco de madera", "text": "Anotá escalera, full o generala con los 5 dados de madera.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "wood"}, "unlocks": []},
-	"sixes_generala": {"name": "Generala de seises", "text": "Anotá una generala de seises.", "group": "combos", "when": {"kind": "sixes_generala"}, "unlocks": []},
-	"served_generala": {"name": "Servida", "text": "Anotá una generala en la primera tirada.", "group": "combos", "when": {"kind": "served_generala"}, "unlocks": []},
-	"full_notebook": {"name": "Libreta llena", "text": "Anotá las 7 categorías en una misma partida.", "group": "combos", "when": {"kind": "full_notebook"}, "unlocks": []}}
+	"five_fire": {"name": "Cinco de fuego", "text": "Anotá escalera, full o generala con los 5 dados de fuego.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "fire"}, "unlocks": ["fire_brazier"]},
+	"five_water": {"name": "Cinco de agua", "text": "Anotá escalera, full o generala con los 5 dados de agua.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "water"}, "unlocks": ["water_sudestada"]},
+	"five_electricity": {"name": "Cinco de electricidad", "text": "Anotá escalera, full o generala con los 5 dados de electricidad.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "electricity"}, "unlocks": ["electric_storm"]},
+	"five_earth": {"name": "Cinco de tierra", "text": "Anotá escalera, full o generala con los 5 dados de tierra.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "earth"}, "unlocks": ["earth_terruno"]},
+	"five_wind": {"name": "Cinco de viento", "text": "Anotá escalera, full o generala con los 5 dados de viento.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "wind"}, "unlocks": ["wind_pampero"]},
+	"five_steel": {"name": "Cinco de hierro", "text": "Anotá escalera, full o generala con los 5 dados de hierro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "steel"}, "unlocks": ["iron_forge"]},
+	"five_copper": {"name": "Cinco de cobre", "text": "Anotá escalera, full o generala con los 5 dados de cobre.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "copper"}, "unlocks": ["copper_wire"]},
+	"five_gold": {"name": "Cinco de oro", "text": "Anotá escalera, full o generala con los 5 dados de oro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "gold"}, "unlocks": ["gold_fever"]},
+	"five_wood": {"name": "Cinco de madera", "text": "Anotá escalera, full o generala con los 5 dados de madera.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "wood"}, "unlocks": ["wood_quebracho"]},
+	"sixes_generala": {"name": "Generala de seises", "text": "Anotá una generala de seises.", "group": "combos", "when": {"kind": "sixes_generala"}, "unlocks": ["sixes"]},
+	"served_generala": {"name": "Servida", "text": "Anotá una generala en la primera tirada.", "group": "combos", "when": {"kind": "served_generala"}, "unlocks": ["served"]},
+	"full_notebook": {"name": "Libreta llena", "text": "Anotá las 7 categorías en una misma partida.", "group": "combos", "when": {"kind": "full_notebook"}, "unlocks": ["collection"]}}
 
 ## Orden de la vitrina: por grupo y, dentro del grupo, en el orden de DATA.
 static func ids() -> Array:
