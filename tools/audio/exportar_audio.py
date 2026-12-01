@@ -1,6 +1,6 @@
 """Exporta al juego el audio elegido (docs/AUDIO.md): sonidos a assets/audio/sfx y música a assets/audio/musica.
 
-La síntesis está en tools/audio/bocetos (sonidos.py y musica.py). La música pasa por Godot, que la guarda
+La síntesis está en tools/audio/bocetos (sonidos.py y musica_suave.py). La música pasa por Godot, que la guarda
 comprimida (QOA) con el bucle exacto, y al final se corre la importación.
 Uso: py -3.13 tools/audio/exportar_audio.py [ruta a la consola de Godot]
 """
@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE / "bocetos"))
 
-import musica as M  # noqa: E402
+import musica_suave as U  # noqa: E402
 import sonidos as F  # noqa: E402
 import synth as S  # noqa: E402
 
@@ -52,8 +52,8 @@ def export_sounds():
 def export_music():
     MUSIC_SOURCE.mkdir(parents=True, exist_ok=True)
     (MUSIC_SOURCE.parent / "audio-musica" / ".gdignore").touch()
-    for level in M.LEVELS:
-        mix, _ = M.master(M.SONGS["B"], level)
+    for level in U.C_LEVELS:  # la opción C, «Trío de salón»
+        mix, _ = U.master("C", level)
         name = "semilla" if level["id"] == "8" else f"nivel_{level['id']}"
         S.write_wav(MUSIC_SOURCE / f"{name}.wav", np.concatenate([mix, mix[:, :TAIL]], axis=1))
         print(name, f"{mix.shape[1] / S.SR:.2f} s", flush=True)

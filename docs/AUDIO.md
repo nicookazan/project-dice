@@ -30,22 +30,22 @@ Un limitador en el bus principal (`AudioEffectHardLimiter`, −0,5 dB) evita que
 - Sin animación (o con «Reducir movimiento») solo suenan los golpes en la mesa, con su separación.
 - «Armar grupo» y «Comprar» conservan el golpe contra la mesa de la primera vuelta (sin paño); se le ofreció al autor pasarlos a M1 y quedó sin respuesta.
 
-## Música («Orquesta del paño»)
+## Música («Trío de salón»)
 
-Un tango original de 16 compases en la menor, típica de 16 bits (bandoneón, violín, piano y contrabajo sintetizados), con un arreglo por nivel (`assets/audio/musica/`).
+Un tango original de 16 compases en la menor. Desde el 01/12/2026 suena el arreglo suave «Trío de salón», elegido por el autor entre tres opciones (reemplaza a «Orquesta del paño», más densa y fuerte): guitarra de nylon, contrabajo pulsado y bandoneón con sordina, con piano o violín que contestan. La melodía suena entera en los compases 1–2, 5–6, 9–10 y 13–14; en los demás solo contesta con sus notas largas. Suena unos 3,5 dB más bajo que el arreglo anterior (`assets/audio/musica/`).
 
 | Tema | Ambiente | Pulso | Qué cambia |
 | --- | --- | --- | --- |
-| `nivel_1` | Día | 108 | Melodía, bajo en dos y acordes suaves. También suena en el menú y el tutorial |
-| `nivel_2` | Tarde | 114 | Síncopa, segunda voz y remates de percusión |
-| `nivel_3` | Noche | 98 | Milonga lenta, más oscura y con eco |
-| `nivel_4` | Cierre | 124 | Marcato pesado y golpes secos |
-| `nivel_5` | Espacio | 104 | Arpegios, notas largas, mucha sala |
-| `nivel_6` | Agujero negro | 128 | Acento 3-3-2, bajo que cae y cinta deformada |
-| `nivel_7` | Cielo | 120 | Un tono arriba, coro y campanas |
-| `semilla` | La Semilla | 136 | El tema tartamudea; suena desde su encuentro hasta el final (`Presentation.music_for`) |
+| `nivel_1` | Día | 100 | Guitarra, contrabajo y bandoneón; contesta el piano. También suena en el menú y el tutorial |
+| `nivel_2` | Tarde | 106 | Síncopa y escobillas; contesta el violín |
+| `nivel_3` | Noche | 90 | Milonga lenta, más grave y con eco |
+| `nivel_4` | Cierre | 112 | Pulso parejo y melodía cortada |
+| `nivel_5` | Espacio | 94 | Arpegios de guitarra, cuerdas largas y mucho aire |
+| `nivel_6` | Agujero negro | 104 | Acento 3-3-2, bajo que cae y cinta apenas deformada |
+| `nivel_7` | Cielo | 100 | Un tono arriba, cuerdas y campanitas |
+| `semilla` | La Semilla | 112 | El tema se corta y tartamudea, bajito; suena desde su encuentro hasta el final (`Presentation.music_for`) |
 
-Al cambiar de tema hay un fundido de 0,7 s y se sigue en el mismo punto del compás. Los jefes comunes no tienen variación propia.
+Al cambiar de tema hay un fundido de 0,7 s y se sigue en el mismo punto del compás. Los jefes comunes no tienen variación propia. Las otras dos opciones de la ronda del 01/12 (B «Orquesta del paño» y D «Bruma») quedan en `tools/audio/bocetos/` y en la [página de escucha](https://claude.ai/artifact/NYxLq7bGh6k2diBSXKCAb8).
 
 ## Preferencias
 
@@ -53,7 +53,7 @@ Al cambiar de tema hay un fundido de 0,7 s y se sigue en el mismo punto del comp
 
 ## Procedencia y cómo se regenera
 
-Todo es original y sintetizado por código: no hay grabaciones, muestras ni melodías ajenas. La composición y los instrumentos están en `tools/audio/bocetos/musica.py`; los sonidos, en `tools/audio/bocetos/sonidos.py` (azar propio y reproducible).
+Todo es original y sintetizado por código: no hay grabaciones, muestras ni melodías ajenas. La composición está en `tools/audio/bocetos/musica.py` y el arreglo del juego, en `tools/audio/bocetos/musica_suave.py`; los sonidos, en `tools/audio/bocetos/sonidos.py` (azar propio y reproducible).
 
 ```powershell
 py -3.13 tools/audio/exportar_audio.py

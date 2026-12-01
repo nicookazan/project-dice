@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Mesa de bar: paño, madera, hueso y latón. Un solo aspecto oscuro, como el juego.
-   Layout: mezclador fijo; la tirada animada con sus sonidos y después la música. */
+   Layout: mezclador fijo; la música en tres paneles para comparar y debajo la tirada con sus sonidos. */
 :root{
   --noche:#10141b; --pano:#18352c; --pano2:#214839; --madera:#3a2519; --hueso:#efe6cf; --gris:#aaa795; --laton:#e2ad45; --tinta:#141008;
   --display:"Jersey 15",ui-monospace,monospace; --texto:Inter,system-ui,sans-serif;
@@ -36,7 +36,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
 #tiempos span{position:absolute;top:0;bottom:0;border-left:2px solid var(--laton);padding-left:5px;font:500 .74rem/36px var(--texto);white-space:nowrap}
 #tiempos i{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0}
 .principal{font-family:var(--display);font-size:1.55rem;padding:8px 28px}
-.panel{background:var(--pano);border:2px solid var(--pano2);padding:16px;display:grid;gap:12px;margin-top:14px}
+.panel{background:var(--pano);border:2px solid var(--pano2);padding:16px;display:grid;gap:12px;margin-top:14px;min-width:0}
 .panel h3{margin:0}
 .panel p{color:#c9c6b2}
 .niveles{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px}
@@ -52,7 +52,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
 <main>
   <header>
     <h1>Sonidos de la mesa</h1>
-    <p>Selección completa de música y sonidos. Todavía no se integró nada al juego.</p>
+    <p>Tercera ronda de música. La B es la que está en el juego; C y D son dos arreglos más suaves del mismo tango. Los demás sonidos quedan como están.</p>
   </header>
 
   <div id="mezclador">
@@ -62,23 +62,19 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
     <p id="aviso" role="status" hidden></p>
   </div>
 
+  <section aria-labelledby="t-musica">
+    <h2 id="t-musica">Música</h2>
+    <p>Los tres paneles tienen los ocho temas: tocá el mismo nivel en cada uno para compararlos. Al pasar de nivel dentro de un panel sigue en el mismo compás.</p>
+    <div id="opciones"></div>
+  </section>
+
   <section aria-labelledby="t-dados">
     <h2 id="t-dados">Cuero y hueso</h2>
+    <p>Para oír la música junto a los sonidos del juego.</p>
     <div id="escena"><canvas id="lienzo" width="800" height="390" aria-label="Animación del vaso tirando los dados"></canvas></div>
     <div id="tiempos"><i id="cabezal"></i></div>
     <div class="fila"><button type="button" class="principal" id="tirar">Tirada completa</button></div>
     <div class="fila" id="elegidos" style="margin-top:14px"></div>
-  </section>
-
-  <section aria-labelledby="tema">
-    <h2 id="tema"></h2>
-    <div class="panel">
-      <p>Típica de 16 bits: bandoneón, violín, piano y contrabajo.</p>
-      <div class="niveles" id="niveles"></div>
-      <div class="barra"><i id="avance"></i></div>
-      <div class="ahora" id="ahora"></div>
-      <div class="fila"><button type="button" id="solo">Escuchar</button><button type="button" id="tour" aria-pressed="false">Recorrer los niveles</button></div>
-    </div>
   </section>
 </main>
 
@@ -146,8 +142,9 @@ for (const [evento, nombre] of Object.entries(NOMBRES)) {
 }
 
 /* ------------------------------------------------ música */
-let pista = null, pedidoMusica = 0, recorrido = false;
+let pista = null, pedidoMusica = 0, recorrido = "";
 const duracion = clave => D.musica.loops[clave];
+const nivelDe = clave => D.musica.opciones[clave[0]].levels.find(l => l.id === clave.slice(1));
 function posicion() { return pista ? (pista.desde + ctx.currentTime - pista.inicio) % duracion(pista.clave) : 0; }
 function cortar(p, fundido) {
   if (!p) return;
@@ -164,41 +161,52 @@ async function tocarMusica(clave) {
   let buffer;
   try { buffer = await cargar("musica/" + clave + ".mp3"); } catch (e) { marcar(pista?.clave); return; }
   if (pedido !== pedidoMusica) return;
-  const L = duracion(clave), lead = D.musica.lead_in;
-  const desde = pista ? posicion() / duracion(pista.clave) * L : 0;   // sigue en el mismo compás
-  cortar(pista, .7);
+  const L = duracion(clave), lead = D.musica.lead_in, mismo = pista && pista.clave[0] === clave[0];
+  const desde = mismo ? posicion() / duracion(pista.clave) * L : 0;   // dentro de un panel sigue en el mismo compás
+  cortar(pista, mismo ? .7 : .25);
   const fuente = ctx.createBufferSource(), ganancia = ctx.createGain(), t = ctx.currentTime;
   fuente.buffer = buffer; fuente.loop = true; fuente.loopStart = lead; fuente.loopEnd = lead + L;
-  ganancia.gain.setValueAtTime(0, t); ganancia.gain.linearRampToValueAtTime(1, t + (pista ? .7 : .03));
+  ganancia.gain.setValueAtTime(0, t); ganancia.gain.linearRampToValueAtTime(1, t + (mismo ? .7 : .1));
   fuente.connect(ganancia).connect(bus.musica);
   fuente.start(t, lead + desde);
   pista = { clave, fuente, ganancia, inicio: t, desde, desdeCambio: t };
   marcar(clave);
 }
 function pararMusica() {
-  pedidoMusica++; recorrido = false;
+  pedidoMusica++; recorrido = "";
   if (pista) cortar(pista, .15);
   pista = null; marcar();
 }
 function marcar(clave, cargando) {
-  document.querySelectorAll("#niveles button").forEach(b => b.setAttribute("aria-pressed", b.dataset.clave === clave));
-  const nivel = clave && D.musica.levels.find(l => l.id === clave.slice(1)), caja = $("#ahora");
-  caja.replaceChildren();
-  if (nivel) caja.append(el("strong", { textContent: `${nivel.name} · ${nivel.place}: ${nivel.mood.toLowerCase()}${cargando ? " (cargando)" : ""}` }), el("p", { textContent: `${nivel.what} ${nivel.bpm} pulsos por minuto.` }));
-  else caja.append(el("p", { textContent: "Elegí un nivel para escucharlo." }));
-  $("#solo").textContent = clave ? "Parar" : "Escuchar";
-  $("#tour").setAttribute("aria-pressed", recorrido);
-  if (!clave) $("#avance").style.width = "0";
+  document.querySelectorAll(".niveles button").forEach(b => b.setAttribute("aria-pressed", b.dataset.clave === clave));
+  document.querySelectorAll(".opcion").forEach(panel => {
+    const activo = clave && clave[0] === panel.dataset.opcion, nivel = activo && nivelDe(clave), caja = panel.querySelector(".ahora");
+    caja.replaceChildren();
+    if (nivel) caja.append(el("strong", { textContent: `${nivel.name} · ${nivel.place}: ${nivel.mood.toLowerCase()}${cargando ? " (cargando)" : ""}` }), el("p", { textContent: `${nivel.what} ${nivel.bpm} pulsos por minuto.` }));
+    else caja.append(el("p", { textContent: "Elegí un nivel para escucharlo." }));
+    panel.querySelector(".solo").textContent = activo ? "Parar" : "Escuchar";
+    panel.querySelector(".tour").setAttribute("aria-pressed", recorrido === panel.dataset.opcion);
+    if (!activo) panel.querySelector(".barra i").style.width = "0";
+  });
 }
-$("#tema").textContent = D.musica.songs.B.name;
-for (const n of D.musica.levels) {
-  const b = el("button", { type: "button", title: n.name + ": " + n.what }, el("b", { textContent: n.id === "8" ? "★" : n.id }), el("small", { textContent: n.id === "8" ? "Semilla" : n.place.replace(" · Dios", "") }));
-  b.dataset.clave = "B" + n.id; b.setAttribute("aria-pressed", "false");
-  b.onclick = () => { recorrido = false; tocarMusica("B" + n.id); };
-  $("#niveles").append(b);
+for (const [id, opcion] of Object.entries(D.musica.opciones)) {
+  const grilla = el("div", { className: "niveles" });
+  for (const n of opcion.levels) {
+    const b = el("button", { type: "button", title: n.name + ": " + n.what }, el("b", { textContent: n.id === "8" ? "★" : n.id }), el("small", { textContent: n.id === "8" ? "Semilla" : n.place.replace(" · Dios", "") }));
+    b.dataset.clave = id + n.id; b.setAttribute("aria-pressed", "false");
+    b.onclick = () => { recorrido = ""; tocarMusica(id + n.id); };
+    grilla.append(b);
+  }
+  const solo = el("button", { type: "button", className: "solo", textContent: "Escuchar" });
+  solo.onclick = () => pista && pista.clave[0] === id ? pararMusica() : (recorrido = "", tocarMusica(id + "1"));
+  const tour = el("button", { type: "button", className: "tour", textContent: "Recorrer los niveles" });
+  tour.setAttribute("aria-pressed", "false");
+  tour.onclick = () => { if (recorrido === id) { recorrido = ""; marcar(pista?.clave); } else { recorrido = id; tocarMusica(id + "1"); } };
+  const panel = el("article", { className: "panel opcion" }, el("h3", { textContent: `${id} · ${opcion.name}` }), el("p", { textContent: opcion.desc }), grilla,
+    el("div", { className: "barra" }, el("i")), el("div", { className: "ahora" }), el("div", { className: "fila" }, solo, tour));
+  panel.dataset.opcion = id;
+  $("#opciones").append(panel);
 }
-$("#solo").onclick = () => pista ? pararMusica() : (recorrido = false, tocarMusica("B1"));
-$("#tour").onclick = () => { if (recorrido) { recorrido = false; marcar(pista?.clave); } else { recorrido = true; tocarMusica("B1"); } };
 marcar();
 
 /* ------------------------------------------------ escena: misma cuenta que scripts/cup_throw.gd */
@@ -284,12 +292,13 @@ function cuadro() {
     if (t > TOTAL) tirada = null;
   }
   if (pista) {
-    $("#avance").style.width = posicion() / duracion(pista.clave) * 100 + "%";
+    const barra = document.querySelector(`.opcion[data-opcion="${pista.clave[0]}"] .barra i`);
+    barra.style.width = posicion() / duracion(pista.clave) * 100 + "%";
     // el recorrido pasa de nivel cada ocho compases
-    if (recorrido && ctx.currentTime - pista.desdeCambio > duracion(pista.clave) / 2) {
+    if (recorrido === pista.clave[0] && ctx.currentTime - pista.desdeCambio > duracion(pista.clave) / 2) {
       pista.desdeCambio = Infinity;
       const sig = Number(pista.clave.slice(1)) + 1;
-      if (sig <= 8) tocarMusica("B" + sig); else { recorrido = false; marcar(pista.clave); }
+      if (sig <= 8) tocarMusica(recorrido + sig); else { recorrido = ""; marcar(pista.clave); }
     }
   }
   requestAnimationFrame(cuadro);
