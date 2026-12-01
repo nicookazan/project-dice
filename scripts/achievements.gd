@@ -17,9 +17,9 @@ extends RefCounted
 const Coins = preload("res://scripts/coins.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
 
-## Vasos (tema 5). Hoy solo existe "classic"; los demás tienen su logro y su icónica, pero todavía no se pueden jugar.
-const CUPS := ["classic", "elements", "materials", "electrician", "mixed"]
-const CUP_NAMES := {"classic": "vaso actual", "elements": "vaso de elementos", "materials": "vaso de materiales", "electrician": "vaso electricista", "mixed": "vaso mezclado"}
+## Vasos (tema 5, scripts/cups.gd): cada logro de La Semilla da la icónica de ese vaso y desbloquea el vaso siguiente
+## de la cadena (Cups.unlocked_by_achievement); el vaso no va en `unlocks`, que son solo monedas.
+const CUPS := ["classic", "materials", "mixed", "elements", "electrician"]
 ## Categorías de cinco dados: las únicas en las que pueden estar los cinco a la vez.
 const FIVE_DICE := ["Escalera", "Full", "Generala"]
 const ELEMENT_NAMES := {"fire": "fuego", "water": "agua", "electricity": "electricidad", "earth": "tierra", "wind": "viento"}
@@ -42,11 +42,11 @@ const DATA := {
 	"level_6_bosses": {"name": "Nivel 6 completo", "text": "Vencé a los 3 jefes del nivel 6.", "group": "bosses", "when": {"kind": "bosses", "level": 6}, "unlocks": ["instant"]},
 	"level_7_bosses": {"name": "Nivel 7 completo", "text": "Vencé a Dios en sus tres formas.", "group": "bosses", "when": {"kind": "bosses", "level": 7}, "unlocks": ["all_seeing_eye"]},
 	"all_bosses": {"name": "Cazador de guardianes", "text": "Vencé a los 21 jefes.", "group": "bosses", "when": {"kind": "all_bosses"}, "unlocks": ["bosshunter"]},
-	"seed_classic": {"name": "La Semilla", "text": "Vencé a La Semilla con el vaso actual.", "group": "seed", "when": {"kind": "seed", "cup": "classic"}, "unlocks": ["icon_debut"]},
-	"seed_elements": {"name": "La Semilla · elementos", "text": "Vencé a La Semilla con el vaso de elementos.", "group": "seed", "when": {"kind": "seed", "cup": "elements"}, "unlocks": ["icon_elements"]},
-	"seed_materials": {"name": "La Semilla · materiales", "text": "Vencé a La Semilla con el vaso de materiales.", "group": "seed", "when": {"kind": "seed", "cup": "materials"}, "unlocks": ["icon_materials"]},
-	"seed_electrician": {"name": "La Semilla · electricista", "text": "Vencé a La Semilla con el vaso electricista.", "group": "seed", "when": {"kind": "seed", "cup": "electrician"}, "unlocks": ["icon_electrician"]},
-	"seed_mixed": {"name": "La Semilla · mezclado", "text": "Vencé a La Semilla con el vaso mezclado.", "group": "seed", "when": {"kind": "seed", "cup": "mixed"}, "unlocks": ["icon_mixed"]},
+	"seed_classic": {"name": "La Semilla", "text": "Vencé a La Semilla con el vaso de cuero.", "group": "seed", "when": {"kind": "seed", "cup": "classic"}, "unlocks": ["icon_debut"]},
+	"seed_elements": {"name": "La Semilla · Brasas", "text": "Vencé a La Semilla con las Brasas.", "group": "seed", "when": {"kind": "seed", "cup": "elements"}, "unlocks": ["icon_elements"]},
+	"seed_materials": {"name": "La Semilla · Barril", "text": "Vencé a La Semilla con el Barril.", "group": "seed", "when": {"kind": "seed", "cup": "materials"}, "unlocks": ["icon_materials"]},
+	"seed_electrician": {"name": "La Semilla · Bobina", "text": "Vencé a La Semilla con la Bobina.", "group": "seed", "when": {"kind": "seed", "cup": "electrician"}, "unlocks": ["icon_electrician"]},
+	"seed_mixed": {"name": "La Semilla · Remendado", "text": "Vencé a La Semilla con el Remendado.", "group": "seed", "when": {"kind": "seed", "cup": "mixed"}, "unlocks": ["icon_mixed"]},
 	"five_fire": {"name": "Cinco de fuego", "text": "Anotá escalera, full o generala con los 5 dados de fuego.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "fire"}, "unlocks": ["fire_brazier"]},
 	"five_water": {"name": "Cinco de agua", "text": "Anotá escalera, full o generala con los 5 dados de agua.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "water"}, "unlocks": ["water_sudestada"]},
 	"five_electricity": {"name": "Cinco de electricidad", "text": "Anotá escalera, full o generala con los 5 dados de electricidad.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "electricity"}, "unlocks": ["electric_storm"]},

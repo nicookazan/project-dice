@@ -10,7 +10,7 @@ static func profile(game) -> Dictionary:
 	if game.is_boss(): actor = "god" if not game.campaign.is_empty() and game.level_index == 6 else game.boss_rule.kind
 	var dialogue: String = LINES.get(game.environment_id(), LINES.dia)
 	if game.is_boss() and actor != "god": dialogue = "El jefe marca la condición: " + game.boss_rule.name + "."
-	return {"environment": game.environment_id(), "actor": actor, "finale": finale_stage(game), "seed": game.run_seed, "guardian_id": game.selected_bosses.get(str(game.level_index), "") if not game.campaign.is_empty() else "", "rule_target": game.boss_rule.target, "boss_id": game.boss_rule.get("id", ""), "thermos_stolen": game.thermos_stolen(), "level": game.level_index, "dialogue": dialogue, "beverage": "mate"}
+	return {"environment": game.environment_id(), "actor": actor, "finale": finale_stage(game), "seed": game.run_seed, "guardian_id": game.selected_bosses.get(str(game.level_index), "") if not game.campaign.is_empty() else "", "rule_target": game.boss_rule.target, "boss_id": game.boss_rule.get("id", ""), "thermos_stolen": game.thermos_stolen(), "level": game.level_index, "dialogue": dialogue, "beverage": "mate", "cup": game.cup_kind}
 
 ## Música del momento: la del ambiente, o la de La Semilla desde que arranca su encuentro hasta el final.
 static func music_for(profile_data: Dictionary) -> String:

@@ -4,6 +4,7 @@ extends "res://scripts/coin_shelf.gd"
 ## silueta. Al pasar el mouse se lee el nombre, el grupo, la condición, el progreso (jefes) y qué desbloquea.
 ## Solo presentación: no toca la partida ni la partida guardada.
 const AchievementArt = preload("res://scripts/achievement_art.gd")
+const Cups = preload("res://scripts/cups.gd")
 const PER_ROW := 10
 const ICON_SIZE := Vector2(64, 92)
 

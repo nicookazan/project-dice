@@ -105,6 +105,7 @@ static func validate(data: Variant) -> String:
 	for section in Shop.RENEWABLE:
 		if not g.reroll_prices.get(section) is int or g.reroll_prices[section] < 1: return "contador de renovación inválido"
 	if g.dice.size() != 5 or not Numbers.valid_points(g.global_points): return "dados o mejoras inválidos"
+	if not preload("res://scripts/cups.gd").exists(g.cup_kind): return "vaso de la jugada inválido"
 	if g.cup.get("material") != "leather" or not g.cup.get("stickers") is Dictionary or not Stickers.valid_levels(g.cup.stickers, g.sticker_catalog): return "vaso inválido"
 	for i in range(5):
 		var die = g.dice[i]

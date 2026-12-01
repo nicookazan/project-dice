@@ -16,6 +16,7 @@ const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Tutorial = preload("res://scripts/tutorial_script.gd")
 const SkipPerks = preload("res://scripts/skip_perks.gd")
 const Achievements = preload("res://scripts/achievements.gd")
+const Cups = preload("res://scripts/cups.gd")
 const INITIAL_ROLL := "initial_roll"
 const REROLL := "reroll"
 const HAND_SCORED := "hand_scored"
@@ -116,7 +117,7 @@ var seeded := false
 ## Hechos de esta jugada para los logros (tema 4): nivel alcanzado, jefe vencido, La Semilla vencida, mano anotada.
 ## No se guardan con la jugada: main.gd los pasa enseguida a la partida guardada y vacía la lista.
 var progress_facts: Array = []
-## Vaso con el que se juega (tema 5): hoy solo existe el actual.
+## Vaso con el que se juega (tema 5, scripts/cups.gd): lo elige begin_campaign; cambia solo cómo arrancan los dados.
 var cup_kind := "classic"
 # Legacy coin ID view for fixtures; canonical stock is shop_state.
 var offers: Array:
@@ -183,6 +184,7 @@ func restart(seed_value: int = -1) -> void:
 	seeded = false
 	progress_facts = []
 	dice = DiceState.create_dice()
+	cup_kind = "classic"
 	global_points = {}
 	category_counts = {}
 	cup = {"material": "leather", "stickers": {}}
@@ -272,7 +274,7 @@ func snapshot() -> Dictionary:
 		"skipped_encounters": skipped_encounters, "shop_closed": shop_closed, "pending_perk": pending_perk,
 		"hand": hand, "points": points,
 		"rolls_left": rolls_left, "rolls_made": rolls_made,
-		"dice": dice, "global_points": global_points, "cup": cup,
+		"dice": dice, "global_points": global_points, "cup": cup, "cup_kind": cup_kind,
 		"groups": groups, "category_counts": category_counts, "passives": passives, "consumable": consumable,
 		"impulses": impulses, "double_mult": double_mult, "free_reroll_tokens": free_reroll_tokens,
 		"free_reroll_used": free_reroll_used, "free_renewals": free_renewals,
@@ -449,10 +451,13 @@ func boss_context() -> Dictionary:
 func has_next_encounter() -> bool:
 	return rival + 1 < level_encounters.size() or (not campaign.is_empty() and level_index + 1 < campaign.size())
 
-func begin_campaign(seed_value: int = -1, definitions: Array = []) -> bool:
+## `cup_id`: vaso de la jugada (Cups.ORDER). Que esté desbloqueado lo controla la interfaz con la partida guardada.
+func begin_campaign(seed_value: int = -1, definitions: Array = [], cup_id := "classic") -> bool:
 	var levels := Campaign.prototype() if definitions.is_empty() else definitions
-	if not Campaign.valid(levels): return false
+	if not Campaign.valid(levels) or not Cups.exists(cup_id): return false
 	restart(seed_value)
+	cup_kind = cup_id
+	Cups.apply_start(dice, cup_kind, run_seed)
 	campaign = levels.duplicate(true)
 	_enter_campaign_level()
 	return true
@@ -971,7 +976,14 @@ func _generated_shop() -> Dictionary:
 		staged_rng = generated.rng_state
 		serial = generated.sequence
 		seen = generated.once_seen
+	# Vasos con mejoras de arranque: componentes cerrada. Se sortea igual (las demás secciones salen como con el de
+	# cuero) y se vacían sus lugares.
+	if components_closed(): state.components.slots = state.components.slots.map(func(_offer): return {})
 	return {"valid": true, "state": state, "rng_state": staged_rng, "sequence": serial, "once_seen": seen}
+
+## La sección de componentes de la tienda está cerrada y los jefes no dan gema (Cups.components_shop).
+func components_closed() -> bool:
+	return not Cups.components_shop(cup_kind)
 
 ## Tienda de la mano con el maletín (antes de La Semilla): se queda solo el primer ítem de cada sección. En la visita
 ## gratis cuestan 0; las tandas nuevas que trae el restock tienen su precio normal.
@@ -1161,7 +1173,7 @@ func _draw_reward() -> Dictionary:
 		if choices.is_empty(): return {}
 		return {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "rival"}
 	var gems: Array = shop_tables.get("gems", [])
-	if gems.is_empty(): return {}
+	if gems.is_empty() or components_closed(): return {}
 	var offer: Dictionary = Shop.pick(gems, draw)
 	offer.erase("weight")
 	offer["offer_id"] = "recompensa_%d_%d" % [level_index, rival]
@@ -1309,6 +1321,7 @@ func refresh_shop(section: String = "coins") -> bool:
 	var price := renewal_price(section)
 	if is_seed_shop_visit(): return false # la mano con el maletín solo tiene restock completo (restock_seed_shop)
 	if phase != "shop" or not can_afford(price) or not shop_state.has(section) or not reroll_prices.has(section): return false
+	if section == "components" and components_closed(): return false
 	var generated := Shop.generate(section, shop_tables, sticker_catalog, passives, rng.state, shop_offer_sequence, once_coins_seen)
 	if not generated.valid or not generated.section.configured: return false
 	if free_renewals > 0: free_renewals -= 1

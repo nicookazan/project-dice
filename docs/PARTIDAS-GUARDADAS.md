@@ -14,7 +14,8 @@ Contrato del 17/11/2026 (ficha [TU-tutorial](pasos/TU-tutorial.md), fases TU1–
 - `user://partidas/partida-guardada-N.json` (N = 1–3), en `%APPDATA%/DiosNoJuegaALosDados/partidas/`. Código: `scripts/profile_store.gd`.
 - Sobre JSON con `format = dios-no-juega-partida-guardada`, `version = 1`, `data` (el contenido como texto JSON) y `sha256` de ese texto.
 - Contenido (`data`): `plays`, `wins`, `best_level` (0–7), `achievements` (lista de ids), `unlocked_coins` (lista de ids). **«Monedas totales» no se guarda**: sale del catálogo (`Coins.catalog()`), así crece solo cuando se agregan monedas.
-- La **última partida usada** va en las preferencias (`last_profile`: 0 = ninguna, 1–3), no en el archivo de la partida.
+- La **última partida usada** va en las preferencias (`last_profile`: 0 = ninguna, 1–3), no en el archivo de la partida. También el **último vaso elegido** en cada partida (`last_cups`: `{"1".."3": id}`, 01/12/2026, [VASOS.md](VASOS.md)). Los vasos desbloqueados no se guardan: salen de los logros de La Semilla.
+- Las pruebas en memoria (`SaveStore`) pasan a la versión 16: la jugada recuerda su vaso (`cup_kind`); las anteriores migran con el vaso de cuero.
 - Escritura atómica (temporal + renombrado). **Un archivo inválido, de otra versión o con la suma de control rota nunca se sobrescribe**: la lectura devuelve el error, `record_run` y `create` fallan y el archivo queda como estaba. Borrar es la única forma de eliminarlo (siempre con dos confirmaciones).
 
 ## Cuándo se escribe
