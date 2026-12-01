@@ -172,7 +172,9 @@ func _coin(id: String, spot: Rect2) -> void:
 	art.position = Vector2.ZERO
 	art.size = spot.size
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if is_locked(id): art.self_modulate = LOCKED_TINT
+	if is_locked(id):
+		art.self_modulate = LOCKED_TINT
+		art.shine = false
 	button.add_child(art)
 
 func select(id: String) -> void:

@@ -36,6 +36,12 @@ const MEDAL_IDS = [
 	"yerba", "fans", "counterpower", "on_credit", "all_or_nothing", "napa", "eternal_brewer", "full_moon", "the_house", "orbit",
 	"instant", "all_seeing_eye", "icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
 const Coins = preload("res://scripts/coins.gd")
+## Brillo de las icónicas (01/12/2026): una franja de luz las cruza cada tanto. No brillan en silueta (bloqueadas en
+## Colecciones) ni con «Movimiento reducido» (main.gd copia la preferencia en `reduced_motion`).
+const SHINE = preload("res://scripts/iconic_shine.gdshader")
+const ICONIC_ORDER = ["icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]
+static var reduced_motion := false
+var shine := true
 const TINTS = {"common": Color("b9864a"), "rare": Color("6e9bd1"), "epic": Color("a76bd4"), "legendary": Color("e0b13c"), "iconic": Color("8fd0f0")}
 var coin_id := "full"
 
@@ -65,6 +71,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if is_medal(coin_id):
+		if shines(): _apply_shine()
 		queue_redraw()
 		return
 	var index: int = ALL_IDS.find(coin_id)
@@ -78,6 +85,23 @@ func _ready() -> void:
 	texture = atlas
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+
+func shines() -> bool:
+	return shine and not reduced_motion and is_medal(coin_id) and Coins.iconic(coin_id)
+
+func _apply_shine() -> void:
+	var shader_material := ShaderMaterial.new()
+	shader_material.shader = SHINE
+	# Cada icónica arranca su pasada en otro momento, así no brillan todas juntas.
+	shader_material.set_shader_parameter("phase", ICONIC_ORDER.find(coin_id) * 0.7)
+	shader_material.set_shader_parameter("art_pixels", MEDAL_CELL)
+	material = shader_material
+	_fit_shine()
+	resized.connect(_fit_shine)
+
+func _fit_shine() -> void:
+	var drawn := medal_rect(size)
+	(material as ShaderMaterial).set_shader_parameter("art_rect", Vector4(drawn.position.x, drawn.position.y, drawn.size.x, drawn.size.y))
 
 ## Solo para ids que no están en ninguna hoja (no debería pasar con el catálogo actual): ficha lisa con la abreviatura.
 func _provisional() -> void:
