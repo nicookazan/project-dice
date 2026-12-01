@@ -192,7 +192,10 @@ func show_hints(die: Dictionary, boss_context: Dictionary, felt_top: float) -> v
 		var narrow := FeltLayout.RIGHT - (FeltLayout.left(top) + HINT_PAD.x) - 14.0
 		text_height = Tip.pixel_font().get_multiline_string_size("\n".join(plain), HORIZONTAL_ALIGNMENT_LEFT, narrow, HINT_FONT_SIZE).y + 6.0
 		top = bottom - maxf(text_height + HINT_PAD.y * 2.0, 50.0)
-	var points := FeltLayout.band(top, bottom)
+	# Rectángulo recto: el costado izquierdo no sigue la inclinación de la tela (cierra derecho abajo).
+	var x0 := FeltLayout.left(top) + 6.0
+	var x1 := FeltLayout.RIGHT - 6.0
+	var points := PackedVector2Array([Vector2(x0, top), Vector2(x1, top), Vector2(x1, bottom), Vector2(x0, bottom)])
 	hint_panel.polygon = points
 	hint_border.points = points
 	hint_label.text = "\n".join(rich)
