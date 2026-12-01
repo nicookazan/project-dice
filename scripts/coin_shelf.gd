@@ -2,10 +2,13 @@ extends Control
 ## Colecciones · Medallas y monedas (D20): estantes de madera con todo el catálogo, de a páginas, con flechas a los
 ## costados (y las flechas del teclado). Al pasar el mouse o hacer clic en una moneda, abajo se lee su nombre, su
 ## rareza y lo que hace. Solo presentación: no toca la partida.
+## Las bloqueadas (Coins.LOCKED) que la partida guardada en uso todavía no desbloqueó se ven en silueta, con el logro
+## que las desbloquea en la ficha (tema 4). La vitrina de logros (achievement_shelf.gd) usa el mismo mueble.
 
 const Coins = preload("res://scripts/coins.gd")
 const CoinArt = preload("res://scripts/coin_art.gd")
 const Tip = preload("res://scripts/item_tooltip.gd")
+const Achievements = preload("res://scripts/achievements.gd")
 const UiSkin = preload("res://scripts/ui_skin.gd")
 
 signal closed
@@ -41,14 +44,28 @@ var description_label: Label
 var left_arrow: Button
 var right_arrow: Button
 var shelf_layer: Control
+## Partida guardada en uso: lo bloqueado que ya desbloqueó y los jefes vencidos (para el progreso de las legendarias).
+var unlocked: Array = []
+var bosses_defeated: Array = []
+## Silueta de lo bloqueado: el dibujo queda oscuro, sin color.
+const LOCKED_TINT := Color(0.16, 0.17, 0.22, 0.95)
+var title_text := "MEDALLAS Y MONEDAS"
+var node_name := "CoinShelf"
+
+func collect_ids() -> Array:
+	return Coins.DATA.keys()
+
+## Bloqueada y todavía sin desbloquear en la partida guardada en uso.
+func is_locked(id: String) -> bool:
+	return Coins.locked(id) and id not in unlocked
 
 func _ready() -> void:
-	name = "CoinShelf"
+	name = node_name
 	size = Vector2(1440, 900)
 	z_index = 120
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ids = Coins.DATA.keys()
+	ids = collect_ids()
 	var shade := ColorRect.new()
 	shade.color = Color(0.04, 0.06, 0.07, 0.84)
 	shade.size = size
@@ -62,7 +79,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", Tip.skin())
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
-	caption("MEDALLAS Y MONEDAS", Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
+	caption(title_text, Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
 	var back := PlankWall.new()
 	back.name = "PlankWall"
 	back.position = SHELF_AREA.position - Vector2(16, 12)
@@ -155,6 +172,7 @@ func _coin(id: String, spot: Rect2) -> void:
 	art.position = Vector2.ZERO
 	art.size = spot.size
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if is_locked(id): art.self_modulate = LOCKED_TINT
 	button.add_child(art)
 
 func select(id: String) -> void:
@@ -162,7 +180,9 @@ func select(id: String) -> void:
 	var coin: Dictionary = Coins.definition(id)
 	name_label.text = coin.name
 	var rarity: String = Coins.RARITY_NAMES.get(coin.get("rarity", "common"), "")
-	meta_label.text = rarity + (" · se desbloquea con un logro" if id in Coins.LOCKED else "")
+	if is_locked(id): meta_label.text = rarity + " · Bloqueada: " + Achievements.unlock_hint(id, bosses_defeated)
+	elif Coins.locked(id): meta_label.text = rarity + " · Desbloqueada"
+	else: meta_label.text = rarity
 	description_label.text = coin.description
 	for child in shelf_layer.get_children():
 		if child is Button: child.modulate = Color.WHITE if child.name == "Coin_" + id else Color(0.82, 0.8, 0.78)

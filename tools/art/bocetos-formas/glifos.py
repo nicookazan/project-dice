@@ -84,7 +84,8 @@ FONT = {k: v.split() for k, v in {
     "0": "01110 10001 10001 10001 10001 10001 01110", "1": "00100 01100 00100 00100 00100 00100 01110",
     "2": "01110 10001 00001 00110 01000 10000 11111", "3": "11110 00001 00001 01110 00001 00001 11110",
     "4": "00010 00110 01010 10010 11111 00010 00010", "5": "11111 10000 11110 00001 00001 10001 01110",
-    "6": "00110 01000 10000 11110 10001 10001 01110", "+": "000 000 010 111 010 000 000",
+    "6": "00110 01000 10000 11110 10001 10001 01110", "7": "11111 00001 00010 00100 01000 01000 01000",
+    "+": "000 000 010 111 010 000 000",
     "-": "000 000 000 111 000 000 000", "x": "000 000 101 010 101 000 000", "?": "01110 10001 00001 00110 00100 00000 00100",
     "$": "00100 01111 10100 01110 00101 11110 00100", "%": "11001 11010 00010 00100 01000 01011 10011",
 }.items()}
@@ -1440,61 +1441,87 @@ def _(g):
     g.art(4, 8, ["..#####..", ".##ooo##.", "##oo#oo##", ".##ooo##.", "..#####.."])
 
 
+# Icónicas argentinas (30/11/2026): obelisco, asado, copa del mundo, tango (bandoneón) y mate.
 @glyph(B, "icon_debut")
 def _(g):
-    star(g, 8.5, 9.0, 8.8, 3.8, "y")
-    g.text(7, 6, "1", "o")
+    centered(g, [
+        "......#......",
+        ".....###.....",
+        ".....#w#.....",
+        ".....#w#.....",
+        ".....#w#.....",
+        ".....#w#.....",
+        "....##w##....",
+        "....##w##....",
+        "....##w##....",
+        "....##w##....",
+        "....##o##....",
+        "....##o##....",
+        "..#########..",
+        ".sssssssssss."])
 
 
 @glyph(B, "icon_elements")
 def _(g):
     centered(g, [
-        "...r.........b...",
-        "..rr........bbb..",
-        "..rrr......bbbbb.",
-        ".rrnrr.....bwbbb.",
-        ".rnnnr....bbbbbbb",
-        "rrnynnr...bbbbbbb",
-        "rnyyynr...bbbbbbb",
-        "rnyyynr....bbbbb.",
-        ".rnnnr......bbb..",
-        "..rrr............"])
+        "..rrrr...rrr.",
+        ".rwrrrr.rrnnr",
+        ".rrrrrr.rrrrr",
+        "..rrrr...rrr.",
+        "sssssssssssss",
+        "s.s.s.s.s.s.s",
+        "sssssssssssss",
+        "..n.y..n..y..",
+        ".nyn.nyn.nyn.",
+        "nyyynyyynyyyn",
+        "ooooooooooooo"])
 
 
 @glyph(B, "icon_materials")
 def _(g):
     centered(g, [
-        "...sssssss.......",
-        "..swsssssss......",
-        ".sssssssssss.....",
-        "sssssssssssss....",
-        ".......nnnnnnn...",
-        "......nwnnnnnnn..",
-        ".....nnnnnnnnnnn.",
-        "....nnnnnnnnnnnnn"])
+        "...yyyyy...",
+        "..yywyyyy..",
+        "..yyyyyyy..",
+        "...yyyyy...",
+        "...y.yyy...",
+        "....yyy....",
+        "...yy.yy...",
+        "....yyy....",
+        "...yyyyy...",
+        "...ggggg...",
+        "...yyyyy...",
+        "...ggggg...",
+        "..yyyyyyy.."])
 
 
 @glyph(B, "icon_electrician")
 def _(g):
     centered(g, [
-        "........yyy..",
-        ".......yyy...",
-        "......yyyyy..",
-        "........yy...",
-        ".......yy....",
-        "......y......",
-        "..s...s......",
-        "..s...s......",
-        ".sssssss.....",
-        ".swsssss.....",
-        ".sssssss.....",
-        "..sssss......",
-        "....s........",
-        "....s........"])
+        "nnn.........nnn",
+        "n#n.o.o.o.o.n#n",
+        "n#n#o#o#o#o#n#n",
+        "n#n.o.o.o.o.n#n",
+        "n#n#o#o#o#o#n#n",
+        "n#n.o.o.o.o.n#n",
+        "n#n#o#o#o#o#n#n",
+        "n#n.o.o.o.o.n#n",
+        "nnn.........nnn"])
 
 
 @glyph(B, "icon_mixed")
 def _(g):
-    for (cx, cy), c in zip(((5.0, 5.0), (12.0, 5.0), (5.0, 12.0), (12.0, 12.0)), "rbgy"):
-        g.disc(cx, cy, 3.6, c)
-    g.disc(8.5, 8.5, 2.2, "s")
+    centered(g, [
+        ".........s..",
+        "........s...",
+        ".......s....",
+        "...ggggsg...",
+        "..g#####g...",
+        ".nnnnsnnnn..",
+        ".nwnnsnnnnn.",
+        "nnnnnnnnnnnn",
+        "nnnnnnnnnnnn",
+        "nnnnnnnnnnnn",
+        ".nnnnnnnnnn.",
+        "..nnnnnnnn..",
+        "...nnnnnn..."])

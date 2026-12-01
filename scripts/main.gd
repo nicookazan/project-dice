@@ -709,6 +709,40 @@ func unlocked_coins_of_profile(debug_run := false) -> Array:
 	profile_message = ""
 	return found.data.unlocked_coins.duplicate()
 
+## Logros (tema 4): los hechos de la jugada (nivel, jefe, La Semilla, mano) pasan a la partida guardada en el momento,
+## así no se pierden si después se cierra el juego. No suman la jugada debug, la de semilla elegida ni el tutorial.
+## Lo desbloqueado entra a la tienda desde la jugada siguiente (no cambia la tienda de esta jugada).
+func flush_progress() -> void:
+	if game.progress_facts.is_empty(): return
+	var facts: Array = game.progress_facts.duplicate(true)
+	game.progress_facts.clear()
+	if game.debug_mode or game.seeded or game.tutorial or not profiles_enabled or profile_slot == 0: return
+	var result: Dictionary = profile_store.record_progress(profile_slot, facts)
+	if not result.ok: profile_message = result.message
+
+## Lo desbloqueado que todavía no se mostró en el menú inicial (logros nuevos de la partida guardada en uso).
+func unseen_unlocks() -> Array:
+	if not profiles_enabled: return []
+	var slot := active_profile(false)
+	if slot == 0: return []
+	var found: Dictionary = profile_store.read(slot)
+	return found.data.unseen.duplicate() if found.ok and found.exists else []
+
+## Cierra el aviso de desbloqueos del menú inicial.
+func dismiss_unlocks() -> void:
+	var slot := active_profile(false)
+	if slot != 0: profile_store.mark_seen(slot)
+	render()
+
+## Jefes vencidos de la partida guardada en uso (para el progreso de las legendarias en Colecciones).
+func profile_view() -> Dictionary:
+	var empty := ProfileStore.empty_data()
+	if not profiles_enabled: return empty
+	var slot := active_profile(false)
+	if slot == 0: return empty
+	var found: Dictionary = profile_store.read(slot)
+	return found.data if found.ok and found.exists else empty
+
 ## Una jugada terminada (ganada o perdida) suma a la partida guardada; abandonar o cerrar el juego no escribe nada.
 func record_finished_run() -> void:
 	run_recorded = true
@@ -801,8 +835,9 @@ func show_game_menu() -> void:
 		["Recorrido · M", func(): close_game_menu(); show_route(), false],
 		["Opciones", func(): close_game_menu(); show_options(), false],
 		["Abandonar partida", func(): close_game_menu(); request_navigation("menu"), false]]
-	# Saltar niveles: solo en la campaña (el nivel de prueba tiene uno solo) y fuera de una compra a medio resolver.
-	if not game.campaign.is_empty():
+	# Saltar niveles: herramienta de debug (tema 4, 30/11/2026): solo en la jugada debug de la campaña (el nivel de prueba
+	# tiene uno solo) y fuera de una compra a medio resolver. Se saca de la versión final junto con la jugada debug.
+	if not game.campaign.is_empty() and game.debug_mode:
 		var jump := ["Ir a otro nivel", func(): close_game_menu(); show_level_picker(), false]
 		entries.insert(3, jump)
 	var card := panel(game_menu, Rect2(520, 450 - (110 + entries.size() * 72) / 2, 400, 110 + entries.size() * 72), Color("0d1728"), gold)
@@ -879,6 +914,15 @@ func confirm_navigation() -> void:
 		confirmation.dialog_text = "¿Estás muy, muy seguro?\nSe pierden las estadísticas, los logros y las medallas desbloqueadas del Progreso %d." % slot
 		confirmation.open()
 	elif destination.begins_with("delete2_"): delete_profile(int(destination.trim_prefix("delete2_")))
+	elif destination.begins_with("unlock1_"):
+		var slot := int(destination.trim_prefix("unlock1_"))
+		pending_navigation = "unlock2_%d" % slot
+		confirmation.title = "Desbloquear todo"
+		confirmation.ok_button_text = "Sí, desbloquear todo"
+		confirmation.cancel_button_text = "No"
+		confirmation.dialog_text = "No tiene vuelta atrás: el Progreso %d queda sin logros para siempre.\nSolo se deshace borrando ese progreso." % slot
+		confirmation.open()
+	elif destination.begins_with("unlock2_"): unlock_profile(int(destination.trim_prefix("unlock2_")))
 	elif destination == "menu":
 		clear_picks()
 		repair_selection.clear()
@@ -934,6 +978,22 @@ func request_delete_profile(slot: int) -> void:
 	confirmation.dialog_text = "¿Seguro que querés borrar este progreso?\nProgreso %d." % slot
 	confirmation.open()
 
+## «Desbloquear todo» (tema 4): todas las medallas y monedas bloqueadas entran al pozo de la tienda de esa partida
+## guardada, que deja de sumar logros. Irreversible: solo se vuelve atrás borrando la partida.
+func request_unlock_profile(slot: int) -> void:
+	detail.hide()
+	pending_navigation = "unlock1_%d" % slot
+	confirmation.title = "Desbloquear todo"
+	confirmation.ok_button_text = "Desbloquear"
+	confirmation.cancel_button_text = "Cancelar"
+	confirmation.dialog_text = "Todas las medallas y monedas quedan disponibles en la tienda del Progreso %d,\npero ese progreso deja de sumar logros." % slot
+	confirmation.open()
+
+func unlock_profile(slot: int) -> void:
+	var result: Dictionary = profile_store.unlock_everything(slot)
+	profile_message = "" if result.ok else result.message
+	show_profiles()
+
 func delete_profile(slot: int) -> void:
 	var result: Dictionary = profile_store.delete(slot)
 	profile_message = "" if result.ok else result.message
@@ -973,11 +1033,16 @@ func show_profiles() -> void:
 		var text: String = "Vacía: se crea al cargarla." if entry.ok and not entry.exists else (ProfileStore.summary(entry.data) if entry.ok else entry.message)
 		label(card, text, Vector2(16, 42), 15, cream, 470)
 		var load_caption := "Cargar" if entry.ok and entry.exists else "Crear y cargar"
-		var load_button := dialog_button(card, load_caption, Rect2(520, 16, 220, 44), func(): request_load_profile(slot), not entry.ok)
+		var load_button := dialog_button(card, load_caption, Rect2(500, 12, 240, 44), func(): request_load_profile(slot), not entry.ok)
 		load_button.name = "Load_%d" % slot
-		var delete_button := dialog_button(card, "Borrar", Rect2(520, 70, 220, 40), func(): request_delete_profile(slot), not FileAccess.file_exists(profile_store.path_of(slot)))
+		var delete_button := dialog_button(card, "Borrar", Rect2(500, 70, 90, 40), func(): request_delete_profile(slot), not FileAccess.file_exists(profile_store.path_of(slot)))
 		delete_button.name = "Delete_%d" % slot
-	label(profiles_panel, profile_message if profile_message != "" else "Tu progreso guarda estadísticas, logros y medallas desbloqueadas, no partidas en curso.", Vector2(0, 424), 15, gold, 480)
+		var all_unlocked: bool = entry.ok and entry.exists and entry.data.unlock_all
+		var unlock_button := dialog_button(card, "Todo desbloqueado" if all_unlocked else "Desbloquear todo", Rect2(598, 70, 142, 40), func(): request_unlock_profile(slot), not entry.ok or not entry.exists or all_unlocked)
+		unlock_button.name = "UnlockAll_%d" % slot
+		unlock_button.add_theme_font_size_override("font_size", 14)
+		unlock_button.tooltip_text = "Todas las medallas y monedas en la tienda; este progreso deja de sumar logros. Irreversible."
+	label(profiles_panel, profile_message if profile_message != "" else "Tu progreso guarda estadísticas, logros, jefes vencidos y medallas desbloqueadas, no partidas en curso.", Vector2(0, 424), 15, gold, 480)
 	dialog_button(profiles_panel, "Volver a las opciones", Rect2(500, 428, 260, 38), show_options).name = "BackToOptions"
 	detail.popup_centered(Vector2i(820, 620))
 
@@ -1009,7 +1074,7 @@ func cancel_navigation() -> void:
 	pending_navigation = ""
 	confirmation.hide()
 	# Las confirmaciones de partidas salen del panel de Opciones: al cancelar se vuelve a él.
-	if cancelled.begins_with("load_") or cancelled.begins_with("delete"): show_profiles()
+	if cancelled.begins_with("load_") or cancelled.begins_with("delete") or cancelled.begins_with("unlock"): show_profiles()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END: dragged_group = []
@@ -1375,6 +1440,7 @@ func render() -> void:
 		hover_description.free()
 	finish_throw()
 	table_dice.clear()
+	flush_progress()
 	var profile := Presentation.profile(game)
 	background.shop_mode = game.phase in ["shop", "purchase_target", "sticker_choice", "coin_choice"] or (game.tutorial and game.phase == "level_intro")
 	if game.phase in ["won", "lost"] and session_started and not run_recorded: record_finished_run()

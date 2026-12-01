@@ -1,10 +1,71 @@
 extends RefCounted
-## Logros como datos. Cada logro puede desbloquear monedas (Coins.LOCKED) para la partida guardada que lo consiguió.
-const DATA := {
-	"tutorial_completed": {"name": "Tutorial completado", "text": "Terminaste el tutorial con el vendedor.", "unlocks": ["vendor_gift"]}}
+## Logros como datos (tema 4, 30/11/2026; docs/LOGROS-Y-DESBLOQUEOS.md). Cada logro tiene una condición declarativa y
+## puede desbloquear medallas o monedas bloqueadas (Coins.LOCKED) para la partida guardada que lo consiguió. Desbloquear
+## no regala nada: suma la medalla al pozo de la tienda desde la jugada siguiente.
+## Los ids son estables y en inglés, para poder mapearlos a los logros de Steam más adelante.
+##
+## Condiciones (`when`):
+## - {"kind": "tutorial"}: terminar el tutorial (lo da ProfileStore.record_run).
+## - {"kind": "level", "level": N}: llegar al nivel N en una jugada de campaña.
+## - {"kind": "bosses", "level": N}: haber vencido a los 3 jefes del nivel N, sumando jugadas.
+## - {"kind": "any_boss", "level": N}: haber vencido a cualquier jefe del nivel N.
+## - {"kind": "all_bosses"}: haber vencido a los 21 jefes.
+## - {"kind": "seed", "cup": id}: vencer a La Semilla con ese vaso.
+## - {"kind": "five", "field": "element"|"material", "value": id}: anotar escalera, full o generala con los 5 dados de ese elemento o material.
+## - {"kind": "sixes_generala"}, {"kind": "served_generala"}, {"kind": "full_notebook"}.
+const Coins = preload("res://scripts/coins.gd")
+const BossCatalog = preload("res://scripts/boss_catalog.gd")
 
+## Vasos (tema 5). Hoy solo existe "classic"; los demás tienen su logro y su icónica, pero todavía no se pueden jugar.
+const CUPS := ["classic", "elements", "materials", "electrician", "mixed"]
+const CUP_NAMES := {"classic": "vaso actual", "elements": "vaso de elementos", "materials": "vaso de materiales", "electrician": "vaso electricista", "mixed": "vaso mezclado"}
+## Categorías de cinco dados: las únicas en las que pueden estar los cinco a la vez.
+const FIVE_DICE := ["Escalera", "Full", "Generala"]
+const ELEMENT_NAMES := {"fire": "fuego", "water": "agua", "electricity": "electricidad", "earth": "tierra", "wind": "viento"}
+const MATERIAL_NAMES := {"steel": "hierro", "copper": "cobre", "gold": "oro", "wood": "madera"}
+
+## Grupos de la vitrina, en orden.
+const GROUPS := [["progress", "Progreso"], ["bosses", "Jefes"], ["seed", "La Semilla"], ["elements", "Elementos"], ["materials", "Materiales"], ["combos", "Combinaciones"], ["tutorial", "Tutorial"]]
+
+const DATA := {
+	"tutorial_completed": {"name": "Tutorial completado", "text": "Terminaste el tutorial con el vendedor.", "group": "tutorial", "when": {"kind": "tutorial"}, "unlocks": ["vendor_gift"]},
+	"level_3": {"name": "Nivel 3", "text": "Llegá al nivel 3.", "group": "progress", "when": {"kind": "level", "level": 3}, "unlocks": []},
+	"level_5": {"name": "Nivel 5", "text": "Llegá al nivel 5.", "group": "progress", "when": {"kind": "level", "level": 5}, "unlocks": ["extra_roll_perm"]},
+	"level_7": {"name": "Nivel 7", "text": "Llegá al nivel 7.", "group": "progress", "when": {"kind": "level", "level": 7}, "unlocks": []},
+	"atheist": {"name": "Ateo", "text": "Vencé a Dios.", "group": "progress", "when": {"kind": "any_boss", "level": 7}, "unlocks": ["extra_hand"]},
+	"level_1_bosses": {"name": "Nivel 1 completo", "text": "Vencé a los 3 jefes del nivel 1.", "group": "bosses", "when": {"kind": "bosses", "level": 1}, "unlocks": ["napa"]},
+	"level_2_bosses": {"name": "Nivel 2 completo", "text": "Vencé a los 3 jefes del nivel 2.", "group": "bosses", "when": {"kind": "bosses", "level": 2}, "unlocks": ["eternal_brewer"]},
+	"level_3_bosses": {"name": "Nivel 3 completo", "text": "Vencé a los 3 jefes del nivel 3.", "group": "bosses", "when": {"kind": "bosses", "level": 3}, "unlocks": ["full_moon"]},
+	"level_4_bosses": {"name": "Nivel 4 completo", "text": "Vencé a los 3 jefes del nivel 4.", "group": "bosses", "when": {"kind": "bosses", "level": 4}, "unlocks": ["the_house"]},
+	"level_5_bosses": {"name": "Nivel 5 completo", "text": "Vencé a los 3 jefes del nivel 5.", "group": "bosses", "when": {"kind": "bosses", "level": 5}, "unlocks": ["orbit"]},
+	"level_6_bosses": {"name": "Nivel 6 completo", "text": "Vencé a los 3 jefes del nivel 6.", "group": "bosses", "when": {"kind": "bosses", "level": 6}, "unlocks": ["instant"]},
+	"level_7_bosses": {"name": "Nivel 7 completo", "text": "Vencé a Dios en sus tres formas.", "group": "bosses", "when": {"kind": "bosses", "level": 7}, "unlocks": ["all_seeing_eye"]},
+	"all_bosses": {"name": "Cazador de guardianes", "text": "Vencé a los 21 jefes.", "group": "bosses", "when": {"kind": "all_bosses"}, "unlocks": []},
+	"seed_classic": {"name": "La Semilla", "text": "Vencé a La Semilla con el vaso actual.", "group": "seed", "when": {"kind": "seed", "cup": "classic"}, "unlocks": ["icon_debut"]},
+	"seed_elements": {"name": "La Semilla · elementos", "text": "Vencé a La Semilla con el vaso de elementos.", "group": "seed", "when": {"kind": "seed", "cup": "elements"}, "unlocks": ["icon_elements"]},
+	"seed_materials": {"name": "La Semilla · materiales", "text": "Vencé a La Semilla con el vaso de materiales.", "group": "seed", "when": {"kind": "seed", "cup": "materials"}, "unlocks": ["icon_materials"]},
+	"seed_electrician": {"name": "La Semilla · electricista", "text": "Vencé a La Semilla con el vaso electricista.", "group": "seed", "when": {"kind": "seed", "cup": "electrician"}, "unlocks": ["icon_electrician"]},
+	"seed_mixed": {"name": "La Semilla · mezclado", "text": "Vencé a La Semilla con el vaso mezclado.", "group": "seed", "when": {"kind": "seed", "cup": "mixed"}, "unlocks": ["icon_mixed"]},
+	"five_fire": {"name": "Cinco de fuego", "text": "Anotá escalera, full o generala con los 5 dados de fuego.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "fire"}, "unlocks": []},
+	"five_water": {"name": "Cinco de agua", "text": "Anotá escalera, full o generala con los 5 dados de agua.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "water"}, "unlocks": []},
+	"five_electricity": {"name": "Cinco de electricidad", "text": "Anotá escalera, full o generala con los 5 dados de electricidad.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "electricity"}, "unlocks": []},
+	"five_earth": {"name": "Cinco de tierra", "text": "Anotá escalera, full o generala con los 5 dados de tierra.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "earth"}, "unlocks": []},
+	"five_wind": {"name": "Cinco de viento", "text": "Anotá escalera, full o generala con los 5 dados de viento.", "group": "elements", "when": {"kind": "five", "field": "element", "value": "wind"}, "unlocks": []},
+	"five_steel": {"name": "Cinco de hierro", "text": "Anotá escalera, full o generala con los 5 dados de hierro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "steel"}, "unlocks": []},
+	"five_copper": {"name": "Cinco de cobre", "text": "Anotá escalera, full o generala con los 5 dados de cobre.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "copper"}, "unlocks": []},
+	"five_gold": {"name": "Cinco de oro", "text": "Anotá escalera, full o generala con los 5 dados de oro.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "gold"}, "unlocks": []},
+	"five_wood": {"name": "Cinco de madera", "text": "Anotá escalera, full o generala con los 5 dados de madera.", "group": "materials", "when": {"kind": "five", "field": "material", "value": "wood"}, "unlocks": []},
+	"sixes_generala": {"name": "Generala de seises", "text": "Anotá una generala de seises.", "group": "combos", "when": {"kind": "sixes_generala"}, "unlocks": []},
+	"served_generala": {"name": "Servida", "text": "Anotá una generala en la primera tirada.", "group": "combos", "when": {"kind": "served_generala"}, "unlocks": []},
+	"full_notebook": {"name": "Libreta llena", "text": "Anotá las 7 categorías en una misma partida.", "group": "combos", "when": {"kind": "full_notebook"}, "unlocks": []}}
+
+## Orden de la vitrina: por grupo y, dentro del grupo, en el orden de DATA.
 static func ids() -> Array:
-	return DATA.keys()
+	var result: Array = []
+	for group in GROUPS:
+		for id in DATA:
+			if DATA[id].group == group[0]: result.append(id)
+	return result
 
 static func defined(id: String) -> bool:
 	return DATA.has(id)
@@ -12,10 +73,93 @@ static func defined(id: String) -> bool:
 static func name_of(id: String) -> String:
 	return DATA.get(id, {}).get("name", id)
 
-## Monedas desbloqueadas por una lista de logros, sin repetidos y solo de las que existen y están bloqueadas.
+static func text_of(id: String) -> String:
+	return DATA.get(id, {}).get("text", "")
+
+static func unlocks_of(id: String) -> Array:
+	return DATA.get(id, {}).get("unlocks", []).duplicate()
+
+## Monedas desbloqueadas por una lista de logros, sin repetidos.
 static func unlocked_coins(achievements: Array) -> Array:
 	var result: Array = []
 	for id in achievements:
 		for coin in DATA.get(id, {}).get("unlocks", []):
 			if coin not in result: result.append(coin)
 	return result
+
+## El logro que desbloquea una moneda bloqueada ("" si ninguno).
+static func unlocker_of(coin_id: String) -> String:
+	for id in DATA:
+		if coin_id in DATA[id].unlocks: return id
+	return ""
+
+## Texto de la condición para la ficha de una medalla bloqueada (con el progreso de jefes si corresponde).
+static func unlock_hint(coin_id: String, bosses_defeated: Array = []) -> String:
+	var id := unlocker_of(coin_id)
+	if id == "": return ""
+	var text: String = DATA[id].text
+	var progress := progress_of(id, bosses_defeated)
+	if not progress.is_empty(): text += " (%d/%d)" % [progress.done, progress.total]
+	return text
+
+## Ids del catálogo de los jefes de un nivel (los tres guardianes; en el 7, las tres formas de Dios).
+static func level_bosses(level: int) -> Array:
+	return BossCatalog.of_level(level).map(func(row): return row.id)
+
+static func all_boss_ids() -> Array:
+	var result: Array = []
+	for level in range(1, 8): result.append_array(level_bosses(level))
+	return result
+
+## Progreso de los logros de jefes: {"done", "total"}; vacío para los demás.
+static func progress_of(id: String, bosses_defeated: Array) -> Dictionary:
+	var when: Dictionary = DATA.get(id, {}).get("when", {})
+	var wanted: Array = []
+	match when.get("kind", ""):
+		"bosses": wanted = level_bosses(int(when.level))
+		"all_bosses": wanted = all_boss_ids()
+		_: return {}
+	return {"done": wanted.filter(func(boss): return boss in bosses_defeated).size(), "total": wanted.size()}
+
+## Logros que se cumplen con un hecho de la jugada (`fact`, ver Game.progress_facts) y los jefes vencidos hasta ahora
+## (ya incluido el del hecho). Devuelve ids en el orden de DATA; el llamador descarta los que ya tenía.
+static func earned_by(fact: Dictionary, bosses_defeated: Array) -> Array:
+	var result: Array = []
+	for id in DATA:
+		var when: Dictionary = DATA[id].when
+		var hit := false
+		match when.kind:
+			"level": hit = fact.kind == "level" and int(fact.level) >= int(when.level)
+			"bosses", "all_bosses":
+				var progress := progress_of(id, bosses_defeated)
+				hit = fact.kind == "boss" and progress.total > 0 and progress.done == progress.total
+			"any_boss": hit = fact.kind == "boss" and level_bosses(int(when.level)).any(func(boss): return boss in bosses_defeated)
+			"seed": hit = fact.kind == "seed" and fact.get("cup", "") == when.cup
+			"five": hit = fact.kind == "hand" and fact.get("five_" + when.field, "") == when.value
+			"sixes_generala": hit = fact.kind == "hand" and fact.get("sixes_generala", false)
+			"served_generala": hit = fact.kind == "hand" and fact.get("served_generala", false)
+			"full_notebook": hit = fact.kind == "hand" and fact.get("full_notebook", false)
+		if hit: result.append(id)
+	return result
+
+## Hecho de una mano anotada: qué logros de mano puede dar. `score`: el cálculo anotado; `dice`: los dados de la jugada;
+## `categories`: las categorías anotadas en la jugada (incluida esta).
+static func hand_fact(score: Dictionary, dice: Array, categories: Array) -> Dictionary:
+	var fact := {"kind": "hand"}
+	var combo: Dictionary = {}
+	for row in score.get("rows", []):
+		if row.get("category", "") in FIVE_DICE and row.get("ids", []).size() == 5: combo = row
+		elif row.get("category", "") == "Generala" and combo.is_empty(): combo = row
+	var categories_needed: Array = preload("res://scripts/boss_rules.gd").CATEGORIES
+	fact["full_notebook"] = categories_needed.all(func(category): return category in categories)
+	if combo.is_empty(): return fact
+	var ids: Array = combo.ids
+	if combo.category in FIVE_DICE and ids.size() == 5:
+		for field in ["element", "material"]:
+			var first: String = str(dice[ids[0]].get(field, ""))
+			var valid := ELEMENT_NAMES.has(first) if field == "element" else MATERIAL_NAMES.has(first)
+			if valid and ids.all(func(id): return str(dice[id].get(field, "")) == first): fact["five_" + field] = first
+	if combo.category == "Generala":
+		fact["sixes_generala"] = ids.all(func(id): return int(dice[id].value) == 6)
+		fact["served_generala"] = bool(score.get("served", false))
+	return fact
