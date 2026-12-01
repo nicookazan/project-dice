@@ -122,6 +122,10 @@ func _initialize() -> void:
 	check(Rules.category([2, 2, 5, 5, 5]) == "Full", "full")
 	for values in [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [3, 4, 5, 6, 1]]:
 		check(Rules.category(values) == "Escalera", "straight " + str(values))
+	for case in [[[1, 6, 3, 5, 4], [3, 4, 5, 6, 1]], [[5, 1, 4, 3, 2], [1, 2, 3, 4, 5]], [[6, 2, 5, 3, 4], [2, 3, 4, 5, 6]], [[6, 1, 4, 5], [4, 5, 6, 1]], [[3, 1, 2, 4], [1, 2, 3, 4]]]:
+		var shown: Array = []
+		for index in Rules.straight_display_order(case[0]): shown.append(case[0][index])
+		check(shown == case[1], "straight shown as " + str(case[1]))
 	check(Rules.category([1, 2, 2, 4, 5]) == "", "invalid straight")
 	check(Rules.category([1, 1, 1, 6]) == "", "no implicit filler")
 	var g = Game.new(42)

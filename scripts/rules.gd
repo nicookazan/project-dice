@@ -40,6 +40,14 @@ static func category(values: Array, rules: Dictionary = {}) -> String:
 		if sorted4 in STRAIGHT4_SETS: return "Escalera"
 	return ""
 
+## Orden para mostrar una escalera: de menor a mayor y, si va al as (3-4-5-6-1 o 4-5-6-1), el 1 al final.
+## Devuelve las posiciones de `values` en ese orden; solo es presentación, no toca el grupo.
+static func straight_display_order(values: Array) -> Array:
+	var order: Array = range(values.size())
+	order.sort_custom(func(a, b): return values[a] < values[b] or (values[a] == values[b] and a < b))
+	if values.has(1) and values.has(6): order.push_back(order.pop_front())
+	return order
+
 ## Number a die counts as inside a group: only the wildcard rule changes a result of 1.
 static func effective_value(die: Dictionary, group: Dictionary, rules: Dictionary) -> int:
 	if rules.get("wildcard", false) and die.get("value", 0) == 1:
