@@ -10,7 +10,10 @@ const Validator = preload("res://scripts/save_validator.gd")
 const Migrations = preload("res://scripts/save_migrations.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
 const CupThrow = preload("res://scripts/cup_throw.gd")
+const CupEntry = preload("res://scripts/cup_entry.gd")
 const UI = preload("res://tests/interface_tests.gd")
+const Fixture = preload("res://tests/support/game_fixture.gd")
+const ValidationProfile = preload("res://scripts/validation_profile.gd")
 
 const SEEDS := [3, 17, 404, 2026, 9001, 31337, 77, 123456, 5, 88]
 
@@ -18,6 +21,7 @@ static func run(scene, check: Callable) -> void:
 	var folder := "res://test-results/vasos/" + str(Time.get_ticks_usec())
 	_test_data(check)
 	_test_start(check)
+	_test_shop(check)
 	_test_save(check)
 	_test_preferences(folder, check)
 	_test_ui(scene, folder, check)
@@ -112,6 +116,44 @@ static func _test_start(check: Callable) -> void:
 	check.call(game.cup_kind == "classic", "Vasos: volver al menú deja el vaso de cuero")
 	check.call(not Game.new(0).begin_campaign(1, [], "vaso_raro"), "Vasos: un vaso inexistente no arranca")
 
+## Lleva la jugada a la tienda después del primer rival (con plata y dados de debug) y la abre.
+static func _to_shop(game) -> void:
+	if game.shop_tables.get("components", []).is_empty(): ValidationProfile.apply(game)
+	if game.phase == "level_intro": game.begin_level()
+	Fixture.set_values(game, [4, 4, 4, 4, 4])
+	game.form_group([0, 1, 2, 3, 4])
+	game.score_hand()
+	game.points = maxi(game.points, game.target())
+	game.close_encounter()
+	if game.phase == "repair": game.resolve_repairs([])
+	game.open_shop()
+
+static func _test_shop(check: Callable) -> void:
+	var classic := Game.new(0)
+	classic.begin_campaign(808)
+	_to_shop(classic)
+	var barrel := Game.new(0)
+	barrel.begin_campaign(808, [], "materials")
+	_to_shop(barrel)
+	check.call(classic.phase == "shop" and barrel.phase == "shop", "Tienda (vasos): las dos jugadas llegan a la tienda")
+	check.call(not classic.components_closed() and classic.shop_state.components.slots.any(func(offer): return not offer.is_empty()), "Tienda: con el vaso de cuero se venden componentes")
+	check.call(barrel.components_closed() and barrel.shop_state.components.slots.all(func(offer): return offer.is_empty()), "Tienda: con un vaso que arranca con mejoras, componentes está cerrada")
+	var same := true
+	for section in ["coins", "single_use", "stickers"]: same = same and barrel.shop_state[section] == classic.shop_state[section]
+	check.call(same and barrel.rng.state == classic.rng.state, "Tienda: cerrar componentes no cambia las otras secciones ni el azar")
+	barrel.cash = 100
+	check.call(not barrel.refresh_shop("components") and barrel.refresh_shop("stickers"), "Tienda: componentes no se puede renovar; las demás sí")
+	check.call(Cups.ORDER.all(func(id): return Cups.components_shop(id) == (id == "classic")), "Tienda: solo el vaso de cuero tiene componentes")
+	# Recompensa de jefe: con el de cuero, una gema; con los vasos nuevos, nada.
+	for game in [classic, barrel]:
+		game.exit_shop()
+		game.rival = game.level_encounters.size() - 1
+	var classic_reward: Dictionary = classic._draw_reward()
+	var barrel_reward: Dictionary = barrel._draw_reward()
+	check.call(classic.is_boss() and classic_reward.get("source", "") == "boss" and barrel_reward.is_empty(), "Recompensa: con los vasos nuevos los jefes no dan gema")
+	barrel.rival = 0
+	check.call(barrel._draw_reward().get("source", "") == "rival", "Recompensa: los rivales siguen dando su mejora de número")
+
 static func _test_save(check: Callable) -> void:
 	var game := Game.new(0)
 	game.begin_campaign(55, [], "electrician")
@@ -160,21 +202,26 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.preferences["last_cups"] = {}
 	scene.profile_store.create(1)
 	scene.tutorial_offer_slot = 0
-	# Con un solo vaso libre, «Campaña» arranca directo.
+	# «Campaña» arranca directo con el de cuero; «Vasos» (el modo nuevo) abre la pantalla aunque no haya otro libre.
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	scene.choose_campaign()
-	check.call(scene.ui.find_child("CupPicker", true, false) == null and scene.game.cup_kind == "classic" and not scene.game.campaign.is_empty(), "Elegir vaso: con solo el de cuero, la campaña arranca directo")
-	# La Semilla con el de cuero libera el Barril: aparece la pantalla.
+	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	check.call(scene.ui.find_child("CupPicker", true, false) == null and scene.game.cup_kind == "classic" and not scene.game.campaign.is_empty(), "Modos: «Campaña» arranca directo con el vaso de cuero")
+	scene.game.return_to_menu()
+	scene.session_started = false
+	scene.open_menu_panel("modes")
+	UI.find_button(scene.ui, "Vasos").pressed.emit()
+	var only: Node = scene.ui.find_child("CupPicker", true, false)
+	check.call(only != null and only.find_child("CupPreview_materials", true, false).locked, "Modos: «Vasos» abre «Elegí un vaso» y muestra lo que falta desbloquear")
+	check.call(Cups.ORDER.all(func(id): return only.find_child("Cup_" + id, true, false).tooltip_text == ""), "Elegir vaso: al pasar el mouse por los vasos no sale ningún recuadro")
+	# La Semilla con el de cuero libera el Barril.
 	scene.profile_store.record_progress(1, [{"kind": "seed", "cup": "classic"}])
 	scene.profile_store.mark_seen(1)
-	scene.game.return_to_menu()
-	scene.session_started = false
 	scene.open_menu_panel("modes")
-	scene.choose_campaign()
+	UI.find_button(scene.ui, "Vasos").pressed.emit()
 	var picker: Node = scene.ui.find_child("CupPicker", true, false)
-	check.call(picker != null and scene.menu_panel == "cups", "Elegir vaso: con dos vasos libres aparece «Elegí un vaso»")
+	check.call(picker != null and scene.menu_panel == "cups", "Elegir vaso: «Vasos» abre la pantalla")
 	check.call(picker != null and Cups.ORDER.all(func(id): return picker.find_child("Cup_" + id, true, false) != null), "Elegir vaso: están los cinco, en orden")
 	check.call(picker.find_child("CupPreview_mixed", true, false).locked and not picker.find_child("CupPreview_materials", true, false).locked, "Elegir vaso: los bloqueados se ven en silueta")
 	picker.find_child("Cup_mixed", true, false).pressed.emit()
@@ -186,15 +233,31 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	check.call(scene.game.cup_kind == "materials" and scene.game.dice.all(func(die): return die.material in Cups.MATERIALS), "Elegir vaso: «Jugar» arranca la campaña con el Barril")
 	check.call(scene.preferences.last_cups == {"1": "materials"}, "Elegir vaso: se recuerda el último vaso de esta partida guardada")
 	check.call(scene.background.cup_kind == "materials", "Mesa: el fondo dibuja el vaso de la jugada")
+	_to_shop(scene.game)
+	scene.render()
+	var closed: Node = scene.ui.find_child("ComponentsClosed", true, false)
+	check.call(closed != null and closed.texture.resource_path.ends_with("tienda-componentes-deshabilitada-v1.png") and closed.get_global_rect().position == Vector2(516, 236) and scene.ui.find_child("Shop_components", true, false).find_child("Refresh", true, false) == null, "Tienda: la sección de componentes se ve deshabilitada (dibujo con su perspectiva), sin ofertas ni renovar")
+	# Dados que entran al vaso: la pared delantera es la del vaso de la jugada.
+	var entry := CupEntry.new()
+	scene.add_child(entry)
+	entry.play(scene.game.dice[0], {}, Vector2(900, 500), 0.5, 0.0, scene.cup_clock())
+	check.call(entry.find_child("Front", true, false).cup_id == "materials", "Mesa: al mandar dados al vaso, la pared es la del vaso elegido (no la de cuero)")
+	entry.free()
+	check.call(scene.ui.find_child("ShopAdvance", true, false).tooltip_text == "", "Tienda: «Volver a la mesa» no muestra ayuda al pasar el mouse")
 	var thrower := CupThrow.new()
 	thrower.setup(scene.game.dice, {}, {"kind": "materials", "clock": 0.0})
-	check.call(thrower.front_wall.texture.resource_path.ends_with("vaso-materials-frente-v1.png") and thrower.cup_kind == "materials", "Mesa: la tirada usa el vaso y la pared delantera de la jugada")
+	check.call(thrower.front_wall.cup_id == "materials" and thrower.cup_kind == "materials", "Mesa: la tirada usa el vaso y la pared delantera de la jugada")
+	thrower.free()
+	thrower = CupThrow.new()
+	thrower.setup(scene.game.dice, {}, {"kind": "elements", "clock": 2.0, "animated": true})
+	thrower.set_frame(5)
+	check.call(is_equal_approx(thrower.front_wall.clock, 2.0 + 5 * CupThrow.FRAME_SECONDS) and Cups.front_frame("elements", thrower.front_wall.clock).region == Cups.frame("elements", thrower.seconds).region, "Mesa: en la tirada la pared delantera va en el mismo cuadro que el vaso")
 	thrower.free()
 	# Vuelve a abrir con el último elegido.
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	scene.choose_campaign()
+	UI.find_button(scene.ui, "Vasos").pressed.emit()
 	check.call(scene.cup_choice == "materials" and scene.ui.find_child("CupPicker", true, false).find_child("CupPlay", true, false).text == "Jugar con el Barril", "Elegir vaso: la próxima vez queda elegido el último")
 	scene.ui.find_child("CupBack", true, false).pressed.emit()
 	check.call(scene.menu_panel == "modes" and scene.ui.find_child("CupPicker", true, false) == null, "Elegir vaso: «Volver» vuelve a elegir modo")

@@ -3,7 +3,7 @@ extends Control
 ## se crea después de que la partida ya movió el dado y se libera sola.
 
 const Die = preload("res://scripts/die.gd")
-const FRONT = preload("res://assets/art/pixel-v3/vaso-frente-v3.png")
+const CupFront = preload("res://scripts/cup_front.gd")
 const FRONT_POS := Vector2(1280, 426)
 const MOUTH := Vector2(1330, 432)
 
@@ -12,8 +12,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 40
 
-## `die_state` y `context` son los mismos que usa la mesa para dibujar el dado.
-func play(die_state, context, from: Vector2, seconds: float, delay := 0.0) -> void:
+## `die_state` y `context` son los mismos que usa la mesa para dibujar el dado. `cup`: el vaso de la jugada y el reloj
+## del fondo (ver CupFront), para que la pared sea la del vaso elegido y siga su animación.
+func play(die_state, context, from: Vector2, seconds: float, delay := 0.0, cup := {}) -> void:
 	var die := Die.new()
 	die.configure_appearance(die_state, context)
 	die.locked = true
@@ -24,13 +25,11 @@ func play(die_state, context, from: Vector2, seconds: float, delay := 0.0) -> vo
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]: die.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	die.position = from - die.size / 2.0
 	add_child(die)
-	var wall := TextureRect.new()
-	wall.texture = FRONT
+	var wall := CupFront.new()
+	wall.name = "Front"
+	wall.configure(cup)
+	wall.running = true
 	wall.position = FRONT_POS
-	wall.size = Vector2(FRONT.get_size()) * 2.0
-	wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(wall)
 	var mouth := MOUTH - die.size / 2.0
 	var tween := create_tween()

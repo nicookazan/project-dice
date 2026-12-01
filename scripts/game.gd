@@ -976,7 +976,14 @@ func _generated_shop() -> Dictionary:
 		staged_rng = generated.rng_state
 		serial = generated.sequence
 		seen = generated.once_seen
+	# Vasos con mejoras de arranque: componentes cerrada. Se sortea igual (las demás secciones salen como con el de
+	# cuero) y se vacían sus lugares.
+	if components_closed(): state.components.slots = state.components.slots.map(func(_offer): return {})
 	return {"valid": true, "state": state, "rng_state": staged_rng, "sequence": serial, "once_seen": seen}
+
+## La sección de componentes de la tienda está cerrada y los jefes no dan gema (Cups.components_shop).
+func components_closed() -> bool:
+	return not Cups.components_shop(cup_kind)
 
 ## Tienda de la mano con el maletín (antes de La Semilla): se queda solo el primer ítem de cada sección. En la visita
 ## gratis cuestan 0; las tandas nuevas que trae el restock tienen su precio normal.
@@ -1166,7 +1173,7 @@ func _draw_reward() -> Dictionary:
 		if choices.is_empty(): return {}
 		return {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "rival"}
 	var gems: Array = shop_tables.get("gems", [])
-	if gems.is_empty(): return {}
+	if gems.is_empty() or components_closed(): return {}
 	var offer: Dictionary = Shop.pick(gems, draw)
 	offer.erase("weight")
 	offer["offer_id"] = "recompensa_%d_%d" % [level_index, rival]
@@ -1314,6 +1321,7 @@ func refresh_shop(section: String = "coins") -> bool:
 	var price := renewal_price(section)
 	if is_seed_shop_visit(): return false # la mano con el maletín solo tiene restock completo (restock_seed_shop)
 	if phase != "shop" or not can_afford(price) or not shop_state.has(section) or not reroll_prices.has(section): return false
+	if section == "components" and components_closed(): return false
 	var generated := Shop.generate(section, shop_tables, sticker_catalog, passives, rng.state, shop_offer_sequence, once_coins_seen)
 	if not generated.valid or not generated.section.configured: return false
 	if free_renewals > 0: free_renewals -= 1

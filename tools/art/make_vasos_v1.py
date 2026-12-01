@@ -7,8 +7,9 @@ la silueta del vaso actual (72×94 lógicos, el juego los dibuja ×2 con NEAREST
 Por vaso (ids de scripts/cups.gd):
   - vaso-<id>-v1.png        hoja de cuadros en grilla (columnas × filas de 72×94), a 10 cuadros por segundo.
   - vaso-<id>-calmo-v1.png  lo que se ve con «Reducir destellos» (un cuadro, o una hoja más tranquila en elementos).
-  - vaso-<id>-frente-v1.png pared delantera (lo que tapa a los dados mientras el vaso se sacude), recortada con la
-                            geometría del interior y no por color: la bobina no tiene paño verde.
+  - vaso-<id>-frente-v1.png pared delantera (lo que tapa a los dados que entran o se sacuden), cuadro por cuadro con
+                            la misma grilla que la hoja, recortada con la geometría del interior y no por color (la
+                            bobina no tiene paño verde). `-frente-calmo-v1.png`: la de la versión tranquila.
   materials (Barril): 1 cuadro.  mixed (Remendado): 24.  elements (Brasas): 150 (15 × 10).  electrician (Bobina): 12.
 Uso: py -3.13 tools/art/make_vasos_v1.py
 """
@@ -89,23 +90,27 @@ if __name__ == "__main__":
     save("vaso-materials-v1.png", barril)
     save("vaso-materials-calmo-v1.png", barril)
     save("vaso-materials-frente-v1.png", front(barril, mask))
+    save("vaso-materials-frente-calmo-v1.png", front(barril, mask))
 
     rim_gold = b.rim_ramp(b.GOLD, -0.1)
     mixed = [r.cup(lambda p: r.remendado(p, -0.3 + 1.9 * f / (r.GLINT - 1)), rim_gold) for f in range(r.GLINT)]
     save("vaso-mixed-v1.png", sheet(mixed, 12))
     save("vaso-mixed-calmo-v1.png", mixed[0])                     # reflejo fijo, sin destello
-    save("vaso-mixed-frente-v1.png", front(mixed[0], mask))
+    save("vaso-mixed-frente-v1.png", sheet([front(im, mask) for im in mixed], 12))
+    save("vaso-mixed-frente-calmo-v1.png", front(mixed[0], mask))
 
     base = r.cup(b.l1_bobina, b.rim_ramp(b.IRON), r.copper_inside)
     bobina = [r.sparks(base, f) for f in range(r.SPARK_FRAMES)]
     save("vaso-electrician-v1.png", sheet(bobina, 12))
     save("vaso-electrician-calmo-v1.png", base)                     # sin chispas
-    save("vaso-electrician-frente-v1.png", front(base, mask))
+    save("vaso-electrician-frente-v1.png", sheet([front(im, mask) for im in bobina], 12))
+    save("vaso-electrician-frente-calmo-v1.png", front(base, mask))
 
     brasas, calm = elements()
     save("vaso-elements-v1.png", sheet(brasas, 15))
     save("vaso-elements-calmo-v1.png", sheet(calm, 10))
-    save("vaso-elements-frente-v1.png", front(brasas[0], mask))
+    save("vaso-elements-frente-v1.png", sheet([front(im, mask) for im in brasas], 15))
+    save("vaso-elements-frente-calmo-v1.png", sheet([front(im, mask) for im in calm], 10))
 
     original = np.array(Image.open(b.CUP).convert("RGBA"))[..., 3] > 0
     for im in [barril, mixed[0], base, brasas[0]]:

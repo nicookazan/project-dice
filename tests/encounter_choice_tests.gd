@@ -267,10 +267,10 @@ static func _menu(scene, check: Callable) -> void:
 	scene.ui.find_child("PanelBack", true, false).pressed.emit()
 	check.call(scene.menu_panel == "", "Colecciones: Volver cierra el paño")
 	UI.find_button(scene.ui, "Nueva partida").pressed.emit()
-	check.call(scene.menu_panel == "modes" and UI.find_button(scene.ui, "Campaña") != null and scene.ui.find_child("ModeSoon_0", true, false).disabled, "Menú: Nueva partida elige el modo; los otros en gris")
+	check.call(scene.menu_panel == "modes" and UI.find_button(scene.ui, "Campaña") != null and UI.find_button(scene.ui, "Vasos") != null and scene.ui.find_child("ModeSoon_0", true, false).disabled and scene.ui.find_child("ModeSoon_1", true, false) == null, "Menú: Nueva partida elige el modo (Campaña, Vasos y uno en gris)")
 	# Los botones del paño del medio van centrados entre sus bordes dorados (el derecho sigue la perspectiva).
 	var centered := true
-	for node_name in ["PanelTitle", "ModeCampaign", "ModeSoon_0", "ModeSoon_1", "PanelBack"]:
+	for node_name in ["PanelTitle", "ModeCampaign", "ModeCups", "ModeSoon_0", "PanelBack"]:
 		var node: Control = scene.ui.find_child(node_name, true, false)
 		# Eje: centro del recuadro a media altura (borde izquierdo x 712, derecho x 1055 a la altura y 485).
 		if absf(node.get_global_rect().get_center().x - (712.0 + 1040.0 + 85.0 * 0.18) / 2.0) > 1.5: centered = false

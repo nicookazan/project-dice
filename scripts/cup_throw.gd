@@ -6,6 +6,7 @@ extends Control
 
 const Die = preload("res://scripts/die.gd")
 const Cups = preload("res://scripts/cups.gd")
+const CupFront = preload("res://scripts/cup_front.gd")
 
 const REST := Vector2(1352, 520)
 const LIFT := Vector2(1230, 372)
@@ -32,7 +33,7 @@ var cup_center := REST
 var cup_rotation := 0.0
 var shaking := false
 var inner_dice: Array = []
-var front_wall: TextureRect
+var front_wall: Control
 ## Vaso de la jugada (tema 5) y su reloj: sigue el del fondo (`clock` al empezar) y avanza con los cuadros de la tirada.
 var cup_kind := "classic"
 var clock := 0.0
@@ -125,12 +126,8 @@ func setup(dice: Array, context: Dictionary, cup := {}) -> void:
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]: die.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		add_child(die)
 		inner_dice.append(die)
-	front_wall = TextureRect.new()
-	front_wall.texture = Cups.front_texture(cup_kind)
-	front_wall.size = Cups.FRAME * 2.0
-	front_wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	front_wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	front_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	front_wall = CupFront.new()
+	front_wall.configure({"kind": cup_kind, "clock": clock, "animated": animated, "calm": calm})
 	add_child(front_wall)
 	set_frame(0)
 
@@ -140,6 +137,8 @@ func set_frame(f: int) -> void:
 	cup_rotation = state.rotation
 	shaking = state.shaking
 	seconds = clock + f * FRAME_SECONDS
+	front_wall.clock = seconds
+	front_wall.queue_redraw()
 	front_wall.visible = shaking
 	front_wall.position = cup_center - CUP_SIZE / 2.0
 	for k in range(inner_dice.size()):

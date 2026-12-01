@@ -567,7 +567,7 @@ func begin_throw(ids: Array) -> void:
 	# El vaso se dibuja aparte mientras tira (el quieto es parte del fondo) y por delante de los dados.
 	cup_throw = CupThrow.new()
 	add_child(cup_throw)
-	cup_throw.setup(game.dice, game.boss_context(), {"kind": game.cup_kind, "clock": background.elapsed, "animated": motion_enabled(), "calm": preferences.reduced_flashes})
+	cup_throw.setup(game.dice, game.boss_context(), cup_clock())
 	background.cup_hidden = true
 	background.props.held["cup"] = true
 	background.queue_redraw()
@@ -660,13 +660,10 @@ func last_cup() -> String:
 	var id: String = preferences.get("last_cups", {}).get(str(slot), "classic")
 	return id if id in available_cups() else "classic"
 
-## Abre «Elegí un vaso»; con un solo vaso libre arranca directo con el de cuero.
+## Abre «Elegí un vaso» (modo «Vasos» de la elección de modo, o la jugada debug), aunque solo esté libre el de cuero:
+## así se ve qué falta desbloquear.
 func open_cups(debug_run := false) -> void:
 	cups_debug = debug_run
-	if available_cups().size() <= 1:
-		run_cup = "classic"
-		start_new_run(-1, debug_run)
-		return
 	cup_choice = last_cup() if not debug_run else (run_cup if Cups.exists(run_cup) else "classic")
 	open_menu_panel("cups")
 
@@ -682,6 +679,10 @@ func choose_cup(id: String) -> void:
 		if preferences_enabled: preference_store.save_values(preferences)
 	menu_panel = ""
 	start_new_run(-1, cups_debug)
+
+## El vaso de la jugada y el reloj del fondo, para dibujarlo aparte (tirada, dados que entran) en el mismo cuadro.
+func cup_clock() -> Dictionary:
+	return {"kind": game.cup_kind, "clock": background.elapsed if is_instance_valid(background) else 0.0, "animated": motion_enabled(), "calm": preferences.reduced_flashes}
 
 func motion_enabled() -> bool:
 	return not preferences.reduced_motion and preferences.speed != 0
@@ -1113,7 +1114,10 @@ func choose_campaign() -> void:
 	if should_offer_tutorial():
 		tutorial_offer_slot = 0
 		ask_tutorial()
-	else: open_cups()
+	else:
+		cups_debug = false
+		run_cup = "classic"
+		start_new_run()
 
 func should_offer_tutorial() -> bool:
 	if not profiles_enabled: return false
@@ -1785,7 +1789,7 @@ func handle_die_drop(index: int, destination: String) -> void:
 		for k in range(moved.size()):
 			var entry := CupEntry.new()
 			add_child(entry)
-			entry.play(game.dice[moved[k]], game.boss_context(), from + Die.PILE_OFFSETS[k % Die.PILE_OFFSETS.size()], 0.3 if preferences.speed == 2 else 0.5, k * 0.12)
+			entry.play(game.dice[moved[k]], game.boss_context(), from + Die.PILE_OFFSETS[k % Die.PILE_OFFSETS.size()], 0.3 if preferences.speed == 2 else 0.5, k * 0.12, cup_clock())
 	if not moved.is_empty() or (destination == "reserve" and group.size() > 1):
 		render()
 		if destination == "reserve" and group.size() > 1 and animate: scatter_dice(group, from)
@@ -2236,6 +2240,9 @@ func shop_card(parent: Node, section: String, index: int, rect: Rect2) -> void:
 	purchase.add_theme_color_override("font_disabled_color", Color("8a7a60"))
 
 ## Secciones del maletín en pantalla (coinciden con las divisiones de `tienda-secciones-v4.png`).
+## Sección de componentes deshabilitada (vasos): dibujo lógico que empieza en (258, 118) de tienda-secciones-v4.png.
+const COMPONENTS_DISABLED = preload("res://assets/art/pixel-v3/tienda-componentes-deshabilitada-v1.png")
+const COMPONENTS_DISABLED_AT := Vector2(516, 236)
 const SHOP_ZONES := {"components": Rect2(538, 252, 367, 179), "stickers": Rect2(929, 252, 388, 179),
 	"coins": Rect2(534, 442, 560, 179), "single_use": Rect2(1122, 442, 208, 179)}
 
@@ -2306,6 +2313,19 @@ func render_shop() -> void:
 		title.add_theme_font_size_override("font_size", 18)
 		var count: int = Shop.SIZES[section]
 		var width: float = (zones[section].size.x - 24) / count
+		if section == "components" and game.components_closed():
+			# Vasos con mejoras de arranque: la sección queda deshabilitada, sin ofertas ni renovar. El dibujo
+			# (make_tienda_deshabilitada_v1.py) oscurece el paño con su perspectiva y dice DESHABILITADA en letra pixel.
+			var closed := TextureRect.new()
+			closed.name = "ComponentsClosed"
+			closed.texture = COMPONENTS_DISABLED
+			closed.position = COMPONENTS_DISABLED_AT - zones[section].position
+			closed.size = Vector2(COMPONENTS_DISABLED.get_size()) * 2.0
+			closed.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			closed.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			closed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			zone.add_child(closed)
+			continue
 		for index in range(count): shop_card(zone, section, index, Rect2(12 + index * width, 28, width, 145))
 		var stock: Dictionary = game.shop_state.get(section, {"slots": [], "configured": false})
 		if game.is_seed_shop_visit(): continue # la mano con el maletín solo tiene la tanda completa (abajo)
@@ -2328,7 +2348,6 @@ func render_shop() -> void:
 		shop_caption(ui, "UN REGALO POR SECCIÓN" if not game.shop_gifts.is_empty() else "LA MANO YA NO REGALA", Rect2(1025, 214, 380, 22), 13, gold)
 	var next_button := button(ui, next_label, Rect2(1025, 25, 380, 93), func(): act(game.exit_shop), game.phase != "shop", true)
 	next_button.name = "ShopAdvance"
-	next_button.tooltip_text = "Al salir, la tienda se cierra hasta tu próxima victoria."
 	next_button.add_theme_font_size_override("font_size", 18)
 	var game_menu_button := button(ui, "Menú", Rect2(1025, 126, 380, 36), show_game_menu)
 	game_menu_button.add_theme_font_size_override("font_size", 16)

@@ -8,6 +8,8 @@ extends RefCounted
 ## - "kinds": tipos de mejora que se sortean; cada dado recibe UNA sola mejora: primero el tipo (con igual chance entre
 ##   los de la lista) y después la mejora puntual, sacada sin reponer de una bolsa con cada opción MAX_REPEATS veces.
 ##   Así, como mucho dos dados reciben la misma mejora (decisión 5.11).
+## `components_shop` falso (los cuatro vasos que arrancan con mejoras, 01/12/2026): la sección de componentes de la
+## tienda queda cerrada toda la jugada y los jefes no dan gema de recompensa.
 ## El sorteo usa un generador propio, sembrado con la semilla de la jugada y el id del vaso: con el vaso actual la
 ## jugada sale idéntica a la de antes y la tienda y los jefes no cambian por elegir otro vaso.
 
@@ -28,27 +30,27 @@ const DATA := {
 		"unlocked_by": "", "start": {},
 		"art": {"sheet": "res://assets/art/pixel-v3/vaso-v3.png", "frames": 1, "cols": 1, "fps": 10,
 			"calm": "res://assets/art/pixel-v3/vaso-v3.png", "calm_frames": 1, "calm_cols": 1,
-			"front": "res://assets/art/pixel-v3/vaso-frente-v3.png"}},
+			"front": "res://assets/art/pixel-v3/vaso-frente-v3.png", "front_calm": "res://assets/art/pixel-v3/vaso-frente-v3.png"}},
 	"materials": {"name": "Barril", "short": "el Barril", "text": "Cada dado arranca con un material al azar: hierro, cobre, oro o madera.",
-		"unlocked_by": "seed_classic", "start": {"kinds": [{"kind": "material", "options": MATERIALS}]},
+		"unlocked_by": "seed_classic", "components_shop": false, "start": {"kinds": [{"kind": "material", "options": MATERIALS}]},
 		"art": {"sheet": ART + "vaso-materials-v1.png", "frames": 1, "cols": 1, "fps": 10,
 			"calm": ART + "vaso-materials-calmo-v1.png", "calm_frames": 1, "calm_cols": 1,
-			"front": ART + "vaso-materials-frente-v1.png"}},
+			"front": ART + "vaso-materials-frente-v1.png", "front_calm": ART + "vaso-materials-frente-calmo-v1.png"}},
 	"mixed": {"name": "Remendado", "short": "el Remendado", "text": "Cada dado arranca con una sola mejora al azar: una gema, un material o un elemento.",
-		"unlocked_by": "seed_materials", "start": {"kinds": [{"kind": "gem", "options": GEMS}, {"kind": "material", "options": MATERIALS}, {"kind": "element", "options": ELEMENTS}]},
+		"unlocked_by": "seed_materials", "components_shop": false, "start": {"kinds": [{"kind": "gem", "options": GEMS}, {"kind": "material", "options": MATERIALS}, {"kind": "element", "options": ELEMENTS}]},
 		"art": {"sheet": ART + "vaso-mixed-v1.png", "frames": 24, "cols": 12, "fps": 10,
 			"calm": ART + "vaso-mixed-calmo-v1.png", "calm_frames": 1, "calm_cols": 1,
-			"front": ART + "vaso-mixed-frente-v1.png"}},
+			"front": ART + "vaso-mixed-frente-v1.png", "front_calm": ART + "vaso-mixed-frente-calmo-v1.png"}},
 	"elements": {"name": "Brasas", "short": "las Brasas", "text": "Cada dado arranca con un elemento al azar.",
-		"unlocked_by": "seed_mixed", "start": {"kinds": [{"kind": "element", "options": ELEMENTS}]},
+		"unlocked_by": "seed_mixed", "components_shop": false, "start": {"kinds": [{"kind": "element", "options": ELEMENTS}]},
 		"art": {"sheet": ART + "vaso-elements-v1.png", "frames": 150, "cols": 15, "fps": 10,
 			"calm": ART + "vaso-elements-calmo-v1.png", "calm_frames": 50, "calm_cols": 10, "calm_fps": 10.0 / 3.0,
-			"front": ART + "vaso-elements-frente-v1.png"}},
+			"front": ART + "vaso-elements-frente-v1.png", "front_calm": ART + "vaso-elements-frente-calmo-v1.png"}},
 	"electrician": {"name": "Bobina", "short": "la Bobina", "text": "Los cinco dados arrancan con electricidad y cada uno con un metal al azar: hierro, cobre u oro.",
-		"unlocked_by": "seed_elements", "start": {"fixed": {"element": "electricity"}, "kinds": [{"kind": "material", "options": ["steel", "copper", "gold"]}]},
+		"unlocked_by": "seed_elements", "components_shop": false, "start": {"fixed": {"element": "electricity"}, "kinds": [{"kind": "material", "options": ["steel", "copper", "gold"]}]},
 		"art": {"sheet": ART + "vaso-electrician-v1.png", "frames": 12, "cols": 12, "fps": 10,
 			"calm": ART + "vaso-electrician-calmo-v1.png", "calm_frames": 1, "calm_cols": 1,
-			"front": ART + "vaso-electrician-frente-v1.png"}}}
+			"front": ART + "vaso-electrician-frente-v1.png", "front_calm": ART + "vaso-electrician-frente-calmo-v1.png"}}}
 
 const FRAME := Vector2(72, 94)
 
@@ -60,6 +62,10 @@ static func name_of(id: String) -> String:
 
 static func text_of(id: String) -> String:
 	return DATA.get(id, DATA.classic).text
+
+## La tienda vende componentes y los jefes dan gema (solo con el vaso de cuero).
+static func components_shop(id: String) -> bool:
+	return bool(DATA.get(id, DATA.classic).get("components_shop", true))
 
 static func short_of(id: String) -> String:
 	return DATA.get(id, DATA.classic).short
@@ -133,17 +139,19 @@ static func _texture(path: String) -> Texture2D:
 ## Cuadro del vaso a los `seconds` segundos (reloj de presentación, nunca el azar de la jugada).
 ## `animated` falso: el primer cuadro (movimiento reducido). `calm`: la versión de «Reducir destellos».
 ## Devuelve {"texture", "region"} para draw_texture_rect_region.
-static func frame(id: String, seconds: float, animated := true, calm := false) -> Dictionary:
+static func frame(id: String, seconds: float, animated := true, calm := false, front := false) -> Dictionary:
 	var art: Dictionary = DATA.get(id, DATA.classic).art
 	var path: String = art.calm if calm else art.sheet
+	if front: path = art.front_calm if calm else art.front
 	var count: int = art.calm_frames if calm else art.frames
 	var cols: int = art.calm_cols if calm else art.cols
 	var fps: float = art.get("calm_fps", art.fps) if calm else art.fps
 	var index := int(floor(seconds * fps)) % count if animated and count > 1 else 0
 	return {"texture": _texture(path), "region": Rect2(Vector2(index % cols, index / cols) * FRAME, FRAME)}
 
-static func front_texture(id: String) -> Texture2D:
-	return _texture(DATA.get(id, DATA.classic).art.front)
+## Pared delantera en el mismo cuadro que el vaso (misma grilla que su hoja): tapa a los dados que entran o se sacuden.
+static func front_frame(id: String, seconds: float, animated := true, calm := false) -> Dictionary:
+	return frame(id, seconds, animated, calm, true)
 
 static func animated(id: String) -> bool:
 	return int(DATA.get(id, DATA.classic).art.frames) > 1

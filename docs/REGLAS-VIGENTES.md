@@ -38,7 +38,7 @@ Las copias completas consultadas están en [fuentes](fuentes/). Se conservan com
 | Recorrido objetivo | Hasta Dios, nivel 7: dos rivales y un jefe por nivel, 21 encuentros |
 | Recorrido disponible | Campaña técnica provisional de siete niveles/21 encuentros hasta Dios; nivel corto histórico conservado |
 | Dados | Cinco durante toda la partida; sin compra de dados ni ampliación de capacidad |
-| Inicio | Caras 1–6, $0, sin monedas ni tienda inicial. Antes de la campaña se elige el vaso (01/12/2026, [VASOS.md](VASOS.md)): el de cuero arranca sin mejoras; Barril, Remendado, Brasas y Bobina arrancan los dados con materiales, una mejora cualquiera, elementos o electricidad con metal, como mucho dos dados con la misma mejora. Cada vaso se desbloquea venciendo a La Semilla con el anterior |
+| Inicio | Caras 1–6, $0, sin monedas ni tienda inicial. Antes de la campaña se elige el vaso (01/12/2026, [VASOS.md](VASOS.md)): el de cuero arranca sin mejoras; Barril, Remendado, Brasas y Bobina arrancan los dados con materiales, una mejora cualquiera, elementos o electricidad con metal, como mucho dos dados con la misma mejora. Cada vaso se desbloquea venciendo a La Semilla con el anterior. Con esos cuatro vasos la tienda no vende componentes y los jefes no dan gema |
 | Componentes | Material del cuerpo + material de los puntos (antes carcasa) + elemento pueden coexistir. Negro es el punto base; las gemas cambian los puntos, no recubren el cuerpo |
 | Rotura | Se resquebraja la carcasa; el dado permanece y pierde solo el poder de esa carcasa |
 | Tienda objetivo | Cuatro secciones con ofertas y un espacio reservado al vaso |

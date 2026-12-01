@@ -4,6 +4,7 @@ extends SceneTree
 ## temporal ahí). Uso (con GPU, sin --headless): godot --path . --script res://tests/cups_review.gd
 const ProfileStore = preload("res://scripts/profile_store.gd")
 const Cups = preload("res://scripts/cups.gd")
+const CupsTests = preload("res://tests/cups_tests.gd")
 const OUT := "res://test-results/vasos"
 var scene
 
@@ -30,13 +31,15 @@ func _initialize() -> void:
 	await shot("01-aviso-vaso-nuevo")
 	scene.dismiss_unlocks()
 	scene.open_menu_panel("modes")
-	scene.choose_campaign()
+	await shot("01b-modos")
+	scene.open_menu_panel("modes")
+	scene.open_cups()
 	await shot("02-elegir-vaso")
 	scene.ui.find_child("Cup_elements", true, false).pressed.emit()
 	await shot("03-elegir-vaso-bloqueado")
 	store.unlock_everything(1)
 	scene.open_menu_panel("modes")
-	scene.choose_campaign()
+	scene.open_cups()
 	scene.ui.find_child("Cup_elements", true, false).pressed.emit()
 	await shot("04-elegir-vaso-todo-libre", 12)
 	for id in Cups.ORDER:
@@ -45,6 +48,10 @@ func _initialize() -> void:
 		scene.render()
 		await shot("05-mesa-%s-a" % id)
 		await shot("05-mesa-%s-b" % id, 14)
+		if id == "materials":
+			CupsTests._to_shop(scene.game)
+			scene.render()
+			await shot("06-tienda-componentes-cerrada")
 		scene.game.return_to_menu()
 		scene.session_started = false
 		scene.menu_panel = ""

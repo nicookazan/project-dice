@@ -40,8 +40,8 @@ const COLUMN_X := 412.0
 const COLUMN_W := 256.0
 ## La calabaza del mate, al lado del termo: el clic hace lo mismo que el termo (lo ceba).
 const MATE_RECT := Rect2(1092, 418, 112, 124)
-## Modos de juego: solo la campaña existe; los otros lugares quedan en gris, sin nombre (D20).
-const GREY_MODES := 2
+## Modos de juego: la campaña y los vasos; el lugar que queda, en gris, sin nombre (D20).
+const GREY_MODES := 1
 
 static func build(host) -> void:
 	var menu := Control.new()
@@ -107,8 +107,11 @@ static func _modes(host, menu: Control) -> void:
 	var at := _panel(host, menu, "ELEGÍ UN MODO")
 	var campaign: Button = host.button(menu, "Campaña", pano2_row(at.y, at.w, 52), host.choose_campaign, false, true)
 	campaign.name = "ModeCampaign"
+	# Vasos (tema 5, 01/12/2026): la campaña con otro vaso, en el lugar del primer «Próximamente».
+	var cups: Button = host.button(menu, "Vasos", pano2_row(at.y + 66, at.w, 46), func(): host.open_cups())
+	cups.name = "ModeCups"
 	for index in GREY_MODES:
-		var grey: Button = host.button(menu, "Próximamente", pano2_row(at.y + 66 + index * 60, at.w, 46), func(): pass, true)
+		var grey: Button = host.button(menu, "Próximamente", pano2_row(at.y + 126 + index * 60, at.w, 46), func(): pass, true)
 		grey.name = "ModeSoon_%d" % index
 		grey.tooltip_text = "Modo todavía sin definir."
 	_back(host, menu, "")
@@ -173,7 +176,6 @@ static func cup_picker(host) -> Control:
 		slot.size = Vector2(176, 262)
 		slot.flat = true
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot.tooltip_text = Cups.name_of(id) if id in available else Cups.unlock_hint(id)
 		for state in ["normal", "hover", "pressed", "disabled"]: slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		slot.add_theme_stylebox_override("focus", host.box(Color.TRANSPARENT, Color.WHITE, 3))
 		slot.pressed.connect(select.bind(id))

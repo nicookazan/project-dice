@@ -7,6 +7,7 @@ Contrato del sistema de vasos. Plan y decisiones: [5. vasos nuevos](https://app.
 - Se elige antes de empezar una jugada de campaña. Cambia **solo cómo arrancan los cinco dados**; el resto de las reglas es igual.
 - No hay dificultad aparte: alcanzan los vasos.
 - El tutorial siempre se juega con el vaso de cuero.
+- **Tienda y recompensas (01/12/2026, pedido del autor):** con los cuatro vasos que arrancan con mejoras (todos menos el de cuero) la sección de **componentes de la tienda queda cerrada** toda la jugada (el paño oscurecido con su perspectiva y la palabra DESHABILITADA en letra pixel, `tienda-componentes-deshabilitada-v1.png` de `tools/art/make_tienda_deshabilitada_v1.py`; sin ofertas ni renovar) y **los jefes no dan gema** de recompensa. Los rivales siguen dando su mejora de número. La tienda se sortea igual que con el de cuero y después se vacían los lugares de componentes: las demás secciones y el azar no cambian (`Cups.components_shop`, `Game.components_closed`).
 
 ## Los cinco vasos
 
@@ -34,7 +35,8 @@ Contrato del sistema de vasos. Plan y decisiones: [5. vasos nuevos](https://app.
 
 ## Pantalla «Elegí un vaso»
 
-- Después de «Campaña» (`main.gd: choose_campaign → open_cups`). Si hay un solo vaso libre, se saltea y arranca con el de cuero.
+- Es un modo propio: en «Elegí un modo» están **Campaña** (siempre con el vaso de cuero), **Vasos** (abre esta pantalla, en el lugar del primer «Próximamente») y un «Próximamente» en gris. «Vasos» abre la pantalla aunque solo esté libre el de cuero, así se ve qué falta desbloquear (`main.gd: open_cups`).
+- Al pasar el mouse por los vasos no sale ningún recuadro de ayuda: el nombre y qué cambia se leen debajo.
 - Los cinco en fila, en el orden de la cadena, animados (`scripts/cup_preview.gd`). Los bloqueados en silueta, con la condición («Vencé a La Semilla con el Barril.»). Clic o foco elige; «Jugar con …» arranca; «Volver» vuelve a elegir modo.
 - **Último vaso (5.14):** queda elegido el último usado en esa partida guardada. Se guarda en `preferences.cfg`, clave `last_cups` (`{"1".."3": id}`), sin subir la versión de las preferencias; si ese vaso ya no está libre, queda elegido el de cuero.
 - **Jugada debug:** «Nueva partida debug» abre la misma pantalla con los cinco libres y no cambia el último vaso. En desarrollo, `--cup=<id>` lo fuerza (`Jugar-jefe.cmd <jefes> <vaso>`).
@@ -42,7 +44,7 @@ Contrato del sistema de vasos. Plan y decisiones: [5. vasos nuevos](https://app.
 ## Arte
 
 - `assets/art/pixel-v3/vasos/`, generado por `tools/art/make_vasos_v1.py` desde los bocetos aprobados (`tools/art/bocetos-vasos/`). Misma silueta que `vaso-v3.png` (72×94 lógicos, dibujado ×2 con NEAREST): sirven sin cambios el brillo `vaso-brillo-v3.png` y el aro de `bar_props`.
-- Por vaso: hoja de cuadros en grilla (`vaso-<id>-v1.png`, 10 cuadros por segundo), versión para «Reducir destellos» (`-calmo-v1.png`) y pared delantera (`-frente-v1.png`, recortada con la geometría del interior y no por el verde del paño, porque la Bobina no tiene paño).
+- Por vaso: hoja de cuadros en grilla (`vaso-<id>-v1.png`, 10 cuadros por segundo), versión para «Reducir destellos» (`-calmo-v1.png`) y pared delantera cuadro por cuadro, en la misma grilla (`-frente-v1.png` y `-frente-calmo-v1.png`, recortada con la geometría del interior y no por el verde del paño, porque la Bobina no tiene paño). La pared la dibuja `scripts/cup_front.gd` con el reloj del fondo, tanto en la tirada como cuando se mandan dados al vaso (`CupEntry`): siempre es la del vaso elegido y va en el mismo cuadro que él.
 
 | Vaso | Cuadros | Animación | Con «Reducir destellos» |
 | --- | --- | --- | --- |
