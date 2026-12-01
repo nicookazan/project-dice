@@ -4,6 +4,8 @@ Versión 1 · 25 de octubre de 2026.
 
 **Entrega:** Posterior. **Estado al crear el plan:** Diferido.
 
+> **Actualización del 01/12/2026: deja de estar diferida en lo que toca a vasos y progreso.** Los logros y desbloqueos por partida guardada se hicieron en el tema 4 ([LOGROS-Y-DESBLOQUEOS.md](../LOGROS-Y-DESBLOQUEOS.md)) y los cinco vasos en el tema 5 ([VASOS.md](../VASOS.md)): cada vaso cambia solo cómo arrancan los dados y se desbloquea venciendo a La Semilla con el anterior (no contra CMD, que sigue diferido con F02). Lo de abajo queda como antecedente. Actualizar a mano la ficha F03 del tablero de Notion.
+
 **Depende de:** [F02 — Nivel 8, simulación y jefe CMD](F02-simulacion-cmd.md). **Decisiones vinculadas:** D12. Ver [DECISIONES.md](DECISIONES.md) para distinguir trabajo que puede avanzar de condiciones de cierre.
 
 ## Objetivo

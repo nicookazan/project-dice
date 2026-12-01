@@ -16,6 +16,7 @@ const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Tutorial = preload("res://scripts/tutorial_script.gd")
 const SkipPerks = preload("res://scripts/skip_perks.gd")
 const Achievements = preload("res://scripts/achievements.gd")
+const Cups = preload("res://scripts/cups.gd")
 const INITIAL_ROLL := "initial_roll"
 const REROLL := "reroll"
 const HAND_SCORED := "hand_scored"
@@ -116,7 +117,7 @@ var seeded := false
 ## Hechos de esta jugada para los logros (tema 4): nivel alcanzado, jefe vencido, La Semilla vencida, mano anotada.
 ## No se guardan con la jugada: main.gd los pasa enseguida a la partida guardada y vacía la lista.
 var progress_facts: Array = []
-## Vaso con el que se juega (tema 5): hoy solo existe el actual.
+## Vaso con el que se juega (tema 5, scripts/cups.gd): lo elige begin_campaign; cambia solo cómo arrancan los dados.
 var cup_kind := "classic"
 # Legacy coin ID view for fixtures; canonical stock is shop_state.
 var offers: Array:
@@ -183,6 +184,7 @@ func restart(seed_value: int = -1) -> void:
 	seeded = false
 	progress_facts = []
 	dice = DiceState.create_dice()
+	cup_kind = "classic"
 	global_points = {}
 	category_counts = {}
 	cup = {"material": "leather", "stickers": {}}
@@ -272,7 +274,7 @@ func snapshot() -> Dictionary:
 		"skipped_encounters": skipped_encounters, "shop_closed": shop_closed, "pending_perk": pending_perk,
 		"hand": hand, "points": points,
 		"rolls_left": rolls_left, "rolls_made": rolls_made,
-		"dice": dice, "global_points": global_points, "cup": cup,
+		"dice": dice, "global_points": global_points, "cup": cup, "cup_kind": cup_kind,
 		"groups": groups, "category_counts": category_counts, "passives": passives, "consumable": consumable,
 		"impulses": impulses, "double_mult": double_mult, "free_reroll_tokens": free_reroll_tokens,
 		"free_reroll_used": free_reroll_used, "free_renewals": free_renewals,
@@ -449,10 +451,13 @@ func boss_context() -> Dictionary:
 func has_next_encounter() -> bool:
 	return rival + 1 < level_encounters.size() or (not campaign.is_empty() and level_index + 1 < campaign.size())
 
-func begin_campaign(seed_value: int = -1, definitions: Array = []) -> bool:
+## `cup_id`: vaso de la jugada (Cups.ORDER). Que esté desbloqueado lo controla la interfaz con la partida guardada.
+func begin_campaign(seed_value: int = -1, definitions: Array = [], cup_id := "classic") -> bool:
 	var levels := Campaign.prototype() if definitions.is_empty() else definitions
-	if not Campaign.valid(levels): return false
+	if not Campaign.valid(levels) or not Cups.exists(cup_id): return false
 	restart(seed_value)
+	cup_kind = cup_id
+	Cups.apply_start(dice, cup_kind, run_seed)
 	campaign = levels.duplicate(true)
 	_enter_campaign_level()
 	return true

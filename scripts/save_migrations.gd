@@ -206,3 +206,8 @@ static func skip_v14(game: Dictionary) -> String:
 	if not game.has("pending_perk"): game["pending_perk"] = {}
 	preload("res://scripts/coins.gd").refresh_capacity(inventory)
 	return ""
+
+## v15 -> v16 (vasos, 01/12/2026): las jugadas anteriores se jugaban con el vaso de cuero.
+static func cups_v16(game: Dictionary) -> String:
+	if not game.has("cup_kind"): game["cup_kind"] = "classic"
+	return ""

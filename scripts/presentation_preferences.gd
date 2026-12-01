@@ -1,7 +1,7 @@
 extends RefCounted
 ## Preferences are independent of the run/save format and never use gameplay RNG.
 const VERSION = 2
-const DEFAULTS = {"muted": false, "game_volume": 0.80, "music_volume": 0.40, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0, "fullscreen": true}
+const DEFAULTS = {"muted": false, "game_volume": 0.80, "music_volume": 0.40, "speed": 1, "reduced_motion": false, "reduced_flashes": true, "high_contrast": false, "drag_groups": false, "plays_list": true, "last_profile": 0, "fullscreen": true, "last_cups": {}}
 var path: String
 var last_error := ""
 
@@ -15,6 +15,11 @@ static func valid(data: Variant) -> bool:
 		if DEFAULTS[key] is bool and not data[key] is bool: return false
 	for key in ["game_volume", "music_volume"]:
 		if not (data[key] is float or data[key] is int) or not is_finite(float(data[key])) or data[key] < 0 or data[key] > 1: return false
+	# last_cups (vasos, 01/12/2026): último vaso elegido en cada partida guardada, {"1".."3": id}. El id se revisa al
+	# usarlo (si no existe o está bloqueado se elige el de cuero), así que acá solo se exige la forma.
+	if not data.last_cups is Dictionary: return false
+	for slot in data.last_cups:
+		if not slot in ["1", "2", "3"] or not data.last_cups[slot] is String: return false
 	# last_profile: última partida guardada usada (0 = ninguna todavía, 1–3 = ranura).
 	return data.speed is int and data.speed in [0, 1, 2] and data.last_profile is int and data.last_profile >= 0 and data.last_profile <= 3
 
@@ -32,6 +37,7 @@ func load_values() -> Dictionary:
 	if data is Dictionary and not data.has("last_profile"): data["last_profile"] = 0
 	# Pantalla completa (30/11): arranca encendida también para quien ya tenía preferencias guardadas.
 	if data is Dictionary and not data.has("fullscreen"): data["fullscreen"] = true
+	if data is Dictionary and not data.has("last_cups"): data["last_cups"] = {}
 	if not valid(data):
 		last_error = "Preferencias inválidas; se conserva el archivo hasta elegir opciones nuevas."
 		return DEFAULTS.duplicate()

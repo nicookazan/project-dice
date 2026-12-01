@@ -8,7 +8,7 @@ Juego de dados roguelike basado en la generala. Godot 4.7.1 / GDScript, renderer
 - Los dados se mejoran con: material del cuerpo (hierro —id `steel`—, cobre, y los provisionales hierro oxidado, cobre oxidado y oro, que copian la mecánica de su base), elemento (fuego, agua, electricidad, tierra, viento), material de los puntos (antes "carcasa": esmeralda, rubí, zafiro, diamante; se resquebrajan y se reparan), mejoras numéricas globales por número, cambio de caras.
 - Stickers sobre el **termo** (antes en el vaso) potencian categorías; medallas (las pasivas, 5 lugares) y monedas de un uso (2 ranuras desde D22); en el código ambas son `coin`; tienda de cuatro secciones con vendedor y maletín.
 - Logros por partida guardada (`docs/LOGROS-Y-DESBLOQUEOS.md`): las legendarias, las icónicas, Tirada permanente y Mano extra se desbloquean con logros; vitrina en Colecciones; partida guardada v2.
-- Campaña: 7 niveles, 2 rivales + 1 jefe por nivel = 21 encuentros hasta Dios, más La Semilla (encuentro 22, jefe final; `docs/LA-SEMILLA.md`). Mate siempre (nunca cerveza). Nivel 8/CMD, vasos y metaprogreso están **diferidos** (F01–F04).
+- Campaña: 7 niveles, 2 rivales + 1 jefe por nivel = 21 encuentros hasta Dios, más La Semilla (encuentro 22, jefe final; `docs/LA-SEMILLA.md`). Mate siempre (nunca cerveza). Cinco vasos que cambian cómo arrancan los dados (`docs/VASOS.md`, 01/12): cuero, Barril, Remendado, Brasas y Bobina, en cadena de desbloqueo por La Semilla. Nivel 8/CMD está **diferido** (F01–F02, F04).
 
 ## Fuentes de verdad y precedencia
 
@@ -39,7 +39,7 @@ Pasos 00–18 completos en alcance técnico; 19 (presentación/arte) reabierto p
 - Jugar: `Jugar.cmd` (Windows, busca `Godot*_win64.exe` en el Escritorio) / `./Jugar.command` (Mac) / abrir `project.godot` y F5.
 - Tests: `Probar.cmd`, o `<godot_console> --headless --path . --script res://tests/run_tests.gd` (exit ≠ 0 si falla; escribe `test-results/tests.json`).
 - Revisión visual: `godot --path . --script res://tests/<nombre>_review.gd`.
-- Modos: "Nueva jugada debug" (solo en builds de desarrollo; daño y plata infinitos; no escribe nada), `Nivel-corto.cmd` (40→70→110), `Validar-nivel.cmd` (perfil de prueba v1), `Jugar-jefe.cmd <id[,id]>` (fuerza jefes del catálogo); en la campaña debug, Menú → «Ir a otro nivel» salta a cualquiera de los siete niveles (solo debug desde el 30/11; se saca de la versión final).
+- Modos: "Nueva jugada debug" (solo en builds de desarrollo; daño y plata infinitos; no escribe nada), `Nivel-corto.cmd` (40→70→110), `Validar-nivel.cmd` (perfil de prueba v1), `Jugar-jefe.cmd <id[,id]> [vaso]` (fuerza jefes del catálogo y, opcional, el vaso); en la campaña debug, Menú → «Ir a otro nivel» salta a cualquiera de los siete niveles (solo debug desde el 30/11; se saca de la versión final).
 
 ## Convenciones de trabajo
 

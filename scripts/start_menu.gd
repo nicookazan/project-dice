@@ -13,6 +13,8 @@ const AchievementShelf = preload("res://scripts/achievement_shelf.gd")
 const AchievementArt = preload("res://scripts/achievement_art.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const CoinArt = preload("res://scripts/coin_art.gd")
+const Cups = preload("res://scripts/cups.gd")
+const CupPreview = preload("res://scripts/cup_preview.gd")
 const ValidationProfile = preload("res://scripts/validation_profile.gd")
 
 ## Paños de la mesa (coordenadas lógicas 1440 × 900), dentro del borde dorado. El izquierdo tiene el costado inclinado.
@@ -68,6 +70,7 @@ static func build(host) -> void:
 		"modes": _modes(host, menu)
 		"tutorial": _tutorial(host, menu)
 		"collections": _collections(host, menu)
+		"cups": cup_picker(host)
 		_: if is_instance_valid(first): first.grab_focus()
 	if host.profile_message != "":
 		var note: Label = host.label(menu, host.profile_message, Vector2(PANO1.position.x, 664), 15, host.gold, 740)
@@ -110,6 +113,77 @@ static func _modes(host, menu: Control) -> void:
 		grey.tooltip_text = "Modo todavía sin definir."
 	_back(host, menu, "")
 	campaign.grab_focus()
+
+## «Elegí un vaso» (tema 5): los cinco vasos en fila, en el orden de la cadena. Los bloqueados en silueta, con la
+## condición. Un clic (o el foco con el teclado) elige; «Jugar» arranca la campaña con ese vaso. Queda elegido el
+## último vaso usado en esta partida guardada (`host.cup_choice`).
+static func cup_picker(host) -> Control:
+	var veil := Control.new()
+	veil.name = "CupPicker"
+	veil.size = Vector2(1440, 900)
+	veil.z_index = 120
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	pixelate(host, veil)
+	host.ui.add_child(veil)
+	var shade := ColorRect.new()
+	shade.color = Color(0.04, 0.06, 0.07, 0.72)
+	shade.size = veil.size
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	veil.add_child(shade)
+	var card: Panel = host.panel(veil, Rect2(250, 160, 940, 580), Color("0d1728"), host.gold)
+	_centered(host, card, "ELEGÍ UN VASO", Rect2(0, 22, 940, 40), 30, host.gold).name = "CupTitle"
+	var available: Array = host.available_cups()
+	var frame: Panel = host.panel(card, Rect2(0, 0, 176, 262), Color(1, 1, 1, 0.04), host.gold)
+	frame.name = "CupFrame"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_label := _centered(host, card, "", Rect2(60, 360, 820, 34), 24, host.gold)
+	name_label.name = "CupName"
+	var text_label := _centered(host, card, "", Rect2(90, 398, 760, 60), 17, host.cream)
+	text_label.name = "CupText"
+	var play: Button = host.button(card, "Jugar", Rect2(220, 488, 320, 48), func(): host.choose_cup(host.cup_choice), false, true)
+	play.name = "CupPlay"
+	var back: Button = host.button(card, "Volver", Rect2(560, 488, 160, 48), func(): host.open_menu_panel("modes"))
+	back.name = "CupBack"
+	var slots: Array[Button] = []
+	var select := func(id: String) -> void:
+		var index := Cups.ORDER.find(id)
+		frame.position = Vector2(30 + index * 178, 80)
+		var open: bool = id in available
+		name_label.text = Cups.name_of(id) if open else Cups.name_of(id) + " (bloqueado)"
+		text_label.text = Cups.text_of(id) if open else Cups.unlock_hint(id)
+		play.disabled = not open
+		play.text = "Jugar con " + Cups.short_of(id) if open else "Bloqueado"
+		if open: host.cup_choice = id
+	for index in Cups.ORDER.size():
+		var id: String = Cups.ORDER[index]
+		var x := 30.0 + index * 178.0
+		var preview := CupPreview.new()
+		preview.cup_id = id
+		preview.locked = id not in available
+		preview.animated = host.motion_enabled()
+		preview.calm = host.preferences.reduced_flashes
+		preview.position = Vector2(x + 16, 92)
+		preview.name = "CupPreview_" + id
+		card.add_child(preview)
+		var caption := _centered(host, card, Cups.name_of(id) if id in available else "?", Rect2(x, 300, 176, 30), 18, host.cream if id in available else Color("85867b"))
+		caption.name = "CupCaption_" + id
+		var slot := Button.new()
+		slot.name = "Cup_" + id
+		slot.position = Vector2(x, 80)
+		slot.size = Vector2(176, 262)
+		slot.flat = true
+		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot.tooltip_text = Cups.name_of(id) if id in available else Cups.unlock_hint(id)
+		for state in ["normal", "hover", "pressed", "disabled"]: slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		slot.add_theme_stylebox_override("focus", host.box(Color.TRANSPARENT, Color.WHITE, 3))
+		slot.pressed.connect(select.bind(id))
+		slot.focus_entered.connect(select.bind(id))
+		card.add_child(slot)
+		slots.append(slot)
+	var chosen: String = host.cup_choice if host.cup_choice in available else "classic"
+	select.call(chosen)
+	slots[Cups.ORDER.find(chosen)].grab_focus()
+	return veil
 
 ## La pregunta del tutorial: solo la primera vez, con un progreso nuevo (D20; después se juega desde Opciones).
 static func _tutorial(host, menu: Control) -> void:
@@ -212,7 +286,10 @@ static func unlock_notice(host, unseen: Array) -> Control:
 		medal.position = Vector2(574, y + 4)
 		medal.size = Vector2(88, 84)
 		card.add_child(medal)
-		host.label(card, "Nueva en la tienda: «%s»" % Coins.definition(coin).name, Vector2(118, y + 64), 15, Color("8fd0f0"), 440)
+		var cup := Cups.unlocked_by_achievement(id)
+		var news := "Nueva en la tienda: «%s»" % Coins.definition(coin).name
+		if cup != "": news += " · Nuevo vaso: %s" % Cups.name_of(cup)
+		host.label(card, news, Vector2(118, y + 64), 15, Color("8fd0f0"), 440)
 	if unseen.size() > shown.size():
 		host.label(card, "Y %d más: mirá la vitrina en Colecciones." % (unseen.size() - shown.size()), Vector2(118, height - 100), 16, host.cream, 440)
 	var ok: Button = host.button(card, "Seguir", Rect2(250, height - 64, 200, 44), host.dismiss_unlocks, false, true)

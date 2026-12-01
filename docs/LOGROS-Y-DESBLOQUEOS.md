@@ -11,7 +11,7 @@ De entrada está todo menos estas 28 (`Coins.LOCKED`). Desbloquear una medalla l
 | C76 Ñapa … C82 Ojo que todo lo ve (legendarias por nivel) | «Nivel N completo»: haber vencido a los 3 jefes del nivel N, sumando jugadas (en el 7, las tres formas de Dios) |
 | C20 Tirada permanente | «Nivel 5»: llegar al nivel 5 |
 | C52 Mano extra | «Ateo»: vencer a Dios (cualquiera de sus formas) |
-| C83 Obelisco, C84 Asado, C85 Copa del mundo, C86 Tango, C87 Mate (icónicas) | Vencer a La Semilla con el vaso actual, de elementos, de materiales, electricista y mezclado. Hoy solo existe el vaso actual (tema 5) |
+| C83 Obelisco, C84 Asado, C85 Copa del mundo, C86 Tango, C87 Mate (icónicas) | Vencer a La Semilla con el vaso de cuero, las Brasas, el Barril, la Bobina y el Remendado. La misma victoria desbloquea el vaso siguiente de la cadena (tema 5, [VASOS.md](VASOS.md)) |
 | Regalo del vendedor | Terminar el tutorial (ya existía) |
 | Cazajefes, Brasero, Sudestada, Tormenta, Terruño, Pampero, Herrería, Alambre de cobre, Fiebre del oro, Quebracho, Seises, Servida, Colección | Desde el 01/12/2026, el logro cuyo ícono las muestra: Cazador de guardianes; Cinco de fuego, agua, electricidad, tierra y viento; Cinco de hierro, cobre, oro y madera; Generala de seises; Servida; Libreta llena |
 
@@ -23,7 +23,7 @@ Ids estables en inglés (para mapearlos a Steam más adelante); orden de la vitr
 
 - **Progreso**: Nivel 3, Nivel 5, Nivel 7 (llegar a ese nivel; llegar a uno da los anteriores), Ateo.
 - **Jefes**: Nivel 1 completo … Nivel 7 completo, Cazador de guardianes (los 21).
-- **La Semilla**: uno por vaso (`seed_classic` … `seed_mixed`).
+- **La Semilla**: uno por vaso (`seed_classic` … `seed_mixed`). Cada uno da la icónica de su vaso y libera el vaso siguiente: cuero → Barril → Remendado → Brasas → Bobina (`Cups.unlocked_by_achievement`; el vaso no va en `unlocks`). La vitrina y el aviso del menú lo dicen («Nuevo vaso: …»).
 - **Elementos** (5) y **materiales** (4): anotar escalera, full o generala con los 5 dados del mismo elemento o material (los cinco en la misma combinación).
 - **Combinaciones**: Generala de seises, Servida (generala en la primera tirada), Libreta llena (las 7 categorías en una misma partida).
 - **Tutorial**: Tutorial completado.
@@ -67,6 +67,6 @@ Las 5 icónicas tienen una animación leve: una franja de luz diagonal las cruza
 
 ## Pendiente
 
-- Confirmar el reparto de icónicas entre vasos; los vasos (tema 5) para poder desbloquear C84–C87.
+- Reparto de icónicas por vaso confirmado y vasos implementados el 01/12/2026 ([VASOS.md](VASOS.md)).
 - Logros de sinergias (tema 7).
 - Balance (tema 6): cuánto cuesta en la práctica cada legendaria.

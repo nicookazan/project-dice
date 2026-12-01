@@ -66,6 +66,10 @@ static func run(scene, check: Callable) -> void:
 	var debug_button = UI.find_button(scene.ui, "Nueva partida debug")
 	check.call(scene.game.phase == "menu" and debug_button != null, "Debug UI: the menu offers a debug run in development builds")
 	debug_button.pressed.emit()
+	# Vasos (tema 5): la jugada debug pasa por «Elegí un vaso», con los cinco libres.
+	var picker: Node = scene.ui.find_child("CupPicker", true, false)
+	check.call(picker != null and not picker.find_child("CupPreview_electrician", true, false).locked, "Debug UI: the debug run lets you pick any cup first")
+	picker.find_child("CupPlay", true, false).pressed.emit()
 	check.call(scene.game.debug_mode and scene.game.phase == "level_intro" and UI.text_in(scene.ui, "DEBUG"), "Debug UI: the debug run is marked and shows its indicator before the first encounter")
 	scene.start_new_run(414)
 	check.call(not scene.game.debug_mode and not scene.game.can_afford(1) and scene.game.cash == 0, "Debug UI: a normal new run resets cheats and the normal economy")

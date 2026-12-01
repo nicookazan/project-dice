@@ -5,8 +5,7 @@ extends Control
 ## Solo presentación: no usa el azar de la partida; los lugares de aterrizaje son los de siempre (loose_die_pose).
 
 const Die = preload("res://scripts/die.gd")
-const CUP = preload("res://assets/art/pixel-v3/vaso-v3.png")
-const FRONT = preload("res://assets/art/pixel-v3/vaso-frente-v3.png")
+const Cups = preload("res://scripts/cups.gd")
 
 const REST := Vector2(1352, 520)
 const LIFT := Vector2(1230, 372)
@@ -34,6 +33,12 @@ var cup_rotation := 0.0
 var shaking := false
 var inner_dice: Array = []
 var front_wall: TextureRect
+## Vaso de la jugada (tema 5) y su reloj: sigue el del fondo (`clock` al empezar) y avanza con los cuadros de la tirada.
+var cup_kind := "classic"
+var clock := 0.0
+var animated := true
+var calm := false
+var seconds := 0.0
 
 static func ease_value(t: float) -> float:
 	t = clampf(t, 0.0, 1.0)
@@ -102,7 +107,11 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 ## `dice` son los estados de los dados (se usan los tres primeros, dentro del vaso, mientras se sacude).
-func setup(dice: Array, context: Dictionary) -> void:
+func setup(dice: Array, context: Dictionary, cup := {}) -> void:
+	cup_kind = cup.get("kind", "classic")
+	clock = float(cup.get("clock", 0.0))
+	animated = bool(cup.get("animated", true))
+	calm = bool(cup.get("calm", false))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for k in range(3):
 		var die := Die.new()
@@ -117,8 +126,8 @@ func setup(dice: Array, context: Dictionary) -> void:
 		add_child(die)
 		inner_dice.append(die)
 	front_wall = TextureRect.new()
-	front_wall.texture = FRONT
-	front_wall.size = Vector2(FRONT.get_size()) * 2.0
+	front_wall.texture = Cups.front_texture(cup_kind)
+	front_wall.size = Cups.FRAME * 2.0
 	front_wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	front_wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	front_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,6 +139,7 @@ func set_frame(f: int) -> void:
 	cup_center = state.center
 	cup_rotation = state.rotation
 	shaking = state.shaking
+	seconds = clock + f * FRAME_SECONDS
 	front_wall.visible = shaking
 	front_wall.position = cup_center - CUP_SIZE / 2.0
 	for k in range(inner_dice.size()):
@@ -142,5 +152,6 @@ func set_frame(f: int) -> void:
 
 func _draw() -> void:
 	draw_set_transform(cup_center, deg_to_rad(cup_rotation), Vector2.ONE)
-	draw_texture_rect(CUP, Rect2(-CUP_SIZE / 2.0, CUP_SIZE), false)
+	var shown := Cups.frame(cup_kind, seconds, animated, calm)
+	draw_texture_rect_region(shown.texture, Rect2(-CUP_SIZE / 2.0, CUP_SIZE), shown.region)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

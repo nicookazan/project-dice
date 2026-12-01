@@ -27,7 +27,7 @@ const SALON_V3 = preload("res://assets/art/pixel-v3/salon-v3.png")
 const MULLIONS_V3 = preload("res://assets/art/pixel-v3/parteluces-v3.png")
 const THERMOS_TABLE_V3 = preload("res://assets/art/pixel-v3/termo-mesa-v3.png")
 const MATE_V3 = preload("res://assets/art/pixel-v3/mate-v3.png")
-const CUP_V3 = preload("res://assets/art/pixel-v3/vaso-v3.png")
+const Cups = preload("res://scripts/cups.gd")
 ## Las tres estrellas del cuadro de la copa (salón) se prenden con un clic y, con las tres prendidas, salta el confeti
 ## (`copa_stars_complete`; lo dibuja main.gd). Estilo A de los bocetos: el cuadro trae las estrellas apagadas (bronce) y
 ## `copa-estrellas-v4.png` las encendidas (make_salon.py: una fila por estrella, dos cuadros con y sin destellos).
@@ -81,6 +81,10 @@ var fx_key := ""
 var pour_layer: Control
 ## Mientras el vaso tira se dibuja aparte (CupThrow): el del fondo se oculta.
 var cup_hidden := false
+## Vaso de la jugada (tema 5): anima con el reloj del fondo (quieto sin movimiento) y con «Reducir destellos» usa su
+## versión tranquila.
+var cup_kind := "classic"
+var cup_calm := false
 var last_shop_mode := false
 var stickers: Dictionary = {}
 const THERMOS_ORIGIN = Vector2(1203, 168)
@@ -132,6 +136,8 @@ func configure(profile: Dictionary, preferences: Dictionary) -> void:
 	thermos_stolen = stolen
 	thermos_configured = true
 	environment_id = profile.environment
+	cup_kind = profile.get("cup", "classic")
+	cup_calm = bool(preferences.get("reduced_flashes", false))
 	actor = profile.actor
 	guardian = BossCatalog.guardian(profile.get("boss_id", "")) if actor == "god" else -1
 	# Todos los encuentros de un nivel (rivales y jefe) muestran la mano del jefe del nivel; Dios y los niveles sin jefe, la común.
@@ -370,7 +376,7 @@ func _draw_table_and_props() -> void:
 		_draw_thermos_pose(THERMOS_TABLE_CENTER.lerp(THERMOS_SWAP_CENTER, lift) + Vector2(sway, thermos_bob - arc), lerpf(0.0, THERMOS_SWAP_ROTATION, lift), lerpf(1.0, THERMOS_SWAP_SCALE, lift), stickers)
 		draw_set_transform(finale.shake(), 0.0, Vector2.ONE)
 	draw_texture_rect(MATE_V3, Rect2(1088, 310, 136, 236), false)
-	if not cup_hidden: draw_texture_rect(CUP_V3, Rect2(1280, 426, 144, 188), false)
+	if not cup_hidden: draw_cup(Vector2(1280, 426))
 
 ## Victoria contra La Semilla: la mesa en seis franjas que caen por separado; el mate, el termo y el vaso caen con la
 ## franja en la que están apoyados.
@@ -388,7 +394,12 @@ func _draw_falling_table() -> void:
 		if stickers.has(id): StickerArt.draw_on_thermos(self, Vector2.ZERO, id, 86.0, 46.0, int(stickers[id]))
 	draw_set_transform(finale.shake(), 0.0, Vector2.ONE)
 	draw_texture_rect(MATE_V3, Rect2(1088, 310 + mate_drop, 136, 236), false)
-	if not cup_hidden: draw_texture_rect(CUP_V3, Rect2(1280, 426 + right_drop, 144, 188), false)
+	if not cup_hidden: draw_cup(Vector2(1280, 426 + right_drop))
+
+## El vaso quieto sobre la mesa, con el cuadro del momento de su hoja.
+func draw_cup(at: Vector2) -> void:
+	var shown := Cups.frame(cup_kind, elapsed, motion, cup_calm)
+	draw_texture_rect_region(shown.texture, Rect2(at, Cups.FRAME * 2.0), shown.region)
 
 ## La mano del jefe (o el guardián de Dios) en el cielo.
 func _draw_actor() -> void:

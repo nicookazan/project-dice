@@ -1,4 +1,5 @@
 extends Control
+const Cups = preload("res://scripts/cups.gd")
 const Game = preload("res://scripts/game.gd")
 const Rules = preload("res://scripts/rules.gd")
 const Die = preload("res://scripts/die.gd")
@@ -97,6 +98,11 @@ var tutorial_offer_slot := 0
 ## Qué muestra el paño del medio en el menú inicial (D20): "" nada, "modes" elegir modo, "tutorial" la pregunta del
 ## tutorial, "collections" Colecciones. "tutorial" va siempre junto con `pending_tutorial_choice`.
 var menu_panel := ""
+## Vaso de la próxima jugada de campaña (tema 5) y el marcado en «Elegí un vaso». `cups_debug`: la pantalla se abrió
+## para la jugada debug (todos los vasos libres y no se recuerda la elección).
+var run_cup := "classic"
+var cup_choice := "classic"
+var cups_debug := false
 var game = Game.new()
 var selected: Array = []
 ## Con «Armar grupos arrastrando», `selected` es el borrador de la izquierda y estos son los dados tocados para
@@ -561,7 +567,7 @@ func begin_throw(ids: Array) -> void:
 	# El vaso se dibuja aparte mientras tira (el quieto es parte del fondo) y por delante de los dados.
 	cup_throw = CupThrow.new()
 	add_child(cup_throw)
-	cup_throw.setup(game.dice, game.boss_context())
+	cup_throw.setup(game.dice, game.boss_context(), {"kind": game.cup_kind, "clock": background.elapsed, "animated": motion_enabled(), "calm": preferences.reduced_flashes})
 	background.cup_hidden = true
 	background.props.held["cup"] = true
 	background.queue_redraw()
@@ -635,6 +641,51 @@ func finish_throw() -> void:
 		release_dice()
 		end_cup_animation()
 
+## Vaso de la jugada: el elegido si está libre en la partida guardada (si no, el de cuero). En desarrollo,
+## --cup=<id> lo fuerza (Jugar-jefe.cmd).
+func cup_for_run(debug_run := false) -> String:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--cup=") and OS.is_debug_build() and Cups.exists(argument.trim_prefix("--cup=")): return argument.trim_prefix("--cup=")
+	if debug_run: return run_cup if Cups.exists(run_cup) else "classic"
+	return run_cup if run_cup in Cups.available(profile_view()) else "classic"
+
+## Vasos que se pueden elegir: los desbloqueados en la partida guardada en uso; en la jugada debug, todos.
+func available_cups() -> Array:
+	if cups_debug: return Cups.ORDER.duplicate()
+	return Cups.available(profile_view())
+
+## Último vaso elegido en la partida guardada en uso (preferencias, uno por ranura); el de cuero si no hay o se bloqueó.
+func last_cup() -> String:
+	var slot := active_profile(false)
+	var id: String = preferences.get("last_cups", {}).get(str(slot), "classic")
+	return id if id in available_cups() else "classic"
+
+## Abre «Elegí un vaso»; con un solo vaso libre arranca directo con el de cuero.
+func open_cups(debug_run := false) -> void:
+	cups_debug = debug_run
+	if available_cups().size() <= 1:
+		run_cup = "classic"
+		start_new_run(-1, debug_run)
+		return
+	cup_choice = last_cup() if not debug_run else (run_cup if Cups.exists(run_cup) else "classic")
+	open_menu_panel("cups")
+
+## «Jugar con…» en la pantalla de vasos: lo recuerda para esta partida guardada (no en debug) y arranca.
+func choose_cup(id: String) -> void:
+	if id not in available_cups(): return
+	run_cup = id
+	var slot := active_profile(false)
+	if not cups_debug and slot != 0:
+		var cups: Dictionary = preferences.get("last_cups", {}).duplicate()
+		cups[str(slot)] = id
+		preferences["last_cups"] = cups
+		if preferences_enabled: preference_store.save_values(preferences)
+	menu_panel = ""
+	start_new_run(-1, cups_debug)
+
+func motion_enabled() -> bool:
+	return not preferences.reduced_motion and preferences.speed != 0
+
 ## Modo de desarrollo: --boss=l3_conde,l5_visitante fuerza esos jefes al entrar a su nivel.
 func forced_boss_arguments() -> Array:
 	for argument in OS.get_cmdline_user_args():
@@ -656,7 +707,7 @@ func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := fal
 	tutorial_seen.clear()
 	game.forced_boss_ids = forced_boss_arguments()
 	if tutorial_run: game.begin_tutorial(seed_value)
-	elif campaign_mode: game.begin_campaign(seed_value)
+	elif campaign_mode: game.begin_campaign(seed_value, [], cup_for_run(debug_run))
 	else: game.begin_run(seed_value)
 	if validation_profile or campaign_mode or tutorial_run: ValidationProfile.apply(game)
 	game.debug_mode = debug_run
@@ -902,7 +953,7 @@ func confirm_navigation() -> void:
 	confirmation.hide()
 	if destination == "quit": get_tree().quit()
 	elif destination == "new": new_run_from_result()
-	elif destination == "new_debug": start_new_run(-1, true)
+	elif destination == "new_debug": open_cups(true)
 	elif destination == "tutorial": start_new_run(-1, false, true)
 	elif destination.begins_with("load_"): load_profile(int(destination.trim_prefix("load_")))
 	elif destination.begins_with("delete1_"):
@@ -1062,7 +1113,7 @@ func choose_campaign() -> void:
 	if should_offer_tutorial():
 		tutorial_offer_slot = 0
 		ask_tutorial()
-	else: start_new_run()
+	else: open_cups()
 
 func should_offer_tutorial() -> bool:
 	if not profiles_enabled: return false
