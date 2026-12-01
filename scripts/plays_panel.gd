@@ -56,6 +56,10 @@ static func best_plays(game) -> Array:
 		if best.has(category) and best[category].total >= total: continue
 		var values: Array = []
 		for id in ids: values.append(resolved.assigned.get(id, game.dice[id].value))
+		if category == "Escalera":
+			var shown: Array = []
+			for index in Rules.straight_display_order(values): shown.append(values[index])
+			values = shown
 		best[category] = {"category": category, "ids": ids, "values": values, "total": total}
 	var plays: Array = best.values()
 	if BossRules.forecast_hidden(context):

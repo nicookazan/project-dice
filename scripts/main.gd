@@ -1819,7 +1819,14 @@ func render_table() -> void:
 		var current_index := group_index
 		label(content, group.category + (" · FIJO" if group.locked else " · EDITABLE"), Vector2(26, y), 15, cream)
 		var x := 20.0
-		for index in group.ids:
+		var shown_ids: Array = group.ids
+		if group.category == "Escalera":
+			# Solo el orden en pantalla: la escalera al as se lee 3-4-5-6-1, no en el orden en que se eligieron.
+			var group_values: Array = []
+			for id in group.ids: group_values.append(group.get("assigned", {}).get(id, game.dice[id].value))
+			shown_ids = []
+			for spot in Rules.straight_display_order(group_values): shown_ids.append(group.ids[spot])
+		for index in shown_ids:
 			add_die(content, index, Vector2(x, y + 27), true)
 			x += 60
 		if not group.locked and game.phase == "play" and not game.tutorial:
