@@ -62,7 +62,15 @@ var tab_buttons: Dictionary = {}
 
 func collect_ids() -> Array:
 	var wanted_medals := tab == "medals"
-	return Coins.DATA.keys().filter(func(id): return CoinArt.is_medal(id) == wanted_medals)
+	var ids: Array = Coins.DATA.keys().filter(func(id): return CoinArt.is_medal(id) == wanted_medals)
+	# Por rareza (común, rara, épica, legendaria, icónica); dentro de cada una, el orden del catálogo.
+	var order: Array = Coins.RARITY_NAMES.keys()
+	ids.sort_custom(func(a, b):
+		var ra: int = order.find(Coins.rarity_of(a))
+		var rb: int = order.find(Coins.rarity_of(b))
+		if ra != rb: return ra < rb
+		return Coins.DATA.keys().find(a) < Coins.DATA.keys().find(b))
+	return ids
 
 ## Bloqueada y todavía sin desbloquear en la partida guardada en uso.
 func is_locked(id: String) -> bool:

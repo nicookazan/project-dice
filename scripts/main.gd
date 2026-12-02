@@ -2230,6 +2230,10 @@ const COMPONENTS_DISABLED_AT := Vector2(516, 236)
 const SHOP_ZONES := {"components": Rect2(538, 252, 367, 179), "stickers": Rect2(929, 252, 388, 179),
 	"coins": Rect2(534, 442, 560, 179), "single_use": Rect2(1122, 442, 208, 179)}
 
+## Borde derecho de cada sección dentro de su zona: x arriba y x abajo (los bordes de afuera siguen la perspectiva de la valija).
+## Medido sobre la captura: la división vertical está en x=913,5 (componentes) y 1106 (medallas); el borde de la derecha va de 1310 a 1346 siguiendo x = 1310 + 0,0975 · (y − 251).
+const SHOP_STRIP_EDGES := {"components": Vector2(375.5, 375.5), "stickers": Vector2(380.1, 398.3), "coins": Vector2(572, 572), "single_use": Vector2(205.5, 223.7)}
+
 func render_shop() -> void:
 	shop_frame(Rect2(30, 14, 400, 75), true)
 	shop_caption(ui, "TIENDA", Rect2(55, 34, 350, 38), 34)
@@ -2296,7 +2300,10 @@ func render_shop() -> void:
 		for state in ["normal", "hover", "pressed"]: title.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		title.add_theme_font_size_override("font_size", 18)
 		var count: int = Shop.SIZES[section]
-		var width: float = (zones[section].size.x - 24) / count
+		# Franja dorada a la derecha de cada sección con el botón de renovar (boceto C aprobado 02/12/2026).
+		var strip_w := 0.0 if game.is_seed_shop_visit() else 44.0
+		var strip_edge: Vector2 = SHOP_STRIP_EDGES[section]
+		var width: float = (zones[section].size.x - 24) / count if strip_w == 0.0 else (minf(strip_edge.x, strip_edge.y) - strip_w - 8.0 - 12.0) / count
 		if section == "components" and game.components_closed() and not game.elements_only_shop():
 			# Vasos con mejoras de arranque: la sección queda deshabilitada, sin ofertas ni renovar. El dibujo
 			# (make_tienda_deshabilitada_v1.py) oscurece el paño con su perspectiva y dice DESHABILITADA en letra pixel.
@@ -2313,14 +2320,39 @@ func render_shop() -> void:
 		for index in range(count): shop_card(zone, section, index, Rect2(12 + index * width, 28, width, 145))
 		var stock: Dictionary = game.shop_state.get(section, {"slots": [], "configured": false})
 		if game.is_seed_shop_visit(): continue # la mano con el maletín solo tiene la tanda completa (abajo)
-		var renew := button(zone, "", Rect2(header_x, -2, 32, 30), func(): act(func(): game.refresh_shop(section_id)), game.phase != "shop" or not stock.configured or not game.can_afford(game.renewal_price(section_id)))
+		# La franja nace pegada al borde dorado de la valija (en perspectiva a la derecha), sin marco propio salvo su lado izquierdo.
+		var edge: Vector2 = SHOP_STRIP_EDGES[section]
+		var y0 := -5.0   # entre el borde dorado de arriba (o la división del medio) y el de abajo, medido sobre la captura
+		var y1 := 182.0
+		var right_top := edge.x
+		var right_bottom := edge.y
+		var strip := Polygon2D.new()
+		strip.name = "RefreshStrip"
+		strip.polygon = PackedVector2Array([Vector2(right_top - strip_w, y0), Vector2(right_top, y0), Vector2(right_bottom, y1), Vector2(right_bottom - strip_w, y1)])
+		strip.color = Color(0.2, 0.04, 0.09, 0.9)
+		zone.add_child(strip)
+		var strip_line := Line2D.new()
+		strip_line.name = "RefreshStripLine"
+		strip_line.points = PackedVector2Array([Vector2(right_top - strip_w, y0), Vector2(right_bottom - strip_w, y1)])
+		strip_line.width = 2.0
+		strip_line.default_color = Color("d8a93a")
+		zone.add_child(strip_line)
+		# El botón ocupa toda la franja (la zona clicable es el trapecio, no solo el dibujo).
+		var left_most := minf(right_top, right_bottom) - strip_w
+		var right_most := maxf(right_top, right_bottom)
+		var renew := button(zone, "", Rect2(left_most, y0, right_most - left_most, y1 - y0), func(): act(func(): game.refresh_shop(section_id)), game.phase != "shop" or not stock.configured or not game.can_afford(game.renewal_price(section_id)))
 		renew.name = "Refresh"
 		renew.tooltip_text = "Renovar %s · $%d\nCambia solo las ofertas de esta zona.\nEl costo aumenta solo para esta zona durante esta visita." % [renew_names[section], game.renewal_price(section_id)]
 		for state in ["normal", "hover", "pressed", "disabled"]: renew.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		var retry_icon := preload("res://scripts/retry_icon.gd").new()
-		retry_icon.position = Vector2(2, 0)
 		retry_icon.size = Vector2(28, 30)
+		retry_icon.position = (renew.size - retry_icon.size) / 2.0 - Vector2(0, 12)
 		renew.add_child(retry_icon)
+		# Lo que cuesta renovar, debajo del símbolo.
+		var renew_cost := shop_caption(renew, "$%d" % game.renewal_price(section_id), Rect2(0, renew.size.y / 2.0 + 6.0, renew.size.x, 22), 16, Color("85867b") if renew.disabled else Color("fff0c7"))
+		renew_cost.name = "RefreshCost"
+		renew_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		renew.hit_polygon = PackedVector2Array([Vector2(right_top - strip_w - left_most, 0), Vector2(right_top - left_most, 0), Vector2(right_bottom - left_most, y1 - y0), Vector2(right_bottom - strip_w - left_most, y1 - y0)])
 	# Salir de la tienda vuelve a la selección de encuentro (D20) y la visita se termina (D23).
 	var next_label := "Volver a la mesa →"
 	if game.is_seed_shop_visit():
