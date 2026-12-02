@@ -212,3 +212,10 @@ static func skip_v14(game: Dictionary) -> String:
 static func cups_v16(game: Dictionary) -> String:
 	if not game.has("cup_kind"): game["cup_kind"] = "classic"
 	return ""
+
+## v16 -> v17 (modo sin fin, 01/12/2026): las jugadas anteriores no seguían después de La Semilla.
+static func endless_v17(game: Dictionary) -> String:
+	if not game.has("endless"): game["endless"] = false
+	if not game.has("endless_levels"): game["endless_levels"] = []
+	if not game.has("endless_stats"): game["endless_stats"] = {}
+	return ""

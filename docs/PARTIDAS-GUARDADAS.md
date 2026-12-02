@@ -66,3 +66,9 @@ Ver [LOGROS-Y-DESBLOQUEOS](LOGROS-Y-DESBLOQUEOS.md). `VERSION = 2`; el contenido
 - **Migración v1**: un archivo v1 válido se lee y se convierte en memoria (`ProfileStore.migrate_v1`): conserva jugadas, victorias, nivel más alto, el final de La Semilla visto y el logro del tutorial; arranca con el set básico (legendarias e icónicas bloqueadas, sin jefes vencidos, por decisión del autor). Leer no reescribe el archivo; la próxima escritura lo deja en v2. Un v1 con datos raros es inválido y se conserva como siempre.
 - **Escritura fuera del final de la jugada**: `record_progress` escribe en el momento en que se vence a un jefe o se consigue un logro (no escribe si nada cambió); `mark_seen` al cerrar el aviso; `unlock_everything` con «Desbloquear todo». Ninguna toca un archivo inválido.
 - El resumen de la ranura muestra logros (N / 30), jefes vencidos (N / 21) y medallas desbloqueadas, o «todo desbloqueado».
+
+## Récords del modo sin fin (tema 2, 01/12/2026)
+
+Clave opcional `endless_records` (`best_hand`, `total`, `level`, enteros ≥ 0): los récords de después de La Semilla ([MODO-SIN-FIN.md](MODO-SIN-FIN.md)). No cambia la versión; un archivo sin la clave sigue siendo válido. `record_progress` sube cada récord por separado con los hechos `{"kind": "endless"}`, también con «Desbloquear todo» (no desbloquean nada). La jugada debug y la de semilla elegida no los escriben. Perder después de La Semilla no suma jugada. Se ven en «Estadísticas» del menú principal.
+
+El guardado de «Continuar partida» pasa a la versión 17 (`save_migrations.gd: endless_v17`): suma `endless`, `endless_levels` y `endless_stats` vacíos.

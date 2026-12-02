@@ -120,6 +120,13 @@ var seeded := false
 var progress_facts: Array = []
 ## Vaso con el que se juega (tema 5, scripts/cups.gd): lo elige begin_campaign; cambia solo cómo arrancan los dados.
 var cup_kind := "classic"
+## Modo sin fin (tema 2, docs/MODO-SIN-FIN.md): después de ganarle a La Semilla se puede seguir. `endless_levels` son los
+## niveles 8+ ya armados (Campaign.endless_level); `level_index` sigue contando (7 = nivel 8).
+var endless := false
+var endless_levels: Array = []
+## Números de la jugada después de La Semilla: mejor mano, puntaje total sumado y nivel más lejano. `previous`: los
+## récords de la partida guardada al empezar a seguir (para avisar «Nuevo récord»); lo pone la interfaz.
+var endless_stats: Dictionary = {}
 # Legacy coin ID view for fixtures; canonical stock is shop_state.
 var offers: Array:
 	get:
@@ -186,6 +193,9 @@ func restart(seed_value: int = -1) -> void:
 	progress_facts = []
 	dice = DiceState.create_dice()
 	cup_kind = "classic"
+	endless = false
+	endless_levels = []
+	endless_stats = {}
 	global_points = {}
 	category_counts = {}
 	cup = {"material": "leather", "stickers": {}}
@@ -297,7 +307,8 @@ func snapshot() -> Dictionary:
 		"shop_tables": shop_tables, "shop_state": shop_state, "shop_offer_sequence": shop_offer_sequence,
 		"shop_gifts": shop_gifts, "seeded": seeded,
 		"pending_purchase": pending_purchase, "purchase_receipts": purchase_receipts, "last_purchase_result": last_purchase_result,
-		"pending_reward": pending_reward
+		"pending_reward": pending_reward,
+		"endless": endless, "endless_levels": endless_levels, "endless_stats": endless_stats
 	}.duplicate(true)
 
 func _record_event(type: String, payload: Dictionary) -> Dictionary:
@@ -467,9 +478,10 @@ func target() -> int:
 func is_boss(index: int = -1) -> bool:
 	return BossRules.has_power(level_encounters[rival if index < 0 else index].kind)
 
-## La Semilla: encuentro 22, después del guardián del último nivel.
+## La Semilla: encuentro 22, después del guardián del último nivel. Con «Seguir jugando» deja de serlo: la jugada ya
+## está en la tienda de después y el final (Matrix, semilla, créditos) no vuelve.
 func is_seed(index: int = -1) -> bool:
-	return level_encounters[rival if index < 0 else index].kind == "seed"
+	return level_encounters[rival if index < 0 else index].kind == "seed" and not endless
 
 ## La visita a la tienda que separa al guardián de La Semilla: la mano con el maletín (un ítem por sección, gratis).
 func is_seed_shop_visit() -> bool:
@@ -489,7 +501,53 @@ func boss_context() -> Dictionary:
 	return BossRules.context(boss_rule, boss_power_on() and phase in ["play", "hand_result"], boss_state, hand)
 
 func has_next_encounter() -> bool:
-	return rival + 1 < level_encounters.size() or (not campaign.is_empty() and level_index + 1 < campaign.size())
+	return rival + 1 < level_encounters.size() or has_next_level()
+
+## Hay un nivel después del actual: en la campaña hasta el 7; en el modo sin fin, siempre.
+func has_next_level() -> bool:
+	return not campaign.is_empty() and (endless or level_index + 1 < campaign.size())
+
+## El nivel en juego: uno de la campaña o, desde el 8, uno del modo sin fin.
+func current_level() -> Dictionary:
+	return level_at(level_index)
+
+## Nivel `index` (0 = nivel 1); si es uno del modo sin fin que todavía no se armó, se arma sin guardarlo (vista previa).
+func level_at(index: int) -> Dictionary:
+	if index < campaign.size(): return campaign[index]
+	if index - campaign.size() < endless_levels.size(): return endless_levels[index - campaign.size()]
+	return Campaign.endless_level(campaign, selected_bosses, run_seed, index + 1)
+
+## Nivel de la campaña (0–6) cuyo fondo, música y jefes se usan ahora (en el modo sin fin, el que toca por orden).
+func base_level_index() -> int:
+	if campaign.is_empty() or level_index < campaign.size(): return level_index
+	return int(current_level().base_level) - 1
+
+## Jefe elegido para el nivel actual (vacío si todavía no hay).
+func level_boss() -> Dictionary:
+	if campaign.is_empty() or not selected_bosses.has(str(level_index)): return {}
+	return Campaign.candidate(current_level(), selected_bosses[str(level_index)])
+
+## «Seguir jugando» después de ganarle a La Semilla: la jugada sigue en la tienda (como después de cualquier jefe) y
+## al salir arranca el nivel 8. La victoria ya quedó registrada; lo que sigue solo suma jefes vencidos y récords.
+func continue_endless() -> bool:
+	if phase != "won" or campaign.is_empty() or endless or level_encounters[rival].kind != "seed": return false
+	endless = true
+	endless_stats = {"best_hand": 0, "total": 0, "level": 0, "previous": endless_stats.get("previous", {})}
+	pending_reward = {}
+	phase = "lobby"
+	shop_closed = false
+	open_shop()
+	message = "Seguís jugando: pasá por la tienda; al salir arranca el nivel %d." % (level_index + 2)
+	return true
+
+## Hechos para la partida guardada. Después de La Semilla solo cuentan los jefes vencidos (para las legendarias) y los
+## récords; nada más desbloquea.
+func _add_fact(fact: Dictionary) -> void:
+	if endless and fact.get("kind") not in ["boss", "endless"]: return
+	progress_facts.append(fact)
+
+func _endless_fact() -> void:
+	if endless: _add_fact({"kind": "endless", "best_hand": int(endless_stats.best_hand), "total": int(endless_stats.total), "level": int(endless_stats.level)})
 
 ## `cup_id`: vaso de la jugada (Cups.ORDER). Que esté desbloqueado lo controla la interfaz con la partida guardada.
 func begin_campaign(seed_value: int = -1, definitions: Array = [], cup_id := "classic") -> bool:
@@ -503,17 +561,25 @@ func begin_campaign(seed_value: int = -1, definitions: Array = [], cup_id := "cl
 	return true
 
 func _enter_campaign_level() -> void:
-	var level: Dictionary = campaign[level_index]
 	var key := str(level_index)
-	_choose_level_boss(level_index)
+	if level_index >= campaign.size():
+		var built := Campaign.endless_level(campaign, selected_bosses, run_seed, level_index + 1)
+		endless_levels.append(built)
+		selected_bosses[key] = built.boss
+	else: _choose_level_boss(level_index)
+	var level := current_level()
 	var chosen := Campaign.candidate(level, selected_bosses[key])
 	level_encounters = Campaign.encounters(level, chosen, level_index == campaign.size() - 1)
 	boss_rule = chosen.rule.duplicate(true)
 	rival = 0
 	_start_encounter()
 	phase = "level_intro"
-	progress_facts.append({"kind": "level", "level": level_index + 1})
-	message = "Campaña de prueba · nivel %d / 7. %s" % [level_index + 1, BossRules.description(boss_rule)]
+	_add_fact({"kind": "level", "level": level_index + 1})
+	if endless:
+		endless_stats.level = maxi(int(endless_stats.level), level_index + 1)
+		_endless_fact()
+		message = "Nivel %d. %s" % [level_index + 1, BossRules.description(boss_rule)]
+	else: message = "Campaña de prueba · nivel %d / 7. %s" % [level_index + 1, BossRules.description(boss_rule)]
 
 ## Sortea (una sola vez) el jefe del nivel `index`; en desarrollo, un jefe forzado de ese nivel lo reemplaza.
 func _choose_level_boss(index: int) -> void:
@@ -539,6 +605,9 @@ func jump_to_level(index: int) -> bool:
 	if not can_jump_to_level(index): return false
 	for later in selected_bosses.keys():
 		if int(later) > index: selected_bosses.erase(later)
+	endless = false
+	endless_levels = []
+	endless_stats = {}
 	completed_encounters = []
 	for skipped in range(index):
 		_choose_level_boss(skipped)
@@ -550,22 +619,46 @@ func jump_to_level(index: int) -> bool:
 	message = "Saltaste al nivel %d / %d. %s" % [index + 1, campaign.size(), BossRules.description(boss_rule)]
 	return true
 
+## Solo debug («Ir a otro nivel» → «Después de La Semilla»): salta al nivel 8 como si se hubiera ganado La Semilla y
+## elegido «Seguir jugando». Se conservan plata, dados, monedas y stickers.
+func jump_to_endless() -> bool:
+	if campaign.is_empty() or phase in LEVEL_JUMP_BLOCKED: return false
+	for later in selected_bosses.keys():
+		if int(later) >= campaign.size(): selected_bosses.erase(later)
+	completed_encounters = []
+	for skipped in range(campaign.size()):
+		_choose_level_boss(skipped)
+		for encounter in Campaign.encounters(campaign[skipped], Campaign.candidate(campaign[skipped], selected_bosses[str(skipped)]), skipped == campaign.size() - 1):
+			completed_encounters.append(encounter.id)
+	skipped_encounters = skipped_encounters.filter(func(id): return id in completed_encounters)
+	endless = true
+	endless_levels = []
+	endless_stats = {"best_hand": 0, "total": 0, "level": 0, "previous": {}}
+	level_index = campaign.size()
+	_enter_campaign_level()
+	return true
+
 func _drawable_candidates(level: Dictionary) -> Array:
 	## Sin jefes con poder en el nivel (hasta terminar la fase D) se usa el pool completo para no romper la campaña.
 	var ready: Array = level.candidates.filter(func(entry): return BossCatalog.playable(entry.id, development_bosses))
 	return level.candidates if ready.is_empty() else ready
 
 func environment_id() -> String:
-	return "dia" if campaign.is_empty() else campaign[level_index].environment
+	return "dia" if campaign.is_empty() else current_level().environment
 
 func boss_name() -> String:
 	if tutorial: return BossCatalog.TUTORIAL_BOSS.name
 	if campaign.is_empty(): return "Jefe"
 	if is_seed(): return Campaign.SEED_NAME
-	return Campaign.candidate(campaign[level_index], selected_bosses[str(level_index)]).name
+	return level_boss().name
 
 func campaign_route() -> Array:
 	if campaign.is_empty(): return route()
+	# Modo sin fin: solo el nivel actual.
+	if level_index >= campaign.size():
+		var chosen := level_boss()
+		return route().map(func(stop): return {"level": level_index + 1, "position": stop.index + 1, "status": stop.status,
+			"name": chosen.get("name", "Jefe") if stop.index == 2 else stop.name, "target": stop.target, "rule": stop.rule})
 	var result: Array = []
 	for level in range(campaign.size()):
 		var key := str(level)
@@ -884,7 +977,11 @@ func score_hand() -> bool:
 	phase = "hand_result"
 	message = "Mano anotada en azul."
 	var event := _record_event(HAND_SCORED, {"score": last_score, "accumulated": points})
-	progress_facts.append(Achievements.hand_fact(last_score, dice, category_counts.keys()))
+	_add_fact(Achievements.hand_fact(last_score, dice, category_counts.keys()))
+	if endless:
+		endless_stats.best_hand = maxi(int(endless_stats.best_hand), int(last_score.total))
+		endless_stats.total = int(endless_stats.total) + int(last_score.total)
+		_endless_fact()
 	_after_hand_scored(event)
 	var combined := false
 	for row in last_score.rows:
@@ -963,7 +1060,7 @@ func close_encounter() -> bool:
 	if phase != "hand_result" or points < target(): return false
 	var cash_before := cash
 	var base_reward: int = Campaign.NORMAL_REWARD
-	if not campaign.is_empty() and is_boss(): base_reward = Campaign.candidate(campaign[level_index], selected_bosses[str(level_index)]).base_reward
+	if not campaign.is_empty() and is_boss(): base_reward = level_boss().base_reward
 	payout = Rules.reward(cash, points, target(), hand_limit() - hand, base_reward)
 	# Cobrador (C54): suma aparte del cobro base, solo si el jefe no la suspende (el cierre ocurre en hand_result).
 	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash")) + CoinEffects.cash_per_die(_active_passives(), _dice_with_synergy_tags())
@@ -984,8 +1081,8 @@ func close_encounter() -> bool:
 	Coins.advance(coin_inventory.equipped, "encounter_won")
 	if is_boss(): Coins.advance(coin_inventory.equipped, "boss_won")
 	if not campaign.is_empty(): completed_encounters.append(level_encounters[rival].id)
-	if not campaign.is_empty() and is_seed(): progress_facts.append({"kind": "seed", "cup": cup_kind})
-	elif not campaign.is_empty() and is_boss(): progress_facts.append({"kind": "boss", "id": selected_bosses[str(level_index)]})
+	if not campaign.is_empty() and is_seed(): _add_fact({"kind": "seed", "cup": cup_kind})
+	elif not campaign.is_empty() and is_boss(): _add_fact({"kind": "boss", "id": selected_bosses[str(level_index)]})
 	phase = "reward" if has_next_encounter() else "won"
 	var broken_ids: Array = []
 	for die in dice:
@@ -1111,7 +1208,7 @@ func _skip_index() -> int:
 	if tutorial or not in_lobby(): return -1
 	if phase == "level_intro": return rival if level_encounters[rival].kind == "normal" else -1
 	var index := lobby_next_index()
-	if index < 0: return 0 if level_index + 1 < campaign.size() else -1
+	if index < 0: return 0 if has_next_level() else -1
 	return index if level_encounters[index].kind == "normal" else -1
 
 ## Ventaja que se cobra al saltear el próximo encuentro (id de SkipPerks), o "" si no se puede saltear.

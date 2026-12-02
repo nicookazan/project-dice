@@ -19,7 +19,7 @@ const TEXT_WIDTH := 268.0
 
 ## Dibuja la hoja. `lines`: renglones de texto suelto (subtítulo). `entries`: [nombre del nodo, texto, acción, atenuada,
 ## desactivada, ayuda]. Las opciones empiezan en el tercer renglón y van de a dos renglones. Devuelve los botones.
-static func build(host, menu: Control, title: String, lines: Array, entries: Array) -> Array:
+static func build(host, menu: Control, title: String, lines: Array, entries: Array, line_step := 1) -> Array:
 	var sheet := Control.new()
 	sheet.name = "MenuNotebook"
 	sheet.position = Notebook.ORIGIN
@@ -38,10 +38,11 @@ static func build(host, menu: Control, title: String, lines: Array, entries: Arr
 		var big := Notebook.width(title, true, 2) <= Notebook.RIGHT - Notebook.LEFT
 		var heading := write(sheet, title, 114.0 if big else FIRST_RULE - 4.0 - 18.0 * SCALE, 2.0 if big else SCALE, true)
 		heading.name = "NotebookTitle"
-	var row := 1
+	# `line_step` 2: un renglón de aire entre líneas (para listas largas, como Estadísticas).
+	var row := line_step
 	for line in lines:
 		write(sheet, line, FIRST_RULE + RULE * row - BASE_GAP - 18.0 * SCALE, SCALE, false)
-		row += 1
+		row += line_step
 	row = maxi(row, 3)
 	var buttons: Array = []
 	for entry in entries:

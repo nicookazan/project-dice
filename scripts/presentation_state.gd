@@ -7,10 +7,10 @@ var observed: Dictionary = {}
 
 static func profile(game) -> Dictionary:
 	var actor := "common"
-	if game.is_boss(): actor = "god" if not game.campaign.is_empty() and game.level_index == 6 else game.boss_rule.kind
+	if game.is_boss(): actor = "god" if not game.campaign.is_empty() and game.base_level_index() == 6 else game.boss_rule.kind
 	var dialogue: String = LINES.get(game.environment_id(), LINES.dia)
 	if game.is_boss() and actor != "god": dialogue = "El jefe marca la condición: " + game.boss_rule.name + "."
-	return {"environment": game.environment_id(), "actor": actor, "finale": finale_stage(game), "seed": game.run_seed, "guardian_id": game.selected_bosses.get(str(game.level_index), "") if not game.campaign.is_empty() else "", "rule_target": game.boss_rule.target, "boss_id": game.boss_rule.get("id", ""), "thermos_stolen": game.thermos_stolen(), "level": game.level_index, "dialogue": dialogue, "beverage": "mate", "cup": game.cup_kind}
+	return {"environment": game.environment_id(), "actor": actor, "finale": finale_stage(game), "seed": game.run_seed, "guardian_id": game.selected_bosses.get(str(game.level_index), "") if not game.campaign.is_empty() else "", "rule_target": game.boss_rule.target, "boss_id": game.boss_rule.get("id", ""), "thermos_stolen": game.thermos_stolen(), "level": game.base_level_index(), "dialogue": dialogue, "beverage": "mate", "cup": game.cup_kind}
 
 ## Música del momento: la del ambiente, o la de La Semilla desde que arranca su encuentro hasta el final.
 static func music_for(profile_data: Dictionary) -> String:
@@ -22,7 +22,7 @@ static func big_score(score: Dictionary) -> bool:
 ## Etapa del final de La Semilla: «matrix» durante su encuentro; «beaten» desde que se vence al guardián hasta que se deja
 ## la mano con el maletín (el guardián sigue vivo y el bar intacto); "" en cualquier otro momento.
 static func finale_stage(game) -> String:
-	if game.campaign.is_empty() or game.level_encounters.size() < 4: return ""
+	if game.campaign.is_empty() or game.level_encounters.size() < 4 or game.endless: return ""
 	if game.is_seed(): return "ending" if game.phase == "won" else "matrix"
 	if game.is_seed_shop_visit() and game.phase in ["reward", "repair", "bonus", "lobby", "shop", "purchase_target", "sticker_choice", "coin_choice"]: return "beaten"
 	return ""

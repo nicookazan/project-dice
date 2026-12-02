@@ -166,7 +166,7 @@ static func _test_save(check: Callable) -> void:
 	check.call(Validator.validate(bad) != "", "Guardado: un vaso desconocido es inválido")
 	var old: Dictionary = data.game.duplicate(true)
 	old.erase("cup_kind")
-	check.call(Migrations.cups_v16(old) == "" and old.cup_kind == "classic" and SaveStore.VERSION == 16, "Guardado v16: las jugadas anteriores pasan con el vaso de cuero")
+	check.call(Migrations.cups_v16(old) == "" and old.cup_kind == "classic" and SaveStore.VERSION >= 16, "Guardado v16: las jugadas anteriores pasan con el vaso de cuero")
 
 static func _test_preferences(folder: String, check: Callable) -> void:
 	var values: Dictionary = Preferences.DEFAULTS.duplicate(true)

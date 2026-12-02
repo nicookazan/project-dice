@@ -15,6 +15,10 @@ const KEYS := ["plays", "wins", "best_level", "achievements", "unlocked_coins", 
 const SEED_FINALE_KEY := "seed_finale_seen"
 ## Opcional (tema 7, 01/12/2026, no cambia la versión): sinergias activadas alguna vez, para sus logros y Colecciones.
 const SYNERGIES_KEY := "synergies_seen"
+## Opcional (tema 2, 01/12/2026, no cambia la versión): récords de después de La Semilla, {"best_hand", "total", "level"}.
+const ENDLESS_KEY := "endless_records"
+const ENDLESS_FIELDS := ["best_hand", "total", "level"]
+const ENDLESS_MAX := 1000000000000000
 var directory: String
 var fail_at := "" # Inyección de fallos, solo para pruebas.
 
@@ -26,8 +30,13 @@ static func empty_data() -> Dictionary:
 
 static func valid_data(data: Variant) -> bool:
 	if not data is Dictionary: return false
-	var optional := (1 if data.has(SEED_FINALE_KEY) else 0) + (1 if data.has(SYNERGIES_KEY) else 0)
+	var optional := (1 if data.has(SEED_FINALE_KEY) else 0) + (1 if data.has(SYNERGIES_KEY) else 0) + (1 if data.has(ENDLESS_KEY) else 0)
 	if data.size() != KEYS.size() + optional or (data.has(SEED_FINALE_KEY) and not data[SEED_FINALE_KEY] is bool): return false
+	if data.has(ENDLESS_KEY):
+		var records = data[ENDLESS_KEY]
+		if not records is Dictionary or records.size() != ENDLESS_FIELDS.size(): return false
+		for key in ENDLESS_FIELDS:
+			if not records.get(key) is int or records[key] < 0 or records[key] > ENDLESS_MAX: return false
 	if data.has(SYNERGIES_KEY):
 		if not data[SYNERGIES_KEY] is Array: return false
 		var known: Array = []
@@ -107,6 +116,10 @@ func read(slot: int) -> Dictionary:
 		var value = body.data[key]
 		# JSON devuelve números como float: los contadores vuelven a ser enteros.
 		data[key] = int(value) if value is float and key in ["plays", "wins", "best_level"] and value == floor(value) else value
+		if key == ENDLESS_KEY and value is Dictionary:
+			var records: Dictionary = {}
+			for field in value: records[field] = int(value[field]) if value[field] is float and value[field] == floor(value[field]) else value[field]
+			data[key] = records
 	if version == 1:
 		var migrated = migrate_v1(data)
 		if migrated == null: return error("state", "El progreso guardado tiene datos inválidos. Se conserva el archivo.")
@@ -196,11 +209,19 @@ func record_progress(slot: int, facts: Array) -> Dictionary:
 	var found := read(slot)
 	if not found.ok: return found
 	var data: Dictionary = found.data.duplicate(true)
-	if data.unlock_all: return {"ok": true, "added": []}
-	var earned: Array = []
-	var changed := false
+	# Los récords de después de La Semilla no desbloquean nada: se guardan también con «Desbloquear todo».
+	var records_changed := false
 	for fact in facts:
-		if not fact is Dictionary: continue
+		if fact is Dictionary and fact.get("kind") == "endless": records_changed = _merge_records(data, fact) or records_changed
+	if data.unlock_all:
+		if records_changed:
+			var saved := _write(slot, data)
+			if not saved.ok: return saved
+		return {"ok": true, "added": []}
+	var earned: Array = []
+	var changed := records_changed
+	for fact in facts:
+		if not fact is Dictionary or fact.get("kind") == "endless": continue
 		if fact.get("kind") == "boss" and fact.get("id", "") in Achievements.all_boss_ids() and fact.id not in data.bosses_defeated:
 			data.bosses_defeated.append(fact.id)
 			changed = true
@@ -249,6 +270,25 @@ func mark_seed_finale_seen(slot: int) -> Dictionary:
 	if data.get(SEED_FINALE_KEY, false): return {"ok": true, "data": data}
 	data[SEED_FINALE_KEY] = true
 	return _write(slot, data)
+
+## Récords de después de La Semilla (ceros si todavía no hay).
+static func endless_records(data: Dictionary) -> Dictionary:
+	var records: Dictionary = data.get(ENDLESS_KEY, {})
+	var result: Dictionary = {}
+	for key in ENDLESS_FIELDS: result[key] = int(records.get(key, 0))
+	return result
+
+## Sube en `data` los récords que mejora el hecho `fact` ({"kind": "endless", "best_hand", "total", "level"}).
+static func _merge_records(data: Dictionary, fact: Dictionary) -> bool:
+	var records := endless_records(data)
+	var changed := not data.has(ENDLESS_KEY)
+	for key in ENDLESS_FIELDS:
+		var value: int = clampi(int(fact.get(key, 0)), 0, ENDLESS_MAX)
+		if value > records[key]:
+			records[key] = value
+			changed = true
+	if changed: data[ENDLESS_KEY] = records
+	return changed
 
 ## Resumen en texto de una ranura para la interfaz.
 static func summary(data: Dictionary) -> String:

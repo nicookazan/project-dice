@@ -24,7 +24,7 @@ static func next_encounter(game) -> Dictionary:
 		# Solo con Game.SHOP_AFTER_BOSS: el próximo es el primero del nivel siguiente y su jefe todavía no se sorteó.
 		var level: int = game.level_index + 1
 		var count := 4 if level == game.campaign.size() - 1 else 3
-		return {"target": int(game.campaign[level].targets[0]), "who": "el siguiente rival",
+		return {"target": int(game.level_at(level).targets[0]), "who": "el siguiente rival",
 			"line": "Nivel %d · Rival 1/%d · Jefe: se anuncia al entrar" % [level + 1, count]}
 	var count: int = game.level_encounters.size()
 	var prefix := "Tutorial" if game.tutorial else ("Nivel de prueba" if game.campaign.is_empty() else "Nivel %d" % (game.level_index + 1))
@@ -37,7 +37,7 @@ static func next_encounter(game) -> Dictionary:
 ## Nombre del jefe del nivel (no el de La Semilla, aunque el encuentro actual sea ella).
 static func _boss_name(game) -> String:
 	if game.tutorial or game.campaign.is_empty(): return game.boss_name()
-	return Campaign.candidate(game.campaign[game.level_index], game.selected_bosses[str(game.level_index)]).name
+	return game.level_boss().name
 
 static func shop_caption(game) -> String:
 	if not game.shop_available(): return SHOP_USED_TEXT if game.shop_closed else SHOP_CLOSED_TEXT
