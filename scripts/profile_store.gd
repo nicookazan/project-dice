@@ -201,10 +201,13 @@ func record_run(slot: int, run: Dictionary) -> Dictionary:
 		if run.get("won", false): data.wins += 1
 		data.best_level = maxi(data.best_level, clampi(int(run.get("level", 0)), 0, 7))
 	# El tutorial anuncia su logro en su propia ventana: no se repite en el aviso del menú.
-	_add_achievements(data, ["tutorial_completed"] if run.get("tutorial", false) else [], false)
+	# Solo se completa ganándole al vendedor: perder el tutorial no da nada. `added` dice si el logro es nuevo (si ya estaba, no se anuncia).
+	var tutorial_added := _add_achievements(data, ["tutorial_completed"] if run.get("tutorial", false) and run.get("won", false) else [], false)
 	# Perder 10 partidas (tema 8) se mira con los datos que acaban de cambiar.
 	_add_achievements(data, Achievements.earned_by_profile(data))
-	return _write(slot, data)
+	var written := _write(slot, data)
+	if written.ok: written["added"] = tutorial_added
+	return written
 
 ## Suma logros nuevos (los que no tenía) a `data`, los deja para el aviso del menú y recalcula lo desbloqueado.
 ## Devuelve los ids que entraron. Una partida con «Desbloquear todo» no suma logros.

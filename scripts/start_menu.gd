@@ -234,13 +234,15 @@ static func open_coins(host) -> Control:
 	return shelf
 
 ## Sinergias (tema 7): la tabla material × elemento, con las que ya activó la partida guardada en uso.
-static func open_synergies(host) -> Control:
+static func open_synergies(host, focus := "") -> Control:
 	var existing = host.ui.find_child("SynergyBook", false, false)
 	if existing != null: return existing
 	var book := SynergyBook.new()
+	book.selected = focus
 	var profile: Dictionary = host.profile_view()
 	book.synergies_seen = profile.get("synergies_seen", []).duplicate()
 	host.ui.add_child(book)
+	book.z_index = 300  # por encima de los carteles del tutorial (200); _ready lo deja en 120
 	return book
 
 ## Logros: la vitrina, con lo conseguido en la partida guardada en uso.
@@ -275,13 +277,25 @@ static func unlock_notice(host, unseen: Array) -> Control:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	veil.add_child(shade)
 	var shown: Array = unseen.slice(0, NOTICE_ROWS)
-	var height := 170.0 + shown.size() * 104.0 + (30.0 if unseen.size() > shown.size() else 0.0)
+	# Cada fila mide según el texto: si la descripción ocupa dos líneas, la línea azul baja y no se pisan.
+	var font: Font = host.get_theme_default_font()
+	var heights: Array = []
+	var desc_heights: Array = []
+	var total := 0.0
+	for id in shown:
+		var width := 440.0 if not Achievements.unlocks_of(id).is_empty() else 540.0
+		var lines_h := font.get_multiline_string_size(Achievements.text_of(id), HORIZONTAL_ALIGNMENT_LEFT, width, 16).y + 2.0
+		desc_heights.append(lines_h)
+		var row := 38.0 + lines_h + (26.0 if not Achievements.unlocks_of(id).is_empty() else 0.0) + 8.0
+		heights.append(maxf(row, 96.0) + 8.0)
+		total += heights[-1]
+	var height := 150.0 + total + (30.0 if unseen.size() > shown.size() else 0.0)
 	var card: Panel = host.panel(veil, Rect2(370, 450 - height / 2.0, 700, height), Color("0d1728"), host.gold)
 	var title := _centered(host, card, "¡DESBLOQUEASTE!" if unseen.size() > 1 else "¡LOGRO!", Rect2(0, 22, 700, 40), 30, host.gold)
 	title.name = "NoticeTitle"
+	var y := 80.0
 	for index in shown.size():
 		var id: String = shown[index]
-		var y := 80.0 + index * 104.0
 		var icon := AchievementArt.new()
 		icon.achievement_id = id
 		icon.position = Vector2(36, y)
@@ -290,17 +304,23 @@ static func unlock_notice(host, unseen: Array) -> Control:
 		host.label(card, Achievements.name_of(id), Vector2(118, y + 6), 22, host.gold, 420)
 		var unlocks: Array = Achievements.unlocks_of(id)
 		host.label(card, Achievements.text_of(id), Vector2(118, y + 38), 16, host.cream, 440 if not unlocks.is_empty() else 540)
-		if unlocks.is_empty(): continue
-		var coin: String = unlocks[0]
-		var medal := CoinArt.new()
-		medal.coin_id = coin
-		medal.position = Vector2(574, y + 4)
-		medal.size = Vector2(88, 84)
-		card.add_child(medal)
-		var cup := Cups.unlocked_by_achievement(id)
-		var news := "Nueva en la tienda: «%s»" % Coins.definition(coin).name
-		if cup != "": news += " · Nuevo vaso: %s" % Cups.name_of(cup)
-		host.label(card, news, Vector2(118, y + 64), 15, Color("8fd0f0"), 440)
+		if not unlocks.is_empty():
+			var coin: String = unlocks[0]
+			var medal := CoinArt.new()
+			medal.name = "NoticeMedal_" + coin
+			medal.coin_id = coin
+			medal.position = Vector2(574, y + 4)
+			medal.size = Vector2(88, 84)
+			# Al pasar el mouse por la medalla se lee qué hace (la misma ayuda que en la tienda).
+			var data: Dictionary = Coins.definition(coin)
+			medal.tooltip_text = "%s\n%s" % [data.get("name", coin), data.get("description", "")]
+			card.add_child(medal)
+			medal.mouse_filter = Control.MOUSE_FILTER_STOP  # CoinArt lo ignora al entrar al árbol
+			var cup := Cups.unlocked_by_achievement(id)
+			var news := "Nueva en la tienda: «%s»" % data.name
+			if cup != "": news += " · Nuevo vaso: %s" % Cups.name_of(cup)
+			host.label(card, news, Vector2(118, y + 40 + desc_heights[index] + 4), 15, Color("8fd0f0"), 440)
+		y += heights[index]
 	if unseen.size() > shown.size():
 		host.label(card, "Y %d más: mirá la vitrina en Colecciones." % (unseen.size() - shown.size()), Vector2(118, height - 100), 16, host.cream, 440)
 	var ok: Button = host.button(card, "Seguir", Rect2(250, height - 64, 200, 44), host.dismiss_unlocks, false, true)

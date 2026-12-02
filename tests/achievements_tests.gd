@@ -230,6 +230,8 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.render()
 	var notice: Node = scene.ui.find_child("UnlockNotice", true, false)
 	check.call(notice != null and UI.text_in(notice, "Nivel 3") and UI.text_in(notice, "Tirada permanente"), "Aviso: al volver al menú se muestra lo desbloqueado y la medalla nueva")
+	var medals: Array = notice.find_children("NoticeMedal_*", "", true, false)
+	check.call(not medals.is_empty() and medals.all(func(medal): return medal.mouse_filter == Control.MOUSE_FILTER_STOP and medal.tooltip_text.contains("\n") and medal.tooltip_text.length() > 20), "Aviso: al pasar el mouse por cada medalla se lee su nombre y lo que hace")
 	notice.find_child("NoticeOk", true, false).pressed.emit()
 	check.call(scene.ui.find_child("UnlockNotice", true, false) == null and scene.profile_store.read(1).data.unseen.is_empty(), "Aviso: «Seguir» lo cierra y no vuelve a aparecer")
 	# Vitrina en Colecciones.

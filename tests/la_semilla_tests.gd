@@ -279,6 +279,8 @@ static func run_ui(scene, check: Callable) -> void:
 	var next: Button = scene.ui.find_child("CreditsNext", true, false)
 	if next != null: next.pressed.emit()
 	check.call(scene.ui.get_node_or_null("Rewards") != null and UI.text_in(scene.ui, "RECOMPENSAS"), "La Semilla: después de los créditos vienen las recompensas")
+	var prize_cards: Array = scene.ui.find_children("Prize_*", "Panel", true, false)
+	check.call(not prize_cards.is_empty() and prize_cards.all(func(card): return card.find_child("PrizeArt", true, false) != null and card.get_child_count() >= 3), "La Semilla: cada premio tiene su tarjeta con dibujo y descripción")
 	var back: Button = scene.ui.find_child("CreditsBack", true, false)
 	if back != null: back.pressed.emit()
 	check.call(scene.game.phase == "menu" and not scene.showing_credits and not scene.showing_rewards and scene.ui.get_node_or_null("MainMenu") != null, "La Semilla: de las recompensas se vuelve a la pantalla de inicio")

@@ -8,6 +8,7 @@ const Gems = preload("res://scripts/gems.gd")
 const Elements = preload("res://scripts/elements.gd")
 const BossRules = preload("res://scripts/boss_rules.gd")
 const DieCard = preload("res://scripts/die_card.gd")
+const Synergies = preload("res://scripts/synergies.gd")
 const Die = preload("res://scripts/die.gd")
 const Tip = preload("res://scripts/item_tooltip.gd")
 
@@ -23,7 +24,7 @@ var die_id := 0
 func _ready() -> void:
 	name = "DiePanel"
 	size = Vector2(1440, 900)
-	z_index = 120
+	z_index = 300  # por encima de los carteles del tutorial (200)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	show_die(die_id)
@@ -47,6 +48,8 @@ func show_die(id: int) -> void:
 	modal.name = "DieSheet"
 	modal.add_theme_stylebox_override("panel", Tip.skin())
 	host.shop_caption(modal, "DADO %d" % (id + 1), Rect2(32, 20, WIDTH - 64, 38), 28, host.gold).name = "Title"
+	# Arriba y siempre a mano: abre Colecciones en la sinergia de este dado (si tiene).
+	host.synergy_button(modal, Rect2(24, 22, 190, 34), Synergies.pair_of(die))
 	for index in range(5):
 		var other := index
 		var state: Dictionary = game.dice[index].duplicate(true)
@@ -114,6 +117,11 @@ static func notes(die: Dictionary, context: Dictionary, global_points: Dictionar
 			result.append(line(id, title, "%s Se rompe el %d%% de las veces que puntúa en combinación; reparar cuesta $%d." % [DieCard.HINTS.get(key, ""), int(definition.break_risk * 100), definition.repair_cost]))
 		else:
 			result.append(line(id, title, DieCard.HINTS.get(key, "")))
+	# Material + elemento forman una sinergia: se dice cuál es y qué hace (las «entre dados» piden una pareja igual).
+	var combo := Synergies.pair_of(die)
+	if combo != "" and not BossRules.suspended(context, "material", Materials.base_of(die.material)) and not BossRules.suspended(context, "element", die.element):
+		var needs := " Se arma con dos dados iguales en la combinación." if Synergies.kind_of(combo) == "pair" else ""
+		result.append(line("gold", "Sinergia · " + Synergies.name_of(combo), Synergies.text_of(combo) + needs))
 	var encounter := gathered([["Hierro", Materials.steel_points(die), "puntos"], ["Cobre", Materials.copper_multiplier(die), "mult"]])
 	if encounter != "": result.append(plain_line("Acumulado en el encuentro: " + encounter))
 	var hand := gathered([["Tierra", Elements.earth_points(die), "puntos"], ["Viento", Elements.wind_multiplier(die), "mult"], ["Madera", Materials.wood_points(die), "puntos"]])

@@ -80,8 +80,23 @@ static func _payout(scene, check: Callable) -> void:
 	check.call(scene.game.pending_reward.offer.kind == "face" and scene.ui.find_child("RewardDie_0", true, false) != null and scene.ui.find_child("TakeReward", true, false).disabled, "Recompensa: el cambio de cara pide dado y cara")
 	scene.ui.find_child("RewardDie_1", true, false).pressed.emit()
 	check.call(scene.ui.find_child("RewardFace_0", true, false) != null, "Recompensa: con el dado elegido se muestran sus caras")
+	# Cambio de cara: tercer paso, elegir el número nuevo (sin elegir vale el sorteado).
+	scene.ui.find_child("RewardFace_0", true, false).pressed.emit()
+	check.call(scene.ui.find_child("RewardNumber_6", true, false) != null, "Recompensa: con dado y cara elegidos se pide el número nuevo")
+	scene.ui.find_child("RewardNumber_6", true, false).pressed.emit()
+	var face_plan: Dictionary = scene.game.reward_preview()
+	check.call(face_plan.ok and face_plan.changes.die_fields.faces[0] == 6 and scene.game.pending_reward.target.number == 6, "Recompensa: la cara toma el número elegido")
+	scene.ui.find_child("RewardDie_2", true, false).pressed.emit()
+	check.call(scene.game.pending_reward.target.get("number") == 6 and scene.game.pending_reward.target.die_id == 2, "Recompensa: cambiar de dado conserva el número elegido")
 	scene.ui.find_child("RewardOption_global", true, false).pressed.emit()
 	check.call(scene.game.pending_reward.offer.kind == "global" and scene.game.pending_reward.target.is_empty() and scene.ui.find_child("RewardDie_0", true, false) == null and not scene.ui.find_child("TakeReward", true, false).disabled, "Recompensa: se puede cambiar de idea y la mejora de número no pide dado")
+	# Mejora global: se elige a qué número; el cuánto es el sorteado.
+	var amount: int = scene.game.pending_reward.offer.effect.amount
+	var before_points: int = scene.game.global_points.get("3", 0)
+	scene.ui.find_child("RewardNumber_3", true, false).pressed.emit()
+	var global_plan: Dictionary = scene.game.reward_preview()
+	check.call(global_plan.ok and global_plan.changes.global_points["3"] == before_points + amount and scene.game.pending_reward.target == {"number": 3}, "Recompensa: la mejora global se aplica al número elegido con el valor sorteado")
+	check.call(not scene.game.set_reward_target({"number": 7}) and not scene.game.set_reward_target({"die_id": 0}), "Recompensa: un número fuera de 1 a 6 o una mejora global sin número no se aceptan")
 	var service = Store.new("res://test-results/encounter-choice/reward-" + str(Time.get_ticks_usec()) + ".json")
 	check.call(service.start(SaveTests.payload(scene.game)).ok and service.restore_game(service.inspect().data).pending_reward == scene.game.pending_reward, "Recompensa: las opciones y la elegida sobreviven a guardar y continuar")
 	# Una tienda guardada antes de D21 (versión 12, con dos grupos en la última mano) se sigue pudiendo continuar.

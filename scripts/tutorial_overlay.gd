@@ -27,7 +27,7 @@ static func bubble_rect(zone: Rect2, side: String, size: Vector2) -> Rect2:
 var gold_color := Color.GOLD
 
 ## `blocking`: con «Continuar» y tapando el mouse (pantallas informativas); si no, solo señala y deja tocar lo que pide el cartel.
-func setup(step_notes: Array, show_notes: bool, gold: Color, cream: Color, blocking := true) -> void:
+func setup(step_notes: Array, show_notes: bool, gold: Color, cream: Color, blocking := true, click_rects: Array = []) -> void:
 	gold_color = gold
 	notes = step_notes
 	open = show_notes and not notes.is_empty()
@@ -42,6 +42,8 @@ func setup(step_notes: Array, show_notes: bool, gold: Color, cream: Color, block
 		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dim)
+		# Paso de acción: solo se puede tocar lo señalado; lo demás queda tapado para no romper la guía.
+		if not blocking and not click_rects.is_empty(): add_shield(click_rects)
 		var placed: Array = []
 		for entry in notes:
 			var zone: Rect2 = Tutorial.ZONES.get(entry.zone, Rect2(560, 300, 320, 200))
@@ -95,13 +97,34 @@ func setup(step_notes: Array, show_notes: bool, gold: Color, cream: Color, block
 		help_button = Button.new()
 		help_button.name = "TutorialHelp"
 		help_button.text = "?"
-		help_button.tooltip_text = "Volver a ver los carteles de esta pantalla"
 		help_button.size = Vector2(40, 40)
 		help_button.position = Vector2(SCREEN.x - 54, 78)
 		help_button.add_theme_font_size_override("font_size", 22)
 		for state in ["normal", "hover", "pressed"]: help_button.add_theme_stylebox_override(state, UiSkin.button(state, true))
 		help_button.pressed.connect(func(): reopened.emit())
 		add_child(help_button)
+
+## Tapa con controles invisibles toda la pantalla menos `allowed` (el mouse no pasa por ellos). Se parte la pantalla en una
+## grilla con los bordes de cada zona y se tapan las celdas que ninguna zona contiene.
+func add_shield(allowed: Array) -> void:
+	var xs: Array = [0.0, SCREEN.x]
+	var ys: Array = [0.0, SCREEN.y]
+	for rect in allowed:
+		xs.append_array([clampf(rect.position.x, 0.0, SCREEN.x), clampf(rect.end.x, 0.0, SCREEN.x)])
+		ys.append_array([clampf(rect.position.y, 0.0, SCREEN.y), clampf(rect.end.y, 0.0, SCREEN.y)])
+	xs.sort()
+	ys.sort()
+	for i in range(xs.size() - 1):
+		for j in range(ys.size() - 1):
+			var cell := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+			if cell.size.x <= 0.0 or cell.size.y <= 0.0: continue
+			if allowed.any(func(rect: Rect2): return rect.has_point(cell.get_center())): continue
+			var blocker := Control.new()
+			blocker.name = "Shield"
+			blocker.position = cell.position
+			blocker.size = cell.size
+			blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+			add_child(blocker)
 
 ## Contorno dorado que late sobre algo que hay que tocar (un dado). No tapa el mouse.
 func add_glow(rect: Rect2) -> void:
