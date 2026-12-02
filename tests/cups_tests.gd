@@ -206,12 +206,12 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.ui.find_child("CupPicker", true, false) == null and scene.game.cup_kind == "classic" and not scene.game.campaign.is_empty(), "Modos: «Campaña» arranca directo con el vaso de cuero")
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	UI.find_button(scene.ui, "Vasos").pressed.emit()
+	UI.find_button(scene.ui, "Normal").pressed.emit()
 	var only: Node = scene.ui.find_child("CupPicker", true, false)
 	check.call(only != null and only.find_child("CupPreview_materials", true, false).locked, "Modos: «Vasos» abre «Elegí un vaso» y muestra lo que falta desbloquear")
 	check.call(Cups.ORDER.all(func(id): return only.find_child("Cup_" + id, true, false).tooltip_text == ""), "Elegir vaso: al pasar el mouse por los vasos no sale ningún recuadro")
@@ -219,7 +219,7 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.profile_store.record_progress(1, [{"kind": "seed", "cup": "classic"}])
 	scene.profile_store.mark_seen(1)
 	scene.open_menu_panel("modes")
-	UI.find_button(scene.ui, "Vasos").pressed.emit()
+	UI.find_button(scene.ui, "Normal").pressed.emit()
 	var picker: Node = scene.ui.find_child("CupPicker", true, false)
 	check.call(picker != null and scene.menu_panel == "cups", "Elegir vaso: «Vasos» abre la pantalla")
 	check.call(picker != null and Cups.ORDER.all(func(id): return picker.find_child("Cup_" + id, true, false) != null), "Elegir vaso: están los cinco, en orden")
@@ -257,7 +257,7 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	UI.find_button(scene.ui, "Vasos").pressed.emit()
+	UI.find_button(scene.ui, "Normal").pressed.emit()
 	check.call(scene.cup_choice == "materials" and scene.ui.find_child("CupPicker", true, false).find_child("CupPlay", true, false).text == "Jugar con el Barril", "Elegir vaso: la próxima vez queda elegido el último")
 	scene.ui.find_child("CupBack", true, false).pressed.emit()
 	check.call(scene.menu_panel == "modes" and scene.ui.find_child("CupPicker", true, false) == null, "Elegir vaso: «Volver» vuelve a elegir modo")

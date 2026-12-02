@@ -129,8 +129,6 @@ static func run(scene, check: Callable) -> void:
 	# Opciones: el interruptor existe y no pisa el texto de abajo.
 	scene.show_options()
 	var toggle: Control = scene.settings_panel.get_node("plays_list")
-	var footer: Label
-	for child in scene.settings_panel.get_children():
-		if child is Label and child.text.begins_with("Las señales"): footer = child
+	var footer: Label = scene.settings_panel.get_node_or_null("PreferenceStatus")
 	check.call(toggle != null and footer != null and toggle.position.y + toggle.get_combined_minimum_size().y <= footer.position.y, "Plays list: the Options switch exists and ends above the footer text")
 	scene.detail.hide()

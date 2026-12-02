@@ -53,9 +53,14 @@ var synergies_seen: Array = []
 const LOCKED_TINT := Color(0.16, 0.17, 0.22, 0.95)
 var title_text := "MEDALLAS Y MONEDAS"
 var node_name := "CoinShelf"
+## Medallas y monedas van en dos solapas (boceto aprobado 01/12/2026): «medals» o «coins». Los logros y las sinergias no las usan.
+var has_tabs := true
+var tab := "medals"
+var tab_buttons: Dictionary = {}
 
 func collect_ids() -> Array:
-	return Coins.DATA.keys()
+	var wanted_medals := tab == "medals"
+	return Coins.DATA.keys().filter(func(id): return CoinArt.is_medal(id) == wanted_medals)
 
 ## Bloqueada y todavía sin desbloquear en la partida guardada en uso.
 func is_locked(id: String) -> bool:
@@ -81,7 +86,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", Tip.skin())
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
-	caption(title_text, Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
+	if not has_tabs: caption(title_text, Rect2(32, 22, PANEL.size.x - 64, 40), 28, GOLD)
 	var back := PlankWall.new()
 	back.name = "PlankWall"
 	back.position = SHELF_AREA.position - Vector2(16, 12)
@@ -94,6 +99,18 @@ func _ready() -> void:
 	shelf_layer.size = SHELF_AREA.size
 	shelf_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(shelf_layer)
+	# Marco de madera tallada con filete dorado y sombra interior: el estante deja de cortarse contra el paño.
+	var frame := ShelfFrame.new()
+	frame.name = "ShelfFrame"
+	frame.position = back.position
+	frame.size = back.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(frame)
+	if has_tabs:
+		for index in 2:
+			var which: String = ["medals", "coins"][index]
+			tab_buttons[which] = _tab_button("Tab_" + which, ["MEDALLAS", "MONEDAS"][index], Vector2(back.position.x + index * 204, 0), which)
+		_style_tabs()
 	left_arrow = arrow("PrevPage", "◀", Rect2(36, SHELF_AREA.get_center().y - 56, 64, 112), -1)
 	right_arrow = arrow("NextPage", "▶", Rect2(PANEL.size.x - 100, SHELF_AREA.get_center().y - 56, 64, 112), 1)
 	page_label = caption("", Rect2(0, SHELF_AREA.end.y + 18, PANEL.size.x, 26), 17, DIM)
@@ -117,6 +134,48 @@ func _ready() -> void:
 
 func page_count() -> int:
 	return ceili(float(ids.size()) / PER_PAGE)
+
+func _tab_button(node: String, text: String, at: Vector2, which: String) -> Button:
+	var button := Button.new()
+	button.name = node
+	button.text = text
+	button.position = at
+	button.size = Vector2(200, 44)
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", Tip.pixel_font())
+	button.add_theme_font_size_override("font_size", 18)
+	button.pressed.connect(func(): set_tab(which))
+	panel.add_child(button)
+	return button
+
+## Solapa activa más alta y clara, la otra baja y oscura; las dos se apoyan sobre el marco.
+func _style_tabs() -> void:
+	for which in tab_buttons:
+		var button: Button = tab_buttons[which]
+		var active: bool = which == tab
+		var skin := StyleBoxFlat.new()
+		skin.bg_color = Color("6a4222") if active else Color("2e180a")
+		skin.border_color = Color("1c0d05")
+		skin.border_width_left = 3
+		skin.border_width_right = 3
+		skin.border_width_top = 3
+		skin.content_margin_top = 6
+		for state in ["normal", "hover", "pressed", "focus"]: button.add_theme_stylebox_override(state, skin)
+		button.add_theme_color_override("font_color", GOLD if active else Color("a58a60"))
+		button.add_theme_color_override("font_hover_color", CREAM)
+		var top := 28.0 if active else 32.0
+		button.position.y = top
+		button.size.y = 76.0 - top
+		button.z_index = 1
+
+func set_tab(which: String) -> void:
+	if which == tab and not ids.is_empty(): return
+	tab = which
+	ids = collect_ids()
+	selected = ""
+	_style_tabs()
+	show_page(0)
 
 func show_page(index: int) -> void:
 	page = clampi(index, 0, page_count() - 1)
@@ -267,3 +326,24 @@ class PlankWall extends Control:
 	func _px(x: int, y: int, w: int, h: int, color: Color) -> void:
 		var rect := Rect2(Vector2(x, y) * PIXEL, Vector2(w, h) * PIXEL).intersection(Rect2(Vector2.ZERO, size))
 		if rect.has_area(): draw_rect(rect, color)
+
+## Marco de madera tallada alrededor de la pared de tablones: borde oscuro, bisel claro, hueco oscuro y un filete dorado
+## pegado al estante, más una sombra interior suave. Todo en bloques de 2 px, como el resto del arte.
+class ShelfFrame extends Control:
+	const RING := 12.0
+	func _ring(inset: float, thickness: float, color: Color) -> void:
+		var outer := Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0)
+		draw_rect(Rect2(outer.position, Vector2(outer.size.x, thickness)), color)
+		draw_rect(Rect2(outer.position + Vector2(0, outer.size.y - thickness), Vector2(outer.size.x, thickness)), color)
+		draw_rect(Rect2(outer.position + Vector2(0, thickness), Vector2(thickness, outer.size.y - thickness * 2.0)), color)
+		draw_rect(Rect2(outer.position + Vector2(outer.size.x - thickness, thickness), Vector2(thickness, outer.size.y - thickness * 2.0)), color)
+	func _draw() -> void:
+		draw_rect(Rect2(0, size.y, size.x, 8), Color(0, 0, 0, 0.4))
+		_ring(0, RING, Color("4a2a12"))
+		_ring(0, 3, Color("1c0d05"))
+		_ring(3, 2, Color("7a4a22"))
+		_ring(7, 3, Color("20110a"))
+		_ring(10, 2, Color("c79a3c"))
+		# Sombra interior sobre el estante.
+		_ring(RING, 6, Color(0, 0, 0, 0.3))
+		_ring(RING, 2, Color(0, 0, 0, 0.35))

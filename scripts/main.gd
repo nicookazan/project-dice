@@ -3,6 +3,7 @@ const Cups = preload("res://scripts/cups.gd")
 const Game = preload("res://scripts/game.gd")
 const Rules = preload("res://scripts/rules.gd")
 const Die = preload("res://scripts/die.gd")
+const OptionsNotebook = preload("res://scripts/options_notebook.gd")
 const Zone = preload("res://scripts/drop_zone.gd")
 const FeltLayout = preload("res://scripts/felt_layout.gd")
 const TableDragOverlay = preload("res://scripts/table_drag_overlay.gd")
@@ -100,6 +101,9 @@ var tutorial_offer_slot := 0
 ## Qué muestra el paño del medio en el menú inicial (D20): "" nada, "modes" elegir modo, "tutorial" la pregunta del
 ## tutorial, "collections" Colecciones. "tutorial" va siempre junto con `pending_tutorial_choice`.
 var menu_panel := ""
+## Los cinco dados del menú inicial (`menu_dice.gd`): quedan iguales mientras se navega el menú y se sortean de nuevo
+## al abrir el juego o cuando empieza o se retoma una partida (al volver al menú después de perder o abandonar).
+var menu_dice: Array = []
 ## Vaso de la próxima jugada de campaña (tema 5) y el marcado en «Elegí un vaso». `cups_debug`: la pantalla se abrió
 ## para la jugada debug (todos los vasos libres y no se recuerda la elección).
 var run_cup := "classic"
@@ -263,6 +267,7 @@ func skin_dialog(window: AcceptDialog) -> void:
 	close.add_theme_font_size_override("font_size", 20)
 
 func present_detail(title: String, text: String, compact := false) -> void:
+	skin_dialog(detail) # Opciones le saca el marco y el título: las demás fichas lo recuperan.
 	# Los paneles de otras fichas quedan ocultos y sin tamaño: si no, la ventana siguiente heredaba su medida.
 	for old in [settings_panel, dice_gallery, profiles_panel]:
 		if is_instance_valid(old):
@@ -697,6 +702,7 @@ func forced_boss_arguments() -> Array:
 
 ## `seeded_run`: jugada con semilla elegida (reintentar la misma al perder): al terminar no suma nada a la partida guardada.
 func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := false, seeded_run := false) -> void:
+	menu_dice = []
 	if is_instance_valid(background): background.thermos_configured = false
 	notebook_group = ""
 	notebook_scroll = 0
@@ -834,6 +840,7 @@ func has_run_save() -> bool:
 	return found.ok and found.active
 
 func continue_run() -> void:
+	menu_dice = []
 	var found: Dictionary = run_store.read_file(run_store.path)
 	var restored = run_store.restore_game(found.data) if found.ok and found.active else null
 	if restored == null:
@@ -1164,88 +1171,15 @@ func show_options() -> void:
 	if is_instance_valid(settings_panel):
 		detail.remove_child(settings_panel)
 		settings_panel.queue_free()
-	settings_panel = Control.new()
-	settings_panel.custom_minimum_size = Vector2(760, 569)
+	settings_panel = OptionsNotebook.build(self)
 	detail.add_child(settings_panel)
-	var mute := CheckButton.new()
-	mute.name = "Mute"
-	mute.text = "Silenciar todo"
-	mute.position = Vector2(390, 0)
-	mute.button_pressed = preferences.muted
-	mute.toggled.connect(func(value): set_preference("muted", value))
-	settings_panel.add_child(mute)
-	label(settings_panel, "AUDIO", Vector2(12, 10), 22)
-	var channels := ["game", "music"]
-	var names := ["Juego", "Música"]
-	for i in range(channels.size()):
-		label(settings_panel, names[i], Vector2(12, 60 + i * 43), 19)
-		var slider := HSlider.new()
-		slider.name = channels[i] + "Volume"
-		slider.position = Vector2(245, 60 + i * 43)
-		slider.size = Vector2(350, 28)
-		slider.min_value = 0
-		slider.max_value = 100
-		slider.step = 1
-		slider.value = preferences[channels[i] + "_volume"] * 100
-		var amount := label(settings_panel, "%d%%" % slider.value, Vector2(620, 61 + i * 43), 19)
-		var key: String = channels[i] + "_volume"
-		slider.value_changed.connect(func(value):
-			amount.text = "%d%%" % value
-			set_preference(key, value / 100.0))
-		settings_panel.add_child(slider)
-	label(settings_panel, "PRESENTACIÓN", Vector2(12, 159), 22)
-	var speed_control := OptionButton.new()
-	speed_control.name = "AnimationSpeed"
-	speed_control.position = Vector2(310, 154)
-	speed_control.size = Vector2(310, 38)
-	for caption in ["Sin animación", "Velocidad normal", "Velocidad rápida"]: speed_control.add_item(caption)
-	speed_control.select(preferences.speed)
-	speed_control.item_selected.connect(func(index): set_preference("speed", index))
-	settings_panel.add_child(speed_control)
-	var keys := ["fullscreen", "reduced_motion", "reduced_flashes", "high_contrast", "drag_groups", "plays_list"]
-	var captions := ["Pantalla completa", "Reducir movimiento", "Reducir destellos", "Mayor contraste en controles", "Armar grupos arrastrando", "Mostrar jugadas posibles"]
-	for i in range(keys.size()):
-		var toggle := CheckButton.new()
-		toggle.name = keys[i]
-		toggle.text = captions[i]
-		toggle.position = Vector2(12, 201 + i * 40)
-		toggle.button_pressed = preferences[keys[i]]
-		var key: String = keys[i]
-		toggle.toggled.connect(func(value): set_preference(key, value))
-		settings_panel.add_child(toggle)
-	var preview := Button.new()
-	preview.text = "Probar sonidos"
-	preview.position = Vector2(440, 224)
-	preview.size = Vector2(230, 45)
-	preview.pressed.connect(func(): audio.preview_throw())
-	settings_panel.add_child(preview)
-	var faces_button := Button.new()
-	faces_button.text = "Ver diseños de dados"
-	faces_button.position = Vector2(440, 279)
-	faces_button.size = Vector2(230, 40)
-	faces_button.pressed.connect(show_dice_gallery)
-	settings_panel.add_child(faces_button)
-	var profiles_button := Button.new()
-	profiles_button.name = "Profiles"
-	profiles_button.text = "Progreso guardado"
-	profiles_button.position = Vector2(440, 329)
-	profiles_button.size = Vector2(230, 40)
-	profiles_button.pressed.connect(show_profiles)
-	settings_panel.add_child(profiles_button)
-	# El tutorial se juega desde acá (D20); solo la primera vez, al estrenar un progreso, se pregunta al elegir Campaña.
-	var tutorial_button := Button.new()
-	tutorial_button.name = "PlayTutorial"
-	tutorial_button.text = "Jugar el tutorial"
-	tutorial_button.position = Vector2(440, 371)
-	tutorial_button.size = Vector2(230, 36)
-	tutorial_button.pressed.connect(func():
-		detail.hide()
-		request_navigation("tutorial"))
-	settings_panel.add_child(tutorial_button)
-	label(settings_panel, "Las señales siempre incluyen texto. Ninguna opción cambia la partida.\n" + detail_text, Vector2(12, 452), 17, cream, 725)
-	var status := label(settings_panel, preference_store.last_error if preference_store.last_error != "" else "Opciones guardadas aparte de la partida.", Vector2(12, 539), 16, gold, 725)
-	status.name = "PreferenceStatus"
-	detail.popup_centered(Vector2i(820, 664))
+	# Hoja de libreta sin marco ni título: el diálogo solo aporta el botón de cerrar (present_detail lo vuelve a vestir).
+	var bare := StyleBoxEmpty.new()
+	detail.add_theme_stylebox_override("embedded_border", bare)
+	detail.add_theme_stylebox_override("embedded_unfocused_border", bare)
+	detail.add_theme_constant_override("title_height", 0)
+	detail.title = ""
+	detail.popup_centered(Vector2i(640, 710))
 
 func show_dice_gallery() -> void:
 	present_detail("Dados · seis caras y gemas brillantes", "Cuerpo marfil, puntos negros o gemas de colores intensos con facetas y reflejos. Esta galería no equipa piezas ni modifica la partida.")
@@ -2375,7 +2309,6 @@ func render_shop() -> void:
 	next_button.add_theme_font_size_override("font_size", 18)
 	var game_menu_button := button(ui, "Menú", Rect2(1025, 126, 380, 36), show_game_menu)
 	game_menu_button.add_theme_font_size_override("font_size", 16)
-	shop_caption(ui, "NIVEL %d · %s · DATOS PROVISIONALES" % [game.level_index + 1, game.environment_id().replace("_", " ").to_upper()], Rect2(30, 94, 400, 22), 11)
 	coin_sale_overlay = preload("res://scripts/coin_sale_zone.gd").new()
 	coin_sale_overlay.name = "CoinSaleOverlay"
 	coin_sale_overlay.position = Vector2(518, 248)

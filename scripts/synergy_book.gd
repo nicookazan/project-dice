@@ -12,6 +12,7 @@ const UNSEEN_TINT := Color(0.55, 0.52, 0.5, 1.0)
 
 func _init() -> void:
 	title_text = "SINERGIAS"
+	has_tabs = false
 	node_name = "SynergyBook"
 
 func collect_ids() -> Array:
@@ -37,7 +38,7 @@ func show_page(_index: int) -> void:
 			var element: String = Synergies.ELEMENTS[c]
 			_cell(Synergies.id_for(material, element), Rect2(LABEL_COLUMN + c * cell_w + 4, HEADER + r * cell_h + 4, cell_w - 8, cell_h - 8))
 	var seen := ids.filter(func(id): return id in synergies_seen).size()
-	page_label.text = "%d / %d sinergias activadas · 12 de mismo dado y 8 entre dados iguales" % [seen, ids.size()]
+	page_label.text = "%d / %d sinergias descubiertas · 12 de mismo dado y 8 entre dados iguales" % [seen, ids.size()]
 	left_arrow.hide()
 	right_arrow.hide()
 	select(selected if selected in ids else ids[0])
@@ -65,12 +66,32 @@ func _cell(id: String, rect: Rect2) -> void:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.1, 0.05, 0.03, 0.55)
-	box.border_color = COLORS[Synergies.element_of(id)] if id in synergies_seen else Color(0.35, 0.28, 0.2)
+	box.border_color = COLORS[Synergies.element_of(id)] if id in synergies_seen else Color("5a3e1c")
+	if id not in synergies_seen: box.bg_color = Color("1c120a")
 	box.set_border_width_all(2)
 	for state in ["normal", "hover", "pressed", "focus"]: button.add_theme_stylebox_override(state, box)
 	button.pressed.connect(func(): select(id))
 	button.mouse_entered.connect(func(): select(id))
 	shelf_layer.add_child(button)
+	# Sin descubrir (boceto B, 01/12/2026): carta tapada con candado. No se ve el dado ni el nombre.
+	if id not in synergies_seen:
+		var lock := Padlock.new()
+		lock.name = "Padlock"
+		lock.position = Vector2((rect.size.x - 34) / 2.0, (rect.size.y - 40) / 2.0 - 10)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(lock)
+		var hidden_title := Label.new()
+		hidden_title.name = "LockedTitle"
+		hidden_title.text = "Bloqueada"
+		hidden_title.position = Vector2(0, rect.size.y - 30)
+		hidden_title.size = Vector2(rect.size.x, 24)
+		hidden_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hidden_title.add_theme_font_override("font", Tip.pixel_font())
+		hidden_title.add_theme_font_size_override("font_size", 14)
+		hidden_title.add_theme_color_override("font_color", Color("8a6a44"))
+		hidden_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(hidden_title)
+		return
 	var die := Die.new()
 	die.value = 5
 	die.body_material = Synergies.material_of(id)
@@ -82,7 +103,6 @@ func _cell(id: String, rect: Rect2) -> void:
 	die.scale = Vector2(0.75, 0.75)
 	die.position = Vector2((rect.size.x - 62 * 0.75) / 2.0, 4)
 	die.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
-	if id not in synergies_seen: die.modulate = UNSEEN_TINT
 	button.add_child(die)
 	var title := Label.new()
 	title.text = Synergies.name_of(id)
@@ -91,16 +111,39 @@ func _cell(id: String, rect: Rect2) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", Tip.pixel_font())
 	title.add_theme_font_size_override("font_size", 14)
-	title.add_theme_color_override("font_color", CREAM if id in synergies_seen else DIM)
+	title.add_theme_color_override("font_color", CREAM)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(title)
 
 func select(id: String) -> void:
 	selected = id
+	var parts := "%s + %s" % [Synergies.MATERIAL_NAMES[Synergies.material_of(id)], Synergies.ELEMENT_NAMES[Synergies.element_of(id)]]
+	if id not in synergies_seen:
+		name_label.text = "Bloqueada"
+		meta_label.text = "%s · Sin descubrir" % parts
+		description_label.text = "Se descubre la primera vez que se activa en una mano."
+		_highlight(id)
+		return
 	name_label.text = Synergies.name_of(id)
 	var kind := "Mismo dado" if Synergies.kind_of(id) == "same" else "Entre dos dados iguales del grupo"
-	var parts := "%s + %s" % [Synergies.MATERIAL_NAMES[Synergies.material_of(id)], Synergies.ELEMENT_NAMES[Synergies.element_of(id)]]
-	meta_label.text = "%s · %s · %s" % [kind, parts, "Activada" if id in synergies_seen else "Todavía no la activaste"]
+	meta_label.text = "%s · %s · Descubierta" % [kind, parts]
 	description_label.text = Synergies.text_of(id)
+	_highlight(id)
+
+func _highlight(id: String) -> void:
 	for child in shelf_layer.get_children():
 		if child is Button: child.modulate = Color.WHITE if child.name == "Synergy_" + id else Color(0.86, 0.84, 0.82)
+
+## Candado de la carta tapada: arco y cuerpo en bloques de 2 px, en cuero viejo.
+class Padlock extends Control:
+	func _init() -> void:
+		size = Vector2(34, 40)
+	func _draw() -> void:
+		var metal := Color("8a6a44")
+		draw_rect(Rect2(4, 0, 26, 6), metal)
+		draw_rect(Rect2(4, 0, 6, 22), metal)
+		draw_rect(Rect2(24, 0, 6, 22), metal)
+		draw_rect(Rect2(0, 17, 34, 23), metal)
+		draw_rect(Rect2(0, 17, 34, 3), Color("a8864f"))
+		draw_rect(Rect2(0, 37, 34, 3), Color("5a4222"))
+		draw_rect(Rect2(14, 25, 6, 9), Color("1c120a"))

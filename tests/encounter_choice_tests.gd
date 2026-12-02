@@ -232,12 +232,30 @@ static func _menu(scene, check: Callable) -> void:
 	var inside := true
 	for node_name in names:
 		var item = menu.find_child(node_name, true, false)
-		inside = inside and item != null and StartMenu.PANO1.encloses(Rect2(item.position, item.size))
-	check.call(inside and UI.find_button(scene.ui, "Salir") != null and UI.find_button(scene.ui, "Colecciones") != null, "Menú: Nueva partida, Colecciones, Opciones y Salir sobre el paño izquierdo")
+		inside = inside and item != null and item.get_parent().name == "MenuNotebook" and Rect2(Vector2.ZERO, item.get_parent().size).encloses(Rect2(item.position, item.size * item.scale))
+	check.call(inside and UI.find_button(scene.ui, "Salir") != null and UI.find_button(scene.ui, "Colecciones") != null, "Menú: Nueva partida, Colecciones, Opciones y Salir escritos en la libreta")
+	var dice: Array = menu.find_child("MenuDice", true, false).holders
+	check.call(dice.size() == 5 and dice.all(func(die): return Rect2(365, 335, 740, 320).encloses(Rect2(die.position, die.size)) and die.tip_text != ""), "Menú: cinco dados con poderes sobre el paño, cada uno con la ficha de su sinergia")
+	var lifted_die = dice[0]
+	var rest: Vector2 = lifted_die.position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(40, 40)
+	lifted_die._gui_input(press)
+	var drag := InputEventMouseMotion.new()
+	drag.position = Vector2(100, 70)
+	lifted_die._gui_input(drag)
+	var up: bool = lifted_die.lifted and lifted_die.position == rest + Vector2(60, 30)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	lifted_die._gui_input(release)
+	check.call(up and not lifted_die.lifted and lifted_die.position == rest + Vector2(60, 30), "Menú: un dado se levanta, se arrastra por el paño y se apoya donde se suelta")
 	check.call(scene.background.menu_mode and scene.ui.find_child("MenuHand", true, false) == null and scene.ui.find_child("BarProp_flag", true, false) == null and scene.ui.find_child("MenuMate", true, false) != null and scene.ui.find_child("MenuMateCup", true, false) != null, "Menú: sin mano ni bandera/sifones; el mate responde")
 	check.call(scene.background.copa_hits.all(func(hit): return not hit.visible), "Menú: las estrellas de la copa no responden")
 	UI.find_button(scene.ui, "Colecciones").pressed.emit()
-	check.call(scene.menu_panel == "collections" and scene.ui.find_child("CollectionCoins", true, false) != null and scene.ui.find_child("CollectionStickers", true, false) != null, "Colecciones: secciones en el paño del medio")
+	check.call(scene.menu_panel == "collections" and scene.ui.find_child("CollectionCoins", true, false) != null and scene.ui.find_child("CollectionStickers", true, false) != null, "Colecciones: secciones escritas en la libreta")
 	var snapshot: Dictionary = scene.game.snapshot()
 	scene.ui.find_child("CollectionStickers", true, false).pressed.emit()
 	var book = scene.ui.find_child("StickerBook", true, false)
@@ -248,11 +266,17 @@ static func _menu(scene, check: Callable) -> void:
 	var pages: int = shelf.page_count() if shelf != null else 0
 	check.call(shelf != null and shelf.find_child("PlankWall", true, false) != null, "Colecciones: detrás de los estantes hay una pared de tablones")
 	var seen: Array = []
-	for page in range(pages):
-		shelf.show_page(page)
-		for child in shelf.shelf_layer.get_children():
-			if child is Button: seen.append(String(child.name).trim_prefix("Coin_"))
-	check.call(shelf != null and pages == ceili(Coins.DATA.size() / 18.0) and seen.size() == Coins.DATA.size() and seen.all(func(id): return Coins.DATA.has(id)), "Colecciones: los estantes muestran todas las monedas, de a páginas")
+	var tab_pages := 0
+	check.call(shelf != null and shelf.tab_buttons.size() == 2 and shelf.find_child("ShelfFrame", true, false) != null and shelf.find_child("Tab_medals", true, false) != null, "Colecciones: Medallas y monedas tienen dos solapas y un marco alrededor del estante")
+	for which in ["medals", "coins"]:
+		shelf.set_tab(which)
+		pages = shelf.page_count()
+		tab_pages += pages
+		for page in range(pages):
+			shelf.show_page(page)
+			for child in shelf.shelf_layer.get_children():
+				if child is Button: seen.append(String(child.name).trim_prefix("Coin_"))
+	check.call(shelf != null and seen.size() == Coins.DATA.size() and seen.all(func(id): return Coins.DATA.has(id)) and tab_pages >= 2, "Colecciones: las dos solapas muestran todas las medallas y monedas, de a páginas")
 	shelf.show_page(0)
 	check.call(shelf.left_arrow.disabled and not shelf.right_arrow.disabled, "Colecciones: en la primera página solo anda la flecha derecha")
 	shelf.right_arrow.pressed.emit()
@@ -267,18 +291,21 @@ static func _menu(scene, check: Callable) -> void:
 	scene.ui.find_child("PanelBack", true, false).pressed.emit()
 	check.call(scene.menu_panel == "", "Colecciones: Volver cierra el paño")
 	UI.find_button(scene.ui, "Nueva partida").pressed.emit()
-	check.call(scene.menu_panel == "modes" and UI.find_button(scene.ui, "Campaña") != null and UI.find_button(scene.ui, "Vasos") != null and scene.ui.find_child("ModeSoon_0", true, false).disabled and scene.ui.find_child("ModeSoon_1", true, false) == null, "Menú: Nueva partida elige el modo (Campaña, Vasos y uno en gris)")
-	# Los botones del paño del medio van centrados entre sus bordes dorados (el derecho sigue la perspectiva).
-	var centered := true
-	for node_name in ["PanelTitle", "ModeCampaign", "ModeCups", "ModeSoon_0", "PanelBack"]:
+	check.call(scene.menu_panel == "modes" and UI.find_button(scene.ui, "Normal") != null and UI.find_button(scene.ui, "Tutorial") != null and UI.find_button(scene.ui, "Vasos") == null, "Menú: Nueva partida elige el modo (Normal y, abajo, Tutorial)")
+	UI.find_button(scene.ui, "Normal").pressed.emit()
+	check.call(scene.ui.find_child("CupPicker", true, false) != null, "Menú: Normal abre el recuadro de vasos")
+	scene.open_menu_panel("modes")
+	# La elección de modo se escribe en la misma libreta de la mesa, cada opción en su renglón.
+	var sheet: Control = scene.ui.find_child("MenuNotebook", true, false)
+	var in_notebook := sheet != null and sheet.size == Vector2(324, 652) and sheet.position == Vector2(18, 18)
+	for node_name in ["ModeNormal", "ModeTutorial", "PanelBack"]:
 		var node: Control = scene.ui.find_child(node_name, true, false)
-		# Eje: centro del recuadro a media altura (borde izquierdo x 712, derecho x 1055 a la altura y 485).
-		if absf(node.get_global_rect().get_center().x - (712.0 + 1040.0 + 85.0 * 0.18) / 2.0) > 1.5: centered = false
-	check.call(centered, "Menú: los botones del paño del medio quedan centrados en el recuadro, en una sola columna")
+		in_notebook = in_notebook and node != null and sheet.is_ancestor_of(node) and Rect2(Vector2.ZERO, sheet.size).encloses(Rect2(node.position, node.size * node.scale))
+	check.call(in_notebook, "Menú: los modos (Normal, Tutorial y Volver) aparecen en la libreta, la misma de la mesa y en su mismo lugar")
 	scene.open_menu_panel("tutorial")
 	scene.ui.find_child("TutorialBack", true, false).pressed.emit()
 	check.call(scene.menu_panel == "modes" and not scene.pending_tutorial_choice, "Menú: Volver de la pregunta vuelve a los modos")
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.session_started and scene.game.phase == "level_intro" and not scene.game.tutorial and not scene.pending_tutorial_choice, "Menú: Campaña arranca la partida directo (sin progreso a estrenar)")
 	scene.game.return_to_menu()
 	scene.session_started = false
