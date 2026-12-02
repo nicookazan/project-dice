@@ -26,6 +26,9 @@ static func run(scene, check: Callable) -> void:
 	backdrop.light_copa_star(1)
 	check.call(done[0] == 1, "Copa stars: the third star fires the celebration exactly once")
 	backdrop.copa_stars_complete.disconnect(counter)
+	# Al salir de la tienda (rival nuevo) las estrellas se apagan para repetir el juego.
+	backdrop.reset_copa_stars()
+	check.call(backdrop.copa_lit == [false, false, false], "Copa stars: they turn off again after leaving the shop")
 	for i in 3: backdrop.copa_lit[i] = false
 	scene.preferences.reduced_motion = previous
 	# El clic sobre la estrella llega a la zona clicable (36 px alrededor de la estrella, en pantalla de 1440×900).

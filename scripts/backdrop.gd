@@ -154,6 +154,8 @@ func configure(profile: Dictionary, preferences: Dictionary) -> void:
 	_configure_window_fx(profile)
 	# Las animaciones solo existen sobre la mesa y con movimiento: cualquier otro cambio las corta.
 	if shop_mode != last_shop_mode or not motion: props.stop_all()
+	# Al salir de la tienda (rival nuevo) las estrellas de la copa se apagan para poder repetir el juego.
+	if last_shop_mode and not shop_mode: reset_copa_stars()
 	last_shop_mode = shop_mode
 	for hit in copa_hits: hit.visible = not shop_mode and not quiet and finale_stage != "matrix"
 	queue_redraw()
@@ -232,6 +234,10 @@ func light_copa_star(index: int) -> void:
 	copa_lit[index] = true
 	queue_redraw()
 	if copa_lit.all(func(on: bool): return on): copa_stars_complete.emit()
+
+func reset_copa_stars() -> void:
+	for i in copa_lit.size(): copa_lit[i] = false
+	queue_redraw()
 
 func _draw_copa_stars() -> void:
 	var frame := int(elapsed / COPA_STAR_BLINK_SECONDS) % 2 if motion else 0

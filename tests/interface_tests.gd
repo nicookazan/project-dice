@@ -202,7 +202,8 @@ static func run(scene, check: Callable) -> Dictionary:
 	check.call(separated, "UI: five simultaneous commercial zones never overlap")
 	for section in ["coins", "single_use", "components", "stickers"]:
 		var refresh = scene.ui.get_node("Shop_" + section + "/Refresh")
-		check.call(refresh.text.is_empty() and "$1" in refresh.tooltip_text and refresh.position.y < 0, "UI: each section has a retry icon beside its header with price on hover " + section)
+		var zone_size: Vector2 = scene.ui.get_node("Shop_" + section).size
+		check.call(refresh.text.is_empty() and "$1" in refresh.tooltip_text and refresh.position.x > zone_size.x - 60 and refresh.size.x >= 30.0 and refresh.size.y > 150.0 and refresh.hit_polygon.size() == 4, "UI: each section has a retry icon in its right-hand gold strip with price on hover " + section)
 	before = scene.game.snapshot()
 	scene.render()
 	check.call(scene.game.snapshot() == before, "UI: rendering full five-zone shop never regenerates offers")
