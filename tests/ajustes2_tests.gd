@@ -50,6 +50,13 @@ static func run(scene, check: Callable) -> void:
 		var tex: Texture2D = StickerTip.ring_texture(id)
 		rings_ok = rings_ok and tex != null and tex.get_size() == Vector2(144, 350) and not tex.get_image().is_invisible()
 	check.call(rings_ok, "Sticker ring: every sticker has its own gold outline in thermos space")
+	# El aro sigue la forma nueva de cada sticker (no el círculo viejo): todo píxel del sticker dibujado en el termo
+	# queda adentro del aro, pegado a él (a 1 o 2 px), y el aro nunca lo pisa.
+	var hugs := true
+	for id in ["pair_loose", "trio", "straight", "full", "poker", "generala"]:
+		for level in [1, 10]:
+			hugs = hugs and _ring_hugs(id, level)
+	check.call(hugs, "Sticker ring: the outline hugs each sticker's current silhouette and tilt (both styles)")
 	scene.game = Game.new(521)
 	scene.game.cup.stickers = {"trio": 2, "full": 1}
 	scene.render()
@@ -154,6 +161,41 @@ static func run(scene, check: Callable) -> void:
 	scene.game = Game.new(521)
 	scene.preferences.speed = 0
 	scene.render()
+
+## La silueta del sticker en el termo (como la pinta draw_on_thermos) contra su aro: el aro no la pisa, cada píxel
+## del aro está a 1 o 2 px de ella y todo borde de la silueta tiene aro al lado.
+static func _ring_hugs(id: String, level: int) -> bool:
+	var Art = preload("res://scripts/sticker_art.gd")
+	var ring: Image = Art.thermos_ring(id, level)
+	var sheet: Image = Art.THERMOS_SHEET.get_image()
+	if sheet.is_compressed(): sheet.decompress()
+	var spot: Array = Art.THERMOS_SPOTS[id]
+	var cell: int = Art.THERMOS_CELL
+	var top := int(Art._snap(spot[0].y - cell))
+	var left0: float = spot[0].x - cell
+	var solid: Dictionary = {}
+	for column in cell:
+		var x0 := int(Art._snap(Art.surface_point(Vector2(left0 + column * 2.0, 0), 86.0, 46.0).x))
+		var x1 := int(Art._snap(Art.surface_point(Vector2(left0 + column * 2.0 + 2.0, 0), 86.0, 46.0).x))
+		for row in cell:
+			if sheet.get_pixel(Art.IDS.find(id) * cell + column, Art.style_for_level(level) * cell + row).a <= 0.0: continue
+			for y in range(top + row * 2, top + row * 2 + 2):
+				for x in range(x0, x1): solid[Vector2i(x, y)] = true
+	if solid.is_empty(): return false
+	for y in ring.get_height():
+		for x in ring.get_width():
+			if ring.get_pixel(x, y).a <= 0.0: continue
+			if solid.has(Vector2i(x, y)): return false
+			var near := false
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					if absi(dx) + absi(dy) <= 2 and solid.has(Vector2i(x + dx, y + dy)): near = true
+			if not near: return false
+	for p in solid:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = p + d
+			if not solid.has(q) and ring.get_pixel(q.x, q.y).a <= 0.0: return false
+	return true
 
 static func _square_image() -> Image:
 	var image := Image.create(14, 14, false, Image.FORMAT_RGBA8)

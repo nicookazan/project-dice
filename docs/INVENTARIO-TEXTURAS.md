@@ -28,7 +28,7 @@ Marcas: **Final** (aprobado por el autor, no se toca), **Placeholder** (provisor
 | Archivo(s) | Uso | Propuesta |
 | --- | --- | --- |
 | `pixel-v3/vaso-v3.png`, `vaso-frente-v3.png`, `vaso-brillo-v3.png`, `termo-v3.png`, `termo-mesa-v3.png`, `mate-v3.png` | Vaso, termo, mate | Final, a confirmar |
-| `pixel-v3/stickers-v3.png`, `stickers-termo-v3.png`, `aro-*-v3.png` (incluye seis `aro-sticker-*`, que se cargan por patrón en `sticker_tip.gd`), `bandera*-v3.png` | Stickers y aros de interfaz | Final, a confirmar |
+| `pixel-v3/stickers-v3.png`, `stickers-termo-v3.png`, `aro-*-v3.png` (los aros de los stickers ya no son archivos: los arma `StickerArt.thermos_ring`), `bandera*-v3.png` | Stickers y aros de interfaz | Final, a confirmar |
 | `pixel-v3/ui/*` (8 PNG), `tienda-iconos-v3.png`, `mano-v3.png` | Botones, paneles, íconos, mano de Dios | Final, a confirmar |
 
 ## Manos de jefes y poses
