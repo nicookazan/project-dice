@@ -506,6 +506,22 @@ func _initialize() -> void:
 	confirm_button.pressed.emit()
 	confirm_button.pressed.emit()
 	check(scene.game.cash == 95 and scene.game.dice[1].shell == "sapphire" and scene.game.dice[1].material == "steel" and scene.game.dice[1].element == "fire", "UI double confirmation applies only one replacement and one charge")
+	# «Ver sinergias»: aparece con material/elemento nuevo sobre un dado que ya tiene la otra familia y abre Colecciones en ese par.
+	scene.game = PurchaseTests.fixture("material", {"id": "copper"})
+	scene.game.dice[1].material = "steel"
+	scene.game.dice[1].element = "fire"
+	scene.shop_section = "components"
+	scene.render()
+	find_button(scene, "$5").pressed.emit()
+	check(find_button(scene, "Ver sinergias") != null, "UI «Ver sinergias» está siempre arriba, aun sin dado elegido")
+	scene.ui.get_node("PurchaseTarget/Die_1").pressed.emit()
+	var combo_button = scene.ui.get_node_or_null("PurchaseTarget/ViewSynergies")
+	check(combo_button != null, "UI «Ver sinergias» sigue con el dado elegido")
+	if combo_button != null:
+		combo_button.pressed.emit()
+		var book = scene.ui.find_child("SynergyBook", false, false)
+		check(book != null and book.selected == "solder" and scene.game.phase == "purchase_target", "UI ver sinergias abre Colecciones en Soldadura sin tocar la compra")
+		if book != null: book.close_shelf()
 	scene.game = PurchaseTests.fixture("face", {"number": 4}, 4)
 	scene.shop_section = "numbers"
 	scene.purchase_error = ""

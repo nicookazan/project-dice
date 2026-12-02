@@ -42,6 +42,11 @@ static func _test_profile_store(folder: String, check: Callable) -> void:
 	check.call(after.plays == before.plays and after.wins == before.wins and after.achievements == ["tutorial_completed"] and after.unlocked_coins == ["vendor_gift"], "Partidas: el tutorial da el logro y desbloquea la moneda sin sumar jugadas ni victorias")
 	store.record_run(1, {"tutorial": true})
 	check.call(store.read(1).data.achievements == ["tutorial_completed"], "Partidas: repetir el tutorial no duplica el logro")
+	var repeated: Dictionary = store.record_run(1, {"tutorial": true, "won": true})
+	check.call(repeated.ok and repeated.added.is_empty(), "Partidas: repetir el tutorial ganado no vuelve a anunciar el logro")
+	var fresh_store := ProfileStore.new(folder + "/perfil-perdido")
+	fresh_store.create(1)
+	check.call(fresh_store.record_run(1, {"tutorial": true, "won": false}).ok and fresh_store.read(1).data.achievements.is_empty() and fresh_store.read(1).data.unlocked_coins.is_empty(), "Partidas: perder el tutorial no da el logro ni la moneda")
 	check.call(store.read(1).data.unseen.is_empty(), "Partidas: el logro del tutorial no se repite en el aviso del menú (ya tiene su ventana)")
 	# Ranuras independientes.
 	store.create(2)
@@ -170,9 +175,9 @@ static func _test_tutorial_game(check: Callable) -> void:
 	var expected: int = game.preview().total
 	check.call(game.score_hand() and game.last_score.total == expected and game.points == expected, "Tutorial: la previsión coincide con la anotación de la mano 1")
 	check.call(game.phase == "hand_result" and game.points < 40 and game.next_hand(), "Tutorial: con la mano 1 todavía falta para el objetivo y se juega la segunda")
-	check.call(game.roll() and game.dice.map(func(d): return d.value) == [6, 6, 3, 3, 2], "Tutorial: la mano 2 empieza con 6 6 3 3 2")
-	game.move_die(4, "cup")
-	check.call(game.roll() and game.dice.map(func(d): return d.value) == [6, 6, 3, 3, 3], "Tutorial: tirar el último dado da el 3 del full")
+	check.call(game.roll() and game.dice.map(func(d): return d.value) == [6, 6, 6, 3, 2], "Tutorial: la mano 2 empieza con 6 6 6 3 2 (otro trío, que ya no se puede anotar)")
+	for id in [3, 4]: game.move_die(id, "cup")
+	check.call(game.roll() and game.dice.map(func(d): return d.value) == [6, 6, 6, 3, 3], "Tutorial: tirar los dos últimos da los 3 del full")
 	check.call(_group_all(game, [0, 1, 2, 3, 4]) and game.groups[0].category == "Full", "Tutorial: se arma el full")
 	expected = game.preview().total
 	var before_points: int = game.points
@@ -382,12 +387,32 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	check.call(overlay != null and overlay.open and overlay.continue_button != null and overlay.mouse_filter == Control.MOUSE_FILTER_STOP, "Tutorial: los carteles de la tienda tapan la pantalla hasta apretar Continuar")
 	overlay.continue_button.pressed.emit()
 	overlay = _find(scene.ui, "TutorialOverlay")
-	check.call(not overlay.open and overlay.help_button != null and overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Tutorial: con un solo Continuar se cierran todos y queda el botón «?»")
-	overlay.help_button.pressed.emit()
-	check.call(_find(scene.ui, "TutorialOverlay").open, "Tutorial: «?» vuelve a mostrar los carteles")
-	scene.tutorial_seen.append("shop")
+	check.call(scene.tutorial_step().id == "shop_buy_material" and overlay.open and overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE and not overlay.find_children("Shield", "", true, false).is_empty(), "Tutorial: con un solo Continuar sigue la compra guiada y solo se puede tocar lo señalado")
+	# Compra guiada: Hierro y Fuego sobre el Dado 1 arman la sinergia Forja.
+	var offers: Array = scene.game.shop_state.components.slots
+	check.call(offers.map(func(o): return o.effect.id) == ["steel", "fire"], "Tutorial: componentes trae Hierro y Fuego")
+	scene.game.begin_purchase("components", offers[0].offer_id)
 	scene.render()
+	check.call(scene.tutorial_step().id == "buy_die", "Tutorial: la compra pide elegir el Dado 1")
+	scene.game.set_purchase_target({"die_id": 0})
+	scene.render()
+	check.call(scene.tutorial_step().id == "buy_confirm_material" and scene.game.confirm_purchase().ok, "Tutorial: se confirma el Hierro")
+	scene.render()
+	check.call(scene.tutorial_step().id == "shop_buy_element", "Tutorial: después del material pide el elemento")
+	scene.game.begin_purchase("components", offers[1].offer_id)
+	scene.game.set_purchase_target({"die_id": 0})
+	scene.render()
+	check.call(scene.tutorial_step().id == "buy_confirm_element" and UI.text_in(scene.ui, "Forja") and _find(scene.ui, "ViewSynergies") != null, "Tutorial: con el Fuego el cartel explica la sinergia Forja y apunta a «Ver sinergias»")
+	check.call(scene.game.confirm_purchase().ok, "Tutorial: se confirma el Fuego")
+	scene.render()
+	check.call(scene.tutorial_step().id == "shop_done", "Tutorial: terminada la compra pide volver a la mesa")
+	# Perder el tutorial no desbloquea ni suma nada.
 	scene.game.phase = "lost"
+	scene.render()
+	check.call(_find(scene.ui, "TutorialEnd") != null and UI.text_in(scene.ui, "TUTORIAL TERMINADO") and not UI.text_in(scene.ui, "Desbloqueaste") and scene.profile_store.read(1).data == after_loss, "Tutorial: perderlo no desbloquea ni suma nada")
+	# Ganarlo por primera vez anuncia el logro y la moneda.
+	scene.run_recorded = false
+	scene.game.phase = "won"
 	scene.render()
 	var final_stats: Dictionary = scene.profile_store.read(1).data
 	check.call(_find(scene.ui, "TutorialEnd") != null and UI.text_in(scene.ui, "TUTORIAL COMPLETADO") and UI.text_in(scene.ui, "El regalo del vendedor"), "Tutorial: la pantalla de cierre anuncia el logro y la moneda")
@@ -491,8 +516,17 @@ static func _play_tutorial_first_encounter(scene, check: Callable) -> void:
 	_dismiss(scene)
 	Flow.click(scene, "TIRAR (3)")
 	_dismiss(scene)
-	check.call(scene.game.dice.map(func(d): return d.value) == [6, 6, 3, 3, 2] and scene.tutorial_step().id == "h2_select_throw", "Tutorial: la segunda mano arranca con 6 6 3 3 2 y pide tirar el último dado")
+	check.call(scene.game.dice.map(func(d): return d.value) == [6, 6, 6, 3, 2] and scene.tutorial_step().id == "h2_repeat", "Tutorial: la segunda mano arranca con 6 6 6 3 2 y pide probar armar el trío")
 	scene.toggle_die(4)
+	check.call(scene.selected.is_empty(), "Tutorial: solo se tocan los dados que marca el cartel")
+	for id in [0, 1, 2]: scene.toggle_die(id)
+	var repeated: Button = UI.find_button(scene.ui, "Trío ya usado")
+	check.call(scene.tutorial_step().id == "h2_repeat_blocked" and repeated != null and repeated.disabled, "Tutorial: el trío repetido no se puede anotar y el botón lo dice")
+	_dismiss(scene)
+	scene.clear_picks()
+	scene.render()
+	check.call(scene.tutorial_step().id == "h2_select_throw", "Tutorial: después del aviso pide tirar los dos dados sueltos")
+	for id in [3, 4]: scene.toggle_die(id)
 	Flow.click(scene, "Al vaso →")
 	_dismiss(scene)
 	Flow.click(scene, "TIRAR (2)")

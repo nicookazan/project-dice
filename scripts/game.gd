@@ -1191,6 +1191,11 @@ func _generated_shop() -> Dictionary:
 		staged_rng = generated.rng_state
 		serial = generated.sequence
 		seen = generated.once_seen
+	# Tutorial: componentes siempre trae Hierro y Fuego, para armar y explicar la sinergia Forja con el Dado 1.
+	if tutorial:
+		state.components.slots = [
+			{"kind": "material", "price": 3, "effect": {"id": "steel"}, "offer_id": "tutorial_steel"},
+			{"kind": "element", "price": 3, "effect": {"id": "fire"}, "offer_id": "tutorial_fire"}]
 	# Vasos con mejoras de arranque: componentes cerrada. Se sortea igual (las demás secciones salen como con el de
 	# cuero) y se vacían sus lugares.
 	# Tema 7 (7.10, 7.14): con esos vasos, la tienda después del jefe abre componentes, pero solo con elementos.
@@ -1482,17 +1487,32 @@ func choose_reward(index: int) -> bool:
 
 func set_reward_target(target: Dictionary) -> bool:
 	if not _reward_open() or pending_reward.offer.is_empty(): return false
+	# El número lo elige quien juega (mejora global: a qué número; cambio de cara: qué número queda); sin elegir vale el sorteado.
+	if target.has("number") and (not target.number is int or target.number < 1 or target.number > 6): return false
+	if pending_reward.offer.get("kind") == "global":
+		if not target.has("number"): return false
+		pending_reward.target = {"number": target.number}
+		return true
 	var id = target.get("die_id")
 	if not id is int or id < 0 or id >= dice.size(): return false
 	if target.has("face_index") and (not target.face_index is int or target.face_index < 0 or target.face_index >= 6): return false
 	pending_reward.target = target.duplicate(true)
 	return true
 
+## La oferta elegida con el número que eligió quien juega (la mejora global y el cambio de cara); la sorteada, si no eligió.
+func reward_offer() -> Dictionary:
+	var offer: Dictionary = pending_reward.offer
+	var number = pending_reward.target.get("number")
+	if number is int and offer.get("kind") in ["global", "face"] and offer.effect.number != number:
+		offer = offer.duplicate(true)
+		offer.effect.number = number
+	return offer
+
 ## Lo que haría tomar la recompensa con el dado (y la cara) elegidos; gratis.
 func reward_preview() -> Dictionary:
 	if not _reward_open(): return Purchases.error("invalid_context", "No hay una recompensa pendiente.")
 	if pending_reward.offer.is_empty(): return Purchases.error("invalid_target", "Elegí una de las dos recompensas.")
-	return Purchases.prepare(pending_reward.section, pending_reward.offer, pending_reward.target, dice, global_points, cup.stickers, sticker_catalog, coin_inventory, coin_instance_sequence, cash, debug_mode, credit_limit(), 0)
+	return Purchases.prepare(pending_reward.section, reward_offer(), pending_reward.target, dice, global_points, cup.stickers, sticker_catalog, coin_inventory, coin_instance_sequence, cash, debug_mode, credit_limit(), 0)
 
 func take_reward() -> Dictionary:
 	var plan := reward_preview()

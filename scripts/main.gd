@@ -93,6 +93,8 @@ var run_recorded := false
 var session_started := false
 ## Tutorial: pasos cuyos carteles ya se cerraron en esta jugada (solo de pantalla).
 var tutorial_seen: Array = []
+## El tutorial recién terminado dio el logro por primera vez (perderlo o repetirlo no anuncia nada).
+var tutorial_unlocked := false
 var tutorial_current: Dictionary = {}
 var pending_tutorial_choice := false
 ## Ranura del progreso recién creado que todavía no vio la pregunta del tutorial (D20: solo se pregunta la primera vez);
@@ -301,6 +303,8 @@ func toggle_die(index: int) -> void:
 		act(func(): game.use_consumable(slot, index))
 		return
 	if not tutorial_allows("select"): return
+	# En el tutorial solo se tocan los dados que marca el cartel.
+	if game.tutorial and tutorial_step().has("highlight") and index not in tutorial_step().highlight: return
 	if game.phase != "play" or detail.visible or die_panel_open() or game.rolls_made == 0 or game.is_grouped(index) or game.dice[index].zone == "cup": return
 	var list := marks()
 	if index in list: list.erase(index)
@@ -335,7 +339,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		show_help()
 	elif event.keycode == KEY_M and game.phase != "menu":
 		show_route()
-	elif game.phase == "purchase_target" and event.keycode == KEY_ESCAPE:
+	elif game.phase == "purchase_target" and event.keycode == KEY_ESCAPE and not game.tutorial:
 		act(game.cancel_purchase)
 	elif game.phase == "play":
 		if event.keycode >= KEY_1 and event.keycode <= KEY_5: toggle_die(int(event.keycode - KEY_1))
@@ -714,6 +718,7 @@ func start_new_run(seed_value: int = -1, debug_run := false, tutorial_run := fal
 	pending_tutorial_choice = false
 	menu_panel = ""
 	tutorial_seen.clear()
+	tutorial_unlocked = false
 	game.forced_boss_ids = forced_boss_arguments()
 	if tutorial_run: game.begin_tutorial(seed_value)
 	elif campaign_mode: game.begin_campaign(seed_value, [], cup_for_run(debug_run))
@@ -812,9 +817,14 @@ func record_finished_run() -> void:
 	if not profiles_enabled or profile_slot == 0: return
 	# Después de La Semilla la jugada ya contó como victoria: perder no suma otra jugada (los récords van con los hechos).
 	if game.endless: return
+	# Perder el tutorial no toca nada de la partida guardada: ni estadísticas ni logros.
+	if game.tutorial and game.phase != "won":
+		tutorial_unlocked = false
+		return
 	var level: int = game.level_index + 1 if not game.campaign.is_empty() else 1
 	var result: Dictionary = profile_store.record_run(profile_slot, {"won": game.phase == "won", "level": level, "tutorial": game.tutorial, "debug": game.debug_mode})
 	profile_message = "" if result.ok else result.message
+	tutorial_unlocked = result.ok and game.tutorial and not result.get("added", []).is_empty()
 	if result.ok and game.tutorial: game.unlocked_coins = unlocked_coins_of_profile()
 
 ## «Continuar partida»: al estar en la tienda se guarda la jugada (último estado estable de esa tienda, con lo comprado hasta el momento).
@@ -1575,7 +1585,10 @@ func tutorial_context() -> Dictionary:
 		if die.zone == "cup": cup.append(die.id)
 	return {"phase": game.phase, "rival": game.rival, "hand": game.hand, "rolls_made": game.rolls_made, "grouped": game.groups.size(),
 		"cup": cup, "selected": picked().duplicate(), "points": game.points, "target": game.target() if not game.level_encounters.is_empty() else 0,
-		"shop_visited": not game.shop_state.is_empty()}
+		"shop_visited": not game.shop_state.is_empty(), "seen": tutorial_seen,
+		"d0_material": game.dice[0].material, "d0_element": game.dice[0].element,
+		"purchase_kind": game.pending_purchase.get("offer", {}).get("kind", "") if game.phase == "purchase_target" else "",
+		"purchase_die": game.pending_purchase.get("target", {}).get("die_id", -1) if game.phase == "purchase_target" else -1}
 
 ## Paso del tutorial según el estado; {} fuera del tutorial.
 func tutorial_step() -> Dictionary:
@@ -1597,7 +1610,7 @@ func render_tutorial_layer() -> void:
 	var overlay := TutorialOverlay.new()
 	var blocking: bool = tutorial_current.get("blocking", false)
 	# Los pasos de acción no tapan nada ni piden «Continuar»: el cartel dice qué tocar y se toca.
-	overlay.setup(tutorial_current.notes, not blocking or tutorial_current.id not in tutorial_seen, gold, cream, blocking)
+	overlay.setup(tutorial_current.notes, not blocking or tutorial_current.id not in tutorial_seen, gold, cream, blocking, TutorialScript.click_rects(tutorial_current))
 	for zone in tutorial_current.get("glow_zones", []):
 		if zone == "play_first":
 			if is_instance_valid(plays_panel) and not plays_panel.rows.is_empty(): overlay.add_follow_glow(plays_panel.rows[0], func(): return not throwing)
@@ -1607,6 +1620,7 @@ func render_tutorial_layer() -> void:
 		if is_instance_valid(die): overlay.add_follow_glow(die, func(): return not throwing, 76.0)
 	overlay.dismissed.connect(func():
 		tutorial_seen.append(tutorial_current.id)
+		if tutorial_current.get("clear_on_dismiss", false): clear_picks()
 		render())
 	overlay.reopened.connect(func():
 		tutorial_seen.erase(tutorial_current.id)
@@ -2319,6 +2333,7 @@ func render_shop() -> void:
 	var next_button := button(ui, next_label, Rect2(1025, 25, 380, 93), func(): act(game.exit_shop), game.phase != "shop", true)
 	next_button.name = "ShopAdvance"
 	next_button.add_theme_font_size_override("font_size", 18)
+	synergy_button(ui, Rect2(30, 98, 400, 38))
 	var game_menu_button := button(ui, "Menú", Rect2(1025, 126, 380, 36), show_game_menu)
 	game_menu_button.add_theme_font_size_override("font_size", 16)
 	coin_sale_overlay = preload("res://scripts/coin_sale_zone.gd").new()
@@ -2419,12 +2434,12 @@ func sell_dragged_coin(data: Dictionary) -> void:
 
 func render_purchase_target() -> void:
 	panel(ui, Rect2(0, 0, 1440, 900), Color(0.04, 0.06, 0.07, 0.84))
+	var pending: Dictionary = game.pending_purchase
+	var offer: Dictionary = pending.offer
 	var modal := panel(ui, Rect2(290, 105, 860, 690), Color.TRANSPARENT)
 	modal.name = "PurchaseTarget"
 	modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
 	modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var pending: Dictionary = game.pending_purchase
-	var offer: Dictionary = pending.offer
 	var text: Array = shop_offer_text(offer)
 	shop_caption(modal, text[0].to_upper(), Rect2(32, 24, 796, 38), 28, gold)
 	shop_caption(modal, "Precio: $%d   ·   Saldo: %s" % [game.charged_price(offer), money_text(game.cash)], Rect2(32, 68, 796, 28), 18)
@@ -2467,6 +2482,8 @@ func render_purchase_target() -> void:
 	var hint := "Reemplaza solo esta familia. Las otras mejoras se conservan."
 	if offer.kind == "face": hint = "La cara elegida pasará a tener un %d." % offer.effect.number
 	shop_caption(modal, hint, Rect2(32, 512, 796, 32), 17)
+	# Siempre disponible, arriba: abre Colecciones en la sinergia que armaría esta compra si el dado ya tiene la otra familia.
+	synergy_button(modal, Rect2(24, 20, 190, 36), purchase_synergy(pending))
 	button(modal, "Confirmar · $%d" % game.charged_price(offer), Rect2(64, 554, 732, 46), func():
 		var result: Dictionary = game.confirm_purchase()
 		purchase_error = "" if result.ok else result.message
@@ -2475,6 +2492,23 @@ func render_purchase_target() -> void:
 		game.cancel_purchase()
 		purchase_error = ""
 		render())
+
+## «Ver sinergias»: abre Colecciones → Sinergias (con lo desbloqueado hasta ahora), posicionada en `focus` si hay.
+func synergy_button(parent: Control, rect: Rect2, focus := "") -> Button:
+	var node := button(parent, "Ver sinergias", rect, func(): StartMenu.open_synergies(self, focus))
+	node.name = "ViewSynergies"
+	node.add_theme_font_size_override("font_size", 15)
+	return node
+
+## Sinergia que armaría la compra pendiente: material u elemento nuevo sobre un dado que ya tiene la otra familia
+## ("" si no es de esas, no hay dado elegido o el par no tiene sinergia).
+func purchase_synergy(pending: Dictionary) -> String:
+	var offer: Dictionary = pending.offer
+	var target: Dictionary = pending.target
+	if offer.kind not in ["material", "element"] or not target.has("die_id"): return ""
+	var die: Dictionary = game.dice[target.die_id]
+	if offer.kind == "material": return Synergies.id_for(offer.effect.id, str(die.element))
+	return Synergies.id_for(str(die.material), offer.effect.id)
 
 ## Recompensa del encuentro (fase «bonus»). Un rival ofrece una mejora de número y un cambio de cara y se elige uno; el
 ## cambio de cara pide dado y cara como en la tienda. Un jefe da una gema, que pide dado. Gratis; «Dejarla» no la toma.
@@ -2489,6 +2523,9 @@ func render_reward_choice() -> void:
 	# Sin dado que elegir (nada elegido todavía o mejora de número) la ventana es más baja.
 	var frame := Rect2(290, 225, 860, 420)
 	if targeted: frame = Rect2(290, 80, 860, 740) if not choices.is_empty() else Rect2(290, 105, 860, 690)
+	# Se elige también el número (mejora global y cambio de cara): la ventana lleva una fila de seis números más.
+	if kind == "global": frame = Rect2(290, 150, 860, 560 if not gift else 580)
+	elif kind == "face": frame = Rect2(290, 20, 860, 870) if not choices.is_empty() else Rect2(290, 90, 860, 720)
 	var modal := panel(ui, frame, Color.TRANSPARENT)
 	modal.name = "RewardChoice"
 	modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
@@ -2520,7 +2557,7 @@ func render_reward_choice() -> void:
 			var state: Dictionary = game.dice[id].duplicate(true)
 			if state.value == 0: state.value = state.faces[0]
 			purchase_die_choice(modal, "RewardDie_%d" % id, state, Rect2(72 + id * 146, top + 32, 132, 116), "DADO %d" % [id + 1], target.get("die_id", -1) == id, func():
-				game.set_reward_target({"die_id": die_id})
+				game.set_reward_target(reward_target_with({"die_id": die_id}))
 				render())
 		if kind == "face" and target.has("die_id"):
 			var die: Dictionary = game.dice[target.die_id]
@@ -2530,9 +2567,23 @@ func render_reward_choice() -> void:
 				var face_state: Dictionary = die.duplicate(true)
 				face_state.value = die.faces[index]
 				purchase_die_choice(modal, "RewardFace_%d" % index, face_state, Rect2(72 + index * 120, top + 192, 116, 116), "CARA %d" % [index + 1], target.get("face_index", -1) == index, func():
-					game.set_reward_target({"die_id": die.id, "face_index": face_index})
+					game.set_reward_target(reward_target_with({"die_id": die.id, "face_index": face_index}))
 					render())
 		if kind != "face" and target.has("die_id"): die_face_row(modal, game.dice[target.die_id], offer, top + 160)
+	if kind == "face" and target.has("face_index"):
+		reward_number_row(modal, "3. ELEGÍ EL NÚMERO NUEVO", top + 322)
+		var chosen: int = game.reward_offer().effect.number
+		var current: int = game.dice[target.die_id].faces[target.face_index]
+		var face_note := "La cara %d del dado %d pasará a ser un %d." % [target.face_index + 1, target.die_id + 1, chosen]
+		if chosen == current: face_note = "Esa cara ya es un %d: elegí otro número." % chosen
+		shop_caption(modal, face_note, Rect2(32, top + 406, 796, 24), 16, gold).name = "RewardNumberNote"
+	elif kind == "global":
+		var global_top := 300.0 if not gift else 312.0
+		reward_number_row(modal, "1. ELEGÍ EL NÚMERO A MEJORAR", global_top)
+		var number: int = game.reward_offer().effect.number
+		var before: int = game.global_points.get(str(number), 0)
+		var amount: int = offer.effect.amount
+		shop_caption(modal, "Número %d: pasa de +%d a +%d" % [number, before, before + amount], Rect2(32, global_top + 84, 796, 24), 16, gold).name = "RewardNumberNote"
 	# Las opciones ya traen su descripción: el texto suelto es solo para la recompensa única.
 	if choices.is_empty():
 		var summary := label(modal, shop_offer_text(offer)[1], Vector2(64, 512 if target.has("die_id") else 360), 18, cream, 732)
@@ -2547,6 +2598,24 @@ func render_reward_choice() -> void:
 	skip.name = "SkipReward"
 	if preview.ok: take.grab_focus()
 
+## El número ya elegido sigue valiendo al cambiar de dado o de cara.
+func reward_target_with(base: Dictionary) -> Dictionary:
+	if game.pending_reward.target.has("number"): base["number"] = game.pending_reward.target.number
+	return base
+
+## Fila de seis números para elegir; el marcado es el elegido (o, sin elegir, el sorteado).
+func reward_number_row(parent: Control, caption: String, y: float) -> void:
+	shop_caption(parent, caption, Rect2(32, y, 796, 26), 18, gold)
+	var picked: int = game.reward_offer().effect.number
+	for n in range(1, 7):
+		var number := n
+		var chip := button(parent, str(n), Rect2(250 + (n - 1) * 60, y + 32, 52, 46), func():
+			var target: Dictionary = game.pending_reward.target.duplicate()
+			target["number"] = number
+			game.set_reward_target(target)
+			render(), false, n == picked)
+		chip.name = "RewardNumber_%d" % n
+
 ## Una de las opciones de recompensa: se toca para elegirla. `narrow`: las cinco de la ventaja, con el texto corto.
 func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, picked: bool, narrow := false) -> void:
 	var choice := button(parent, "", rect, func():
@@ -2560,11 +2629,14 @@ func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, 
 	icon_holder.size = Vector2(100, 91)
 	icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	choice.add_child(icon_holder)
-	shop_icon(icon_holder, offer, Rect2(0, 0, 100, 91))
+	shop_icon(icon_holder, game.reward_offer() if picked else offer, Rect2(0, 0, 100, 91))  # con el número que se eligió
 	var text: Array = shop_offer_text(offer)
 	shop_caption(choice, text[0], Rect2(8, 106, rect.size.x - 16, 26), 18, Color("8ae6f2") if picked else gold)
 	var body: String = text[1]
-	if narrow: body = "+%d puntos\nal número %d." % [offer.effect.amount, offer.effect.number] if offer.kind == "global" else text[1]
+	if offer.kind == "global": body = "+%d puntos al número que elijas.\nSe aplica a todos tus dados." % offer.effect.amount
+	elif offer.kind == "face": body = "Cambiás una cara por el número que elijas."
+	if narrow and offer.kind == "global": body = "+%d puntos\nal número que elijas." % offer.effect.amount
+	elif narrow: body = text[1] if offer.kind != "face" else "Una cara por\nel número que elijas."
 	var detail := label(choice, body, Vector2(6 if narrow else 12, 140 if narrow else 136), 14 if narrow else 16, cream, rect.size.x - (12 if narrow else 24))
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2771,14 +2843,17 @@ func new_run_from_result() -> void:
 func render_tutorial_end() -> void:
 	var modal := panel(ui, Rect2(400, 190, 640, 520), Color("263c3d"), gold)
 	modal.name = "TutorialEnd"
-	label(modal, "TUTORIAL COMPLETADO", Vector2(36, 30), 32, gold)
-	var intro := "Le ganaste al vendedor, pero igual se quedó con toda tu plata." if game.phase == "won" else "El azar te ganó esta vez, pero ya viste todo lo que hay que saber."
+	var won: bool = game.phase == "won"
+	label(modal, "TUTORIAL COMPLETADO" if won else "TUTORIAL TERMINADO", Vector2(36, 30), 32, gold)
+	var intro := "Le ganaste al vendedor, pero igual se quedó con toda tu plata." if won else "El azar te ganó esta vez. Podés repetir el tutorial desde Opciones cuando quieras: perderlo no desbloquea nada."
 	label(modal, intro, Vector2(36, 84), 19, cream, 566)
-	label(modal, "LOGRO · " + Achievements.name_of("tutorial_completed"), Vector2(36, 160), 22, gold, 566)
-	var gift := Coins.definition("vendor_gift")
-	label(modal, "Desbloqueaste la medalla «%s»:\n%s\nEn las próximas partidas de este progreso puede aparecer en la tienda." % [gift.name, gift.description], Vector2(36, 205), 19, cream, 566)
+	# Solo se anuncia el logro si recién se consiguió: perderlo no da nada y repetirlo no vuelve a desbloquear lo ya desbloqueado.
+	if tutorial_unlocked:
+		label(modal, "LOGRO · " + Achievements.name_of("tutorial_completed"), Vector2(36, 160), 22, gold, 566)
+		var gift := Coins.definition("vendor_gift")
+		label(modal, "Desbloqueaste la medalla «%s»:\n%s\nEn las próximas partidas de este progreso puede aparecer en la tienda." % [gift.name, gift.description], Vector2(36, 205), 19, cream, 566)
 	if profile_message != "": label(modal, profile_message, Vector2(36, 345), 16, gold, 566)
-	elif not profiles_enabled or profile_slot == 0: label(modal, "Sin progreso activo: el logro no se guardó.", Vector2(36, 345), 16, gold, 566)
+	elif won and (not profiles_enabled or profile_slot == 0): label(modal, "Sin progreso activo: el logro no se guardó.", Vector2(36, 345), 16, gold, 566)
 	button(modal, "Nueva partida", Rect2(36, 395, 566, 49), new_run_from_result, false, true).name = "TutorialEndNew"
 	button(modal, "Volver al menú", Rect2(36, 457, 566, 40), func(): request_navigation("menu"))
 
@@ -3011,35 +3086,77 @@ func show_rewards() -> void:
 ## Premio de ganarle a La Semilla con el vaso de la jugada (temas 4 y 5): el vaso siguiente y la medalla icónica del
 ## vaso. Cada línea dice si es nuevo o si ya se tenía. La jugada debug y la de semilla elegida no desbloquean nada.
 func seed_prize_lines() -> Array:
+	return seed_prizes().map(func(prize): return prize.text)
+
+## Los premios como datos: {"kind": "cup"|"medal", "id", "text" (la línea), "fresh" (es nuevo de verdad)}.
+func seed_prizes() -> Array:
 	var achievement: String = "seed_" + game.cup_kind
-	# [texto, femenino]
 	var items: Array = []
 	var next_cup := Cups.unlocked_by_achievement(achievement)
-	if next_cup != "": items.append(["Vaso: " + Cups.name_of(next_cup), false])
-	for coin in Achievements.unlocks_of(achievement): items.append(["Medalla icónica: " + str(Coins.definition(coin).get("name", coin)), true])
-	var note := func(item: Array, male: String, female: String) -> String: return item[0] + (female if item[1] else male)
-	if game.debug_mode or game.seeded or game.tutorial: return items.map(func(item): return note.call(item, " (esta partida no desbloquea)", " (esta partida no desbloquea)"))
-	var data := profile_view()
-	if data.get("unlock_all", false): return items.map(func(item): return note.call(item, " (ya desbloqueado)", " (ya desbloqueada)"))
-	var fresh: bool = achievement in data.get("unseen", [])
-	return items.map(func(item): return note.call(item, "", "") if fresh else note.call(item, " (ya lo tenías)", " (ya la tenías)"))
+	if next_cup != "": items.append({"kind": "cup", "id": next_cup, "text": "Vaso: " + Cups.name_of(next_cup), "female": false})
+	for coin in Achievements.unlocks_of(achievement): items.append({"kind": "medal", "id": coin, "text": "Medalla icónica: " + str(Coins.definition(coin).get("name", coin)), "female": true})
+	var suffix := func(male: String, female: String, fresh: bool):
+		for item in items:
+			item["fresh"] = fresh
+			item["text"] += female if item.female else male
+	if game.debug_mode or game.seeded or game.tutorial: suffix.call(" (esta partida no desbloquea)", " (esta partida no desbloquea)", false)
+	else:
+		var data := profile_view()
+		if data.get("unlock_all", false): suffix.call(" (ya desbloqueado)", " (ya desbloqueada)", false)
+		elif achievement in data.get("unseen", []): suffix.call("", "", true)
+		else: suffix.call(" (ya lo tenías)", " (ya la tenías)", false)
+	return items
 
 ## Recompensas por ganarle a La Semilla y la elección: seguir jugando (modo sin fin) o terminar.
 func render_rewards() -> void:
 	var backdrop := panel(ui, Rect2(0, 0, 1440, 900), Color.BLACK)
 	backdrop.name = "Rewards"
-	var title := label(backdrop, "RECOMPENSAS", Vector2(320, 260), 34, Color("5cff6a"), 800)
+	var title := label(backdrop, "RECOMPENSAS", Vector2(320, 150), 34, Color("5cff6a"), 800)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var lines := seed_prize_lines()
-	for i in lines.size():
-		var line := label(backdrop, lines[i], Vector2(320, 340 + i * 40), 22, cream, 800)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.name = "Prize_%d" % i
+	# Una tarjeta por premio, con su dibujo y lo que hace; centradas en fila.
+	var prizes := seed_prizes()
+	var card_w := 330.0
+	var first_x := 720.0 - (prizes.size() * card_w + (prizes.size() - 1) * 24.0) / 2.0
+	for i in prizes.size():
+		reward_prize_card(backdrop, i, prizes[i], Rect2(first_x + i * (card_w + 24.0), 230, card_w, 420))
 	var keep := button(backdrop, "Seguir jugando", Rect2(410, 700, 300, 50), keep_playing, false, true)
 	keep.name = "KeepPlaying"
 	var back := button(backdrop, "Terminar", Rect2(730, 700, 300, 50), back_to_start)
 	back.name = "CreditsBack"
 	keep.grab_focus()
+
+## Tarjeta de un premio de La Semilla: etiqueta NUEVO, dibujo (vaso o medalla), la línea del premio y su descripción.
+func reward_prize_card(parent: Control, index: int, prize: Dictionary, rect: Rect2) -> void:
+	var card := panel(parent, rect, Color("0d1728"), gold)
+	card.name = "Prize_%d" % index
+	if prize.fresh:
+		var tag := shop_caption(card, "NUEVO", Rect2(rect.size.x / 2.0 - 50, 14, 100, 26), 16, Color("201400"))
+		tag.name = "PrizeNew"
+		tag.add_theme_stylebox_override("normal", box(gold, gold, 1))
+	var art := Control.new()
+	art.name = "PrizeArt"
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(art)
+	var description := ""
+	if prize.kind == "cup":
+		var cup := preload("res://scripts/cup_preview.gd").new()
+		cup.cup_id = prize.id
+		cup.calm = preferences.reduced_motion
+		cup.animated = not preferences.reduced_motion
+		cup.position = Vector2((rect.size.x - 144.0) / 2.0, 52)
+		art.add_child(cup)
+		description = Cups.text_of(prize.id)
+	else:
+		var medal := CoinArt.new()
+		medal.coin_id = prize.id
+		medal.position = Vector2((rect.size.x - 150.0) / 2.0, 72)
+		medal.size = Vector2(150, 144)
+		art.add_child(medal)
+		description = str(Coins.definition(prize.id).get("description", ""))
+	var line := label(card, prize.text, Vector2(14, 254), 20, gold, rect.size.x - 28)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var body := label(card, description, Vector2(18, 312), 17, cream, rect.size.x - 36)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## «Seguir jugando»: la mesa vuelve (sin Matrix ni semilla) y la jugada sigue en la tienda; al salir, el nivel 8.
 func keep_playing() -> void:
