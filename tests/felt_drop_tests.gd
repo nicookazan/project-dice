@@ -102,10 +102,8 @@ static func run(scene, check: Callable) -> void:
 	# Opciones: el interruptor de grupos no pisa el texto de abajo.
 	scene.show_options()
 	var toggle: Control = scene.settings_panel.get_node("drag_groups")
-	var footer: Label
-	for child in scene.settings_panel.get_children():
-		if child is Label and child.text.begins_with("Las señales"): footer = child
-	check.call(footer != null and toggle.position.y + toggle.get_combined_minimum_size().y <= footer.position.y, "Options: the drag-groups toggle ends above the footer text")
+	var footer: Label = scene.settings_panel.get_node_or_null("PreferenceStatus")
+	check.call(footer != null and toggle.position.y + toggle.get_combined_minimum_size().y <= footer.position.y, "Options: the drag-groups toggle ends above the status line")
 	scene.detail.hide()
 
 static func drag(scene, from: Vector2, to: Vector2) -> void:

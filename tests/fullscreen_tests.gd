@@ -42,9 +42,7 @@ static func run(scene, check: Callable) -> void:
 	scene.preferences.fullscreen = false
 	scene.show_options()
 	var toggle: CheckButton = scene.settings_panel.get_node_or_null("fullscreen")
-	var footer: Label
-	for child in scene.settings_panel.get_children():
-		if child is Label and child.text.begins_with("Las señales"): footer = child
+	var footer: Label = scene.settings_panel.get_node_or_null("PreferenceStatus")
 	check.call(toggle != null and toggle.text == "Pantalla completa" and not toggle.button_pressed and footer != null and toggle.position.y + toggle.get_combined_minimum_size().y <= scene.settings_panel.get_node("reduced_motion").position.y, "Pantalla completa: interruptor en Opciones, arriba de los demás")
 	var last: CheckButton = scene.settings_panel.get_node("plays_list")
 	check.call(last.position.y + last.get_combined_minimum_size().y <= footer.position.y and "Alt+Enter" in scene.detail_text, "Pantalla completa: la lista de opciones termina arriba del texto y la ayuda nombra Alt+Enter")

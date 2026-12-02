@@ -308,12 +308,11 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.cancel_navigation()
 	# Primera jugada: se crea la Partida guardada 1.
 	UI.find_button(scene.ui, "Nueva partida").pressed.emit()
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.pending_tutorial_choice and UI.find_button(scene.ui, "Sí, jugar el tutorial") != null and UI.find_button(scene.ui, "No, ir a la campaña") != null and not scene.session_started, "Menú: la primera vez, sin progreso, Campaña pregunta por el tutorial")
-	UI.find_button(scene.ui, "Volver").pressed.emit()
-	check.call(not scene.pending_tutorial_choice and UI.find_button(scene.ui, "Nueva partida") != null, "Menú: la pregunta se puede cancelar")
-	UI.find_button(scene.ui, "Nueva partida").pressed.emit()
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	UI.find_button(scene.ui, "← Volver").pressed.emit()
+	check.call(not scene.pending_tutorial_choice and scene.menu_panel == "modes" and UI.find_button(scene.ui, "Normal") != null, "Menú: la pregunta se puede cancelar")
+	scene.choose_campaign()
 	UI.find_button(scene.ui, "No, ir a la campaña").pressed.emit()
 	check.call(scene.game.phase == "level_intro" and not scene.game.tutorial and scene.profile_slot == 1 and scene.profile_store.read(1).exists and scene.preferences.last_profile == 1, "Partidas: la primera jugada crea la Partida guardada 1 y la deja como última usada")
 	# Abandonar no escribe nada; terminar sí.
@@ -396,7 +395,7 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	check.call(scene.game.unlocked_coins == ["vendor_gift"], "Tutorial: la partida en curso ya conoce la moneda desbloqueada")
 	# La jugada siguiente de esa partida puede ofrecer la moneda; otra partida no.
 	UI.find_button(scene.ui, "Nueva partida").pressed.emit()
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.game.phase == "level_intro" and not scene.pending_tutorial_choice and not scene.game.tutorial, "Tutorial: con progreso ya usado, Campaña arranca directo sin preguntar")
 	check.call(scene.game.unlocked_coins == ["vendor_gift"], "Partidas: la jugada siguiente de la partida con el logro trae la moneda desbloqueada")
 	# Desde Opciones se juega el tutorial cuando se quiera.
@@ -411,13 +410,13 @@ static func _test_ui(scene, folder: String, check: Callable) -> void:
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.load_profile(2)
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.pending_tutorial_choice and UI.find_button(scene.ui, "Sí, jugar el tutorial") != null, "Partidas: un progreso recién creado pregunta por el tutorial")
 	UI.find_button(scene.ui, "No, ir a la campaña").pressed.emit()
 	scene.game.return_to_menu()
 	scene.session_started = false
 	scene.open_menu_panel("modes")
-	UI.find_button(scene.ui, "Campaña").pressed.emit()
+	scene.choose_campaign()
 	check.call(scene.game.phase == "level_intro" and not scene.pending_tutorial_choice, "Partidas: la segunda vez ya no pregunta")
 	scene.profile_store.create(3)
 	scene.remember_profile(3)

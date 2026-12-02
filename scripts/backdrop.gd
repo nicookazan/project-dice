@@ -271,6 +271,36 @@ func draw_recovered_figure(outline: Array, offset: Vector2, texture: Texture2D =
 		points.append(source_point * Vector2(1440, 900) / texture_size + offset)
 	draw_polygon(points, PackedColorArray([Color.WHITE]), uv, texture)
 
+## Ventana de la tienda (boceto aprobado 01/12/2026): en la pared vacía, a la izquierda de la nube, con el exterior del
+## nivel en curso. El nivel 4 («cierre») la muestra con los tablones puestos. Mismos paneles que las ventanas del salón.
+const SHOP_WINDOW := Vector2(196, 120)
+func _draw_shop_window() -> void:
+	var at := SHOP_WINDOW
+	draw_rect(Rect2(at + Vector2(4, 14), Vector2(300, 196)), Color(0, 0, 0, 0.28))
+	draw_rect(Rect2(at, Vector2(300, 184)), Color("140b05"))
+	draw_rect(Rect2(at + Vector2(4, 4), Vector2(292, 176)), Color("6a4222"))
+	draw_rect(Rect2(at + Vector2(7, 7), Vector2(286, 170)), Color("3b2210"))
+	var glass := Rect2(at + Vector2(14, 14), Vector2(272, 156))
+	if environment_id == "cierre":
+		draw_rect(glass, Color("261b19"))
+		for y in range(int(glass.position.y), int(glass.end.y), 25):
+			draw_rect(Rect2(glass.position.x, y, glass.size.x, minf(22, glass.end.y - y)), Color("654936"))
+	else:
+		var panels := {"dia": 0, "tarde": 1, "noche": 2, "espacio": 3, "agujero_negro": 4, "cielo": 5}
+		var cell := Vector2(EXTERIORS.get_size()) / Vector2(2, 3)
+		var index: int = panels.get(environment_id, 0)
+		var origin := Vector2(index % 2, int(index / 2.0)) * cell
+		draw_texture_rect_region(EXTERIORS, glass, Rect2(origin + Vector2(125, 15), glass.size / 2.0))
+	draw_rect(Rect2(glass.position, Vector2(272, 156)), Color("140b05"), false, 2.0)
+	# Parteluces y alféizar.
+	draw_rect(Rect2(at + Vector2(146, 14), Vector2(8, 156)), Color("3b2210"))
+	draw_rect(Rect2(at + Vector2(146, 14), Vector2(2, 156)), Color("6a4222"))
+	draw_rect(Rect2(at + Vector2(14, 86), Vector2(272, 7)), Color("3b2210"))
+	draw_rect(Rect2(at + Vector2(14, 86), Vector2(272, 2)), Color("6a4222"))
+	draw_rect(Rect2(at + Vector2(-8, 180), Vector2(316, 14)), Color("7a4a22"))
+	draw_rect(Rect2(at + Vector2(-8, 180), Vector2(316, 3)), Color("b27632"))
+	draw_rect(Rect2(at + Vector2(-8, 194), Vector2(316, 5)), Color("2a170b"))
+
 func _draw() -> void:
 	if shop_mode:
 		# The salesman and his case replace the entire playing table and props.
@@ -283,6 +313,7 @@ func _draw() -> void:
 		draw_texture_rect_region(VENDOR_CLOUD, Rect2(VENDOR_CLOUD_ORIGIN * 2.0 + Vector2(0, bob), Vector2(VENDOR_CLOUD_FRAME) * 2.0), Rect2(Vector2.ZERO, Vector2(VENDOR_CLOUD_FRAME)))
 		draw_texture_rect(VENDOR_HAND, Rect2(VENDOR_HAND_ORIGIN * 2.0 + Vector2(0, bob), VENDOR_HAND.get_size() * 2.0), false)
 		props.draw_flag(self, "shop_flag")
+		_draw_shop_window()
 		return
 	var shake := finale.shake()
 	if shake != Vector2.ZERO: draw_set_transform(shake)

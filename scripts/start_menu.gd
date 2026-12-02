@@ -1,8 +1,11 @@
 extends RefCounted
-## Menú inicial sobre la mesa (D20, paso PS2). Sin recuadro ni título: los botones van sobre el paño izquierdo y lo que
-## sigue (elegir modo, la pregunta del tutorial, Colecciones) en el paño del medio. La mano de la ventana no está
-## (`Backdrop.menu_mode`) y del fondo solo responde el mate: el termo y la calabaza lo ceban.
+## Menú inicial sobre la mesa (D20, paso PS2; rehecho el 01/12/2026). Las opciones van escritas a lápiz en una libreta al
+## costado (`menu_notebook.gd`) y sobre el paño hay cinco dados con poderes al azar que se pueden levantar
+## (`menu_dice.gd`). Lo que sigue (elegir modo, la pregunta del tutorial, el vaso) va en el paño del medio. La mano de la
+## ventana no está (`Backdrop.menu_mode`) y del fondo solo responde el mate: el termo y la calabaza lo ceban.
 const Backdrop = preload("res://scripts/backdrop.gd")
+const MenuNotebook = preload("res://scripts/menu_notebook.gd")
+const MenuDice = preload("res://scripts/menu_dice.gd")
 const BarProps = preload("res://scripts/bar_props.gd")
 const Coins = preload("res://scripts/coins.gd")
 const Stickers = preload("res://scripts/stickers.gd")
@@ -41,8 +44,6 @@ const COLUMN_X := 412.0
 const COLUMN_W := 256.0
 ## La calabaza del mate, al lado del termo: el clic hace lo mismo que el termo (lo ceba).
 const MATE_RECT := Rect2(1092, 418, 112, 124)
-## Modos de juego: la campaña y los vasos; el lugar que queda, en gris, sin nombre (D20).
-const GREY_MODES := 1
 
 static func build(host) -> void:
 	var menu := Control.new()
@@ -52,29 +53,48 @@ static func build(host) -> void:
 	pixelate(host, menu)
 	host.ui.add_child(menu)
 	var entries: Array = []
-	if host.has_run_save(): entries.append(["ContinueRun", "Continuar partida", host.continue_run])
-	entries.append(["NewRun", "Nueva partida", func(): host.request_navigation("new")])
-	entries.append(["Collections", "Colecciones", func(): host.open_menu_panel("collections")])
-	entries.append(["Options", "Opciones", host.show_options])
-	entries.append(["Quit", "Salir", func(): host.request_navigation("quit")])
-	if OS.has_feature("debug"): entries.append(["NewRunDebug", "Nueva partida debug", func(): host.request_navigation("new_debug")])
-	var pitch := 54.0 if entries.size() > 5 else 60.0
-	var top := PANO1.position.y + (PANO1.size.y - (entries.size() * pitch - (pitch - 46.0))) / 2.0
-	var first: Button
-	for index in entries.size():
-		var entry: Array = entries[index]
-		var item: Button = host.button(menu, entry[1], Rect2(COLUMN_X, top + index * pitch, COLUMN_W, 46), entry[2], false, index == 0)
-		item.name = entry[0]
-		if entry[0] == "NewRunDebug": item.add_theme_font_size_override("font_size", 15)
-		if index == 0: first = item
+	var title := ""
+	var lines: Array = []
 	match host.menu_panel:
-		"modes": _modes(host, menu)
-		"tutorial": _tutorial(host, menu)
-		"collections": _collections(host, menu)
-		"cups": cup_picker(host)
-		_: if is_instance_valid(first): first.grab_focus()
+		"collections":
+			title = "COLECCIONES"
+			entries.append(["CollectionStickers", "Stickers", func(): open_stickers(host)])
+			entries.append(["CollectionCoins", "Medallas y monedas", func(): open_coins(host)])
+			entries.append(["CollectionSynergies", "Sinergias", func(): open_synergies(host)])
+			entries.append(["CollectionAchievements", "Logros", func(): open_achievements(host)])
+			entries.append(["", ""])
+			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
+		"modes":
+			title = "ELEGÍ UN MODO"
+			# «Normal» abre el recuadro de vasos (tema 5): ahí se elige con qué vaso se juega la campaña.
+			entries.append(["ModeNormal", "Normal", func(): host.open_cups()])
+			entries.append(["ModeTutorial", "Tutorial", func(): host.start_new_run(-1, false, true)])
+			entries.append(["", ""])
+			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
+		"tutorial":
+			title = "CAMPAÑA"
+			lines = ["¿Querés jugar", "el tutorial?"]
+			entries.append(["TutorialYes", "Sí, jugar el tutorial", func(): host.start_new_run(-1, false, true)])
+			entries.append(["TutorialNo", "No, ir a la campaña", func(): host.start_new_run()])
+			entries.append(["", ""])
+			entries.append(["TutorialBack", "← Volver", func(): host.open_menu_panel("modes")])
+		_:
+			if host.has_run_save(): entries.append(["ContinueRun", "Continuar partida", host.continue_run])
+			entries.append(["NewRun", "Nueva partida", func(): host.request_navigation("new")])
+			entries.append(["Collections", "Colecciones", func(): host.open_menu_panel("collections")])
+			entries.append(["Options", "Opciones", host.show_options])
+			entries.append(["Quit", "Salir", func(): host.request_navigation("quit")])
+			if OS.has_feature("debug"): entries.append(["NewRunDebug", "Nueva partida debug", func(): host.request_navigation("new_debug"), true])
+	var items: Array = MenuNotebook.build(host, menu, title, lines, entries)
+	var first: Button = items[0]
+	if host.menu_panel != "cups":
+		var dice := MenuDice.new()
+		dice.host = host
+		menu.add_child(dice)
+	if host.menu_panel == "cups": cup_picker(host)
+	else: first.grab_focus()
 	if host.profile_message != "":
-		var note: Label = host.label(menu, host.profile_message, Vector2(PANO1.position.x, 664), 15, host.gold, 740)
+		var note: Label = host.label(menu, host.profile_message, Vector2(520, 664), 15, host.gold, 560)
 		note.name = "ProfileMessage"
 	_mate(host)
 	var unseen: Array = host.unseen_unlocks()
@@ -87,36 +107,6 @@ static func pixelate(host, container: Control) -> void:
 	pixel_theme.default_font = ItemTooltip.pixel_font()
 	container.theme = pixel_theme
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-
-## Paño del medio: título y, debajo, una columna de botones centrada entre los bordes dorados (`pano2_row`).
-static func _panel(host, menu: Control, title: String, subtitle := "") -> Dictionary:
-	var w := 272.0
-	var heading := _centered(host, menu, title, pano2_row(PANO2.position.y + 16, w, 30), 24, host.gold)
-	heading.name = "PanelTitle"
-	var y := PANO2.position.y + 56
-	if subtitle != "":
-		_centered(host, menu, subtitle, pano2_row(y - 6, w + 20, 44), 16, host.cream)
-		y += 44
-	return {"w": w, "y": y}
-
-static func _back(host, menu: Control, target: String) -> Button:
-	var back: Button = host.button(menu, "Volver", pano2_row(PANO2.end.y - 58, 160, 40), func(): host.open_menu_panel(target))
-	back.name = "PanelBack"
-	return back
-
-static func _modes(host, menu: Control) -> void:
-	var at := _panel(host, menu, "ELEGÍ UN MODO")
-	var campaign: Button = host.button(menu, "Campaña", pano2_row(at.y, at.w, 52), host.choose_campaign, false, true)
-	campaign.name = "ModeCampaign"
-	# Vasos (tema 5, 01/12/2026): la campaña con otro vaso, en el lugar del primer «Próximamente».
-	var cups: Button = host.button(menu, "Vasos", pano2_row(at.y + 66, at.w, 46), func(): host.open_cups())
-	cups.name = "ModeCups"
-	for index in GREY_MODES:
-		var grey: Button = host.button(menu, "Próximamente", pano2_row(at.y + 126 + index * 60, at.w, 46), func(): pass, true)
-		grey.name = "ModeSoon_%d" % index
-		grey.tooltip_text = "Modo todavía sin definir."
-	_back(host, menu, "")
-	campaign.grab_focus()
 
 ## «Elegí un vaso» (tema 5): los cinco vasos en fila, en el orden de la cadena. Los bloqueados en silueta, con la
 ## condición. Un clic (o el foco con el teclado) elige; «Jugar» arranca la campaña con ese vaso. Queda elegido el
@@ -178,7 +168,8 @@ static func cup_picker(host) -> Control:
 		slot.flat = true
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		for state in ["normal", "hover", "pressed", "disabled"]: slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		slot.add_theme_stylebox_override("focus", host.box(Color.TRANSPARENT, Color.WHITE, 3))
+		# El marco dorado (`CupFrame`) ya marca el vaso elegido; el aro de foco con su sombra lo oscurecía.
+		slot.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		slot.pressed.connect(select.bind(id))
 		slot.focus_entered.connect(select.bind(id))
 		card.add_child(slot)
@@ -187,36 +178,6 @@ static func cup_picker(host) -> Control:
 	select.call(chosen)
 	slots[Cups.ORDER.find(chosen)].grab_focus()
 	return veil
-
-## La pregunta del tutorial: solo la primera vez, con un progreso nuevo (D20; después se juega desde Opciones).
-static func _tutorial(host, menu: Control) -> void:
-	var at := _panel(host, menu, "CAMPAÑA", "¿Querés jugar el tutorial?")
-	var yes: Button = host.button(menu, "Sí, jugar el tutorial", pano2_row(at.y + 6, at.w, 50), func(): host.start_new_run(-1, false, true), false, true)
-	yes.name = "TutorialYes"
-	var no: Button = host.button(menu, "No, ir a la campaña", pano2_row(at.y + 68, at.w, 48), func(): host.start_new_run())
-	no.name = "TutorialNo"
-	_back(host, menu, "modes").name = "TutorialBack"
-	yes.grab_focus()
-
-## Colecciones (PS7, versión básica sin boceto propio): vistas de solo lectura con nombre y descripción.
-static func _collections(host, menu: Control) -> void:
-	var at := _panel(host, menu, "COLECCIONES")
-	var sections := [
-		["CollectionDice", "Dados y gemas", host.show_dice_gallery],
-		["CollectionComponents", "Materiales y elementos", host.show_component_gallery],
-		["CollectionStickers", "Stickers", func(): open_stickers(host)],
-		["CollectionCoins", "Medallas y monedas", func(): open_coins(host)],
-		["CollectionSynergies", "Sinergias", func(): open_synergies(host)],
-		["CollectionAchievements", "Logros", func(): open_achievements(host)]]
-	var first: Button
-	# Seis secciones desde las sinergias (tema 7): un poco más juntas para no tapar «Volver».
-	for index in sections.size():
-		var section: Array = sections[index]
-		var item: Button = host.button(menu, section[1], pano2_row(at.y - 6 + index * 37, at.w, 34), section[2])
-		item.name = section[0]
-		if index == 0: first = item
-	_back(host, menu, "")
-	first.grab_focus()
 
 ## Stickers: el álbum del termo en modo colección (todos encendidos, con lo que da cada nivel).
 static func open_stickers(host) -> Control:

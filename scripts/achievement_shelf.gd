@@ -1,12 +1,12 @@
 extends "res://scripts/coin_shelf.gd"
 ## Colecciones · Logros (tema 4, 30/11/2026): la vitrina. El mismo mueble que las medallas (pared de tablones y tres
-## estantes), con los logros de a 30 por página, ordenados por grupo. Lo conseguido se ve en color; lo que falta, en
+## estantes), con los logros de a 21 por página, ordenados por grupo. Lo conseguido se ve en color; lo que falta, en
 ## silueta. Al pasar el mouse se lee el nombre, el grupo, la condición, el progreso (jefes) y qué desbloquea.
 ## Solo presentación: no toca la partida ni la partida guardada.
 const AchievementArt = preload("res://scripts/achievement_art.gd")
 const Cups = preload("res://scripts/cups.gd")
-const PER_ROW := 10
-const ICON_SIZE := Vector2(64, 92)
+const PER_ROW := 7
+const ICON_SIZE := Vector2(77, 110)
 
 ## Logros conseguidos en la partida guardada en uso.
 var earned: Array = []
@@ -15,12 +15,13 @@ var all_unlocked := false
 
 func _init() -> void:
 	title_text = "LOGROS"
+	has_tabs = false
 	node_name = "AchievementShelf"
 
 func collect_ids() -> Array:
 	return Achievements.ids()
 
-## Tres estantes de diez por página. Con los logros de sinergias (tema 7) son 42: dos páginas.
+## Tres estantes de siete por página (boceto aprobado 01/12/2026): los 42 logros se reparten parejo en dos páginas de 21.
 const ACHIEVEMENTS_PER_PAGE := SHELVES * PER_ROW
 
 func page_count() -> int:
