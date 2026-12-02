@@ -1724,3 +1724,133 @@ def _(g):
         "#ggggggggg#",
         ".#########.",
     ])
+
+
+# ---- Maestría y Calavera (tema 8, 02/12/2026; bocetos aprobados)
+@glyph(B, "mastery_pair")
+def _(g):  # recompensa: caja de regalo con moño y tres fichas
+    centered(g, [
+        "...r.....r...",
+        "..r.r...r.r..",
+        "...rr.r.rr...",
+        ".....rrr.....",
+        "#####rrr#####",
+        "#####rrr#####",
+        ".....rrr.....",
+        ".####rrr####.",
+        ".####rrr####.",
+        ".####rrr####.",
+        ".####rrr####.",
+        ".####rrr####.",
+        "..............",
+        "..yy..yy..yy..",
+        "..yy..yy..yy..",
+    ])
+
+
+@glyph(B, "mastery_twopair")
+def _(g):  # espejo ovalado: un dado y su reflejo celeste
+    g.ring(8.5, 7.5, 6.6, 8.2, "s")
+    g.disc(8.5, 7.5, 6.6, "b")
+    g.die(3, 4, 5, 2)
+    g.die(9, 4, 5, 2, "t")
+    g.line(8, 1, 8, 13, "s")
+    g.rect(7, 15, 3, 2, "s")
+
+
+@glyph(B, "mastery_trio")
+def _(g):  # saltear dos veces: doble flecha y dos fichas
+    centered(g, [
+        "##.....##......",
+        "###....###.....",
+        ".###....###....",
+        "..###....###...",
+        "...###....###..",
+        "..###....###...",
+        ".###....###....",
+        "###....###.....",
+        "##.....##......",
+        "...............",
+        "..yyy.....yyy..",
+        ".yyyyy...yyyyy.",
+        "..yyy.....yyy..",
+    ])
+
+
+@glyph(B, "mastery_straight")
+def _(g):  # escalera con una moneda arriba
+    centered(g, [
+        "..........yyy..",
+        ".........yy#yy.",
+        ".........yyyyy.",
+        "..........yyy..",
+        "...........####",
+        "...........####",
+        "........#######",
+        "........#######",
+        ".....##########",
+        ".....##########",
+        "..#############",
+        "..#############",
+        "###############",
+    ])
+
+
+@glyph(B, "mastery_full")
+def _(g):  # casa llena: casa con signo de plata
+    poly(g, [(8.5, 0), (17, 7.5), (0, 7.5)])
+    g.rect(2, 7, 13, 9)
+    g.rect(5, 8, 7, 8, "o")
+    g.text(6, 8, "$", "y")
+
+
+@glyph(B, "mastery_poker")
+def _(g):  # mazo marcado: naipes con una marca roja
+    centered(g, [
+        "....#######....",
+        "...########....",
+        "..#########....",
+        ".##########....",
+        ".#########r#...",
+        ".########rrr...",
+        ".#########r#...",
+        ".##########....",
+        ".####b#####....",
+        ".###bbb####....",
+        ".####b#####....",
+        ".##########....",
+        "..#########....",
+    ])
+
+
+@glyph(B, "mastery_generala")
+def _(g):  # en blanco: el campo vacío con un destello
+    centered(g, [
+        "......w......",
+        "......w......",
+        "....w.w.w....",
+        ".....www.....",
+        "wwwwwwwwwwwww",
+        ".....www.....",
+        "....w.w.w....",
+        "......w......",
+        "......w......",
+    ])
+
+
+@glyph(B, "skull")
+def _(g):  # calavera marfil sobre negro
+    centered(g, [
+        "...#######...",
+        "..#########..",
+        ".###########.",
+        ".###########.",
+        ".##ooo#ooo##.",
+        ".##ooo#ooo##.",
+        ".##ooo#ooo##.",
+        "..####o####..",
+        "...###o###...",
+        "...#######...",
+        "...#.#.#.#...",
+        "...#######...",
+    ])

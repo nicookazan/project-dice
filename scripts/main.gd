@@ -1942,11 +1942,16 @@ func render_inventory() -> void:
 	var step := minf(90.0, 740.0 / maxf(game.coin_inventory.shared_capacity, 1))
 	for i in range(game.passives.size()):
 		var coin: String = game.passives[i]
-		var b := button(ui, "", Rect2(175 + i * step, 750, 64, 72), func(): inspect_coin(coin))
+		var instance_id: int = game.coin_inventory.equipped[i].instance_id
+		# Medalla en blanco (C106): el clic la convierte en una copia de otra medalla; sin nada que copiar, se inspecciona.
+		var blank: bool = Coins.effects(coin).any(func(effect): return effect.kind == "blank_copy") and not game.blank_choices(instance_id).is_empty()
+		var b := button(ui, "", Rect2(175 + i * step, 750, 64, 72), (func(): act(func(): game.copy_blank(instance_id))) if blank else (func(): inspect_coin(coin)))
 		b.name = "EquippedCoin_" + str(i)
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]: b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		add_coin(b, coin, Rect2(3, 7, 58, 58))
 		b.tooltip_text = Rules.COINS[coin].name + "\n" + Rules.COINS[coin].description + coin_total_line(game.coin_inventory.equipped[i].instance_id)
+		if blank: b.tooltip_text += "\nClic para copiar."
+		if game.coin_inventory.equipped[i].get("copy", false): b.tooltip_text += "\nCopia de la medalla en blanco."
 		if BossRules.suspended(game.boss_context(), "coin", coin):
 			label(b, "SUSP", Vector2(1, 55), 11, gold)
 			b.tooltip_text += " Suspendida por el jefe; conserva su espacio."
@@ -2493,10 +2498,12 @@ func render_reward_choice() -> void:
 	var subtitle: String = "%s · gratis por vencer %s" % [heading, "al jefe" if reward.source == "boss" else "al rival"]
 	if gift: subtitle = "Premio por saltear · te %s %d %s" % ["falta" if reward.picks_left == 1 else "faltan", reward.picks_left, "elección" if reward.picks_left == 1 else "elecciones"]
 	shop_caption(modal, subtitle, Rect2(32, 58, 796, 28), 18)
+	# Dos opciones de 360 px; con Yunta (tres o más) se reparten el mismo ancho.
+	var option_width: float = (796.0 - (choices.size() - 1) * 12.0) / maxf(choices.size(), 1)
 	for index in range(choices.size()):
-		var place := Rect2(64 + index * 372, 92, 360, 196)
+		var place := Rect2(32 + index * (option_width + 12.0), 92, option_width, 196) if choices.size() > 2 else Rect2(64 + index * 372, 92, 360, 196)
 		if gift: place = Rect2(430 - choices.size() * 81 + 3 + index * 162, 92, 156, 196)
-		reward_option(modal, index, choices[index], place, offer == choices[index], gift)
+		reward_option(modal, index, choices[index], place, offer == choices[index], gift or choices.size() > 2)
 	if choices.is_empty():
 		var icon_holder := Control.new()
 		icon_holder.position = Vector2(380, 92)
@@ -2545,7 +2552,7 @@ func reward_option(parent: Control, index: int, offer: Dictionary, rect: Rect2, 
 	var choice := button(parent, "", rect, func():
 		game.choose_reward(index)
 		render())
-	choice.name = "RewardOption_%d" % index if narrow else "RewardOption_" + offer.kind
+	choice.name = "RewardOption_%d" % index if narrow or index >= 2 else "RewardOption_" + offer.kind
 	for mode in ["normal", "hover", "pressed"]:
 		choice.add_theme_stylebox_override(mode, box(Color("153c50") if picked else Color("091923"), Color("68d8ef") if picked else gold if mode != "normal" else Color("785335"), 4 if picked else 2))
 	var icon_holder := Control.new()
@@ -2628,10 +2635,14 @@ func render_pack_choice() -> void:
 	var origin: String = "Premio por saltear · paquete %d de %d" % [game.pending_perk.step + 1, SkipPerks.STICKER_PACKS] if gift else "Paquete pagado: $%d" % game.pending_sticker_pack.paid
 	shop_caption(modal, origin + " · Tocá el sticker que querés llevar al termo.", Rect2(32, 80, 796, 36), 17)
 	var index := 0
+	# Tres stickers de 236 px; con Mazo marcado (cuatro o más) se achican para entrar en la ventana.
+	var count: int = game.pending_sticker_pack.items.size()
+	var card_w: float = 236.0 if count <= 3 else (744.0 - (count - 1) * 12.0) / count
+	var pitch: float = 254.0 if count <= 3 else card_w + 12.0
 	for id in game.pending_sticker_pack.items:
 		var sticker_id: String = id
 		var level: int = game.cup.stickers.get(id, 0)
-		var choice := button(modal, "", Rect2(58 + index * 254, 147, 236, 325), func():
+		var choice := button(modal, "", Rect2(58 + index * pitch, 147, card_w, 325), func():
 			var previous: Dictionary = game.cup.stickers.duplicate(true)
 			if not game.choose_sticker(sticker_id): return
 			purchase_error = ""
@@ -2641,11 +2652,13 @@ func render_pack_choice() -> void:
 		choice.name = "Sticker_" + id
 		for mode in ["normal", "hover", "pressed"]:
 			choice.add_theme_stylebox_override(mode, box(Color("091923") if mode == "normal" else Color("153c50"), gold if mode != "normal" else Color("785335"), 2))
-		shop_icon(choice, {"kind": "sticker", "effect": {"id": id}}, Rect2(46, 14, 144, 144))
-		shop_caption(choice, Stickers.NAMES[id], Rect2(8, 164, 220, 30), 18, gold)
-		shop_caption(choice, "Nivel %d → %d" % [level, level + 1], Rect2(8, 202, 220, 26), 17)
+		# El sticker se dibuja a escala entera: con cuatro o más tarjetas va a ×2 para entrar.
+		var icon_side: float = 144.0 if count <= 3 else 104.0
+		shop_icon(choice, {"kind": "sticker", "effect": {"id": id}}, Rect2((card_w - icon_side) / 2.0, 14, icon_side, icon_side))
+		shop_caption(choice, Stickers.NAMES[id], Rect2(8, 164, card_w - 16, 30), 18, gold)
+		shop_caption(choice, "Nivel %d → %d" % [level, level + 1], Rect2(8, 202, card_w - 16, 26), 17)
 		var growth: Dictionary = game.sticker_catalog[id]
-		var effect := label(choice, "+%s puntos\n+%s al multiplicador\npor nivel" % [number(growth.points_per_level), number(growth.multiplier_per_level)], Vector2(12, 242), 16, cream, 212)
+		var effect := label(choice, "+%s puntos\n+%s al multiplicador\npor nivel" % [number(growth.points_per_level), number(growth.multiplier_per_level)], Vector2(12, 242), 16, cream, card_w - 24)
 		effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		choice.tooltip_text = "Por nivel: +%s puntos y +%s al multiplicador. Categorías: %s." % [number(growth.points_per_level), number(growth.multiplier_per_level), ", ".join(Stickers.CATEGORIES[id])]
 		index += 1

@@ -76,7 +76,7 @@ func select(id: String) -> void:
 	for group in Achievements.GROUPS:
 		if group[0] == Achievements.DATA[id].group: group_name = group[1]
 	var status := "Conseguido" if id in earned else "Falta"
-	var progress := Achievements.progress_of(id, bosses_defeated, synergies_seen)
+	var progress := Achievements.progress_of(id, bosses_defeated, synergies_seen, profile_data)
 	if id not in earned and not progress.is_empty(): status += " (%d/%d)" % [progress.done, progress.total]
 	meta_label.text = group_name + " · " + status
 	var text := Achievements.text_of(id)

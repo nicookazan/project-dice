@@ -18,7 +18,10 @@ const TEXT_LEFT := 30.0
 const TEXT_WIDTH := 268.0
 
 ## Dibuja la hoja. `lines`: renglones de texto suelto (subtítulo). `entries`: [nombre del nodo, texto, acción, atenuada,
-## desactivada, ayuda]. Las opciones empiezan en el tercer renglón y van de a dos renglones. Devuelve los botones.
+## desactivada, ayuda, "same_row"]. Las opciones empiezan en el tercer renglón y van de a dos renglones; con "same_row"
+## una opción va a la derecha del mismo renglón que la anterior. Devuelve los botones.
+## Un renglón de `lines` puede ser también ["etiqueta", "valor"] (dato: etiqueta en negrita, valor a la derecha y
+## resaltador al pasar el mouse) o "#Subtítulo" (negrita y subrayado). Ver Estadísticas (tema 8, variante A).
 static func build(host, menu: Control, title: String, lines: Array, entries: Array, line_step := 1) -> Array:
 	var sheet := Control.new()
 	sheet.name = "MenuNotebook"
@@ -41,7 +44,10 @@ static func build(host, menu: Control, title: String, lines: Array, entries: Arr
 	# `line_step` 2: un renglón de aire entre líneas (para listas largas, como Estadísticas).
 	var row := line_step
 	for line in lines:
-		write(sheet, line, FIRST_RULE + RULE * row - BASE_GAP - 18.0 * SCALE, SCALE, false)
+		var top := FIRST_RULE + RULE * row - BASE_GAP - 18.0 * SCALE
+		if line is Array: stat_row(sheet, line[0], line[1], top)
+		elif line is String and line.begins_with("#"): heading_row(sheet, line.substr(1), top)
+		else: write(sheet, line, top, SCALE, false)
 		row += line_step
 	row = maxi(row, 3)
 	var buttons: Array = []
@@ -49,13 +55,57 @@ static func build(host, menu: Control, title: String, lines: Array, entries: Arr
 		if entry[0] == "": # renglón en blanco
 			row += 2
 			continue
+		var same_row: bool = entry.size() > 6 and entry[6] == "same_row"
+		if same_row: row -= 2
 		var item: Button = host.button(sheet, entry[1], Rect2(Vector2.ZERO, Vector2(TEXT_WIDTH / SCALE, 22)), entry[2], entry.size() > 4 and entry[4])
 		item.name = entry[0]
-		if entry.size() > 5: item.tooltip_text = entry[5]
+		if entry.size() > 5 and entry[5] != "": item.tooltip_text = entry[5]
 		skin(item, FIRST_RULE + RULE * row - BASE_GAP - 18.0 * SCALE, entry.size() > 3 and entry[3])
+		if same_row:
+			var width := Notebook.FONT.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Notebook.FONT_SIZE).x * SCALE
+			item.size.x = width / SCALE + 2.0
+			item.position.x = Notebook.RIGHT * 2.0 - 4.0 - width
 		buttons.append(item)
 		row += 2
 	return buttons
+
+## Dato de Estadísticas: etiqueta en negrita a la izquierda, valor en letra común a la derecha y resaltador amarillo
+## solo mientras el mouse está encima del renglón.
+static func stat_row(sheet: Control, key: String, value: String, top: float) -> Control:
+	var right: float = Notebook.RIGHT * 2.0 - 4.0
+	var row := Control.new()
+	row.name = "Stat_" + key.replace(" ", "_")
+	row.position = Vector2(TEXT_LEFT - 4.0, top + 6.0)
+	row.size = Vector2(right - TEXT_LEFT + 8.0, 26.0)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	var marker := ColorRect.new()
+	marker.name = "Marker"
+	marker.color = HIGHLIGHT
+	marker.size = row.size
+	marker.visible = false
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(marker)
+	row.mouse_entered.connect(func(): marker.visible = true)
+	row.mouse_exited.connect(func(): marker.visible = false)
+	sheet.add_child(row)
+	var label := write(sheet, key, top, SCALE, true)
+	label.name = "StatLabel"
+	var shown := write(sheet, value, top, SCALE, false)
+	shown.name = "StatValue"
+	shown.position.x = right - Notebook.FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, Notebook.FONT_SIZE).x * SCALE
+	return row
+
+## Subtítulo de Estadísticas: negrita y subrayado.
+static func heading_row(sheet: Control, text: String, top: float) -> Label:
+	var label := write(sheet, text, top, SCALE, true)
+	label.name = "StatHeading"
+	var line := ColorRect.new()
+	line.color = INK
+	line.position = Vector2(TEXT_LEFT, top + 26.0 * SCALE - 6.0)
+	line.size = Vector2(Notebook.BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Notebook.FONT_SIZE).x * SCALE + 4.0, 2.0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(line)
+	return label
 
 ## Letra de la libreta, sin marcos. `top` es dónde queda el borde de arriba de la letra, dentro de la hoja.
 static func skin(item: Button, top: float, dim := false) -> void:

@@ -46,15 +46,27 @@ const COLUMN_W := 256.0
 ## La calabaza del mate, al lado del termo: el clic hace lo mismo que el termo (lo ceba).
 const MATE_RECT := Rect2(1092, 418, 112, 124)
 
-## Renglones de «Estadísticas» (tema 2): los números de la partida guardada en uso y, aparte, los récords de después de
-## La Semilla («—» mientras no haya).
+## «Estadísticas», hoja General (temas 2 y 8): los números de la partida guardada en uso y, aparte, los récords de
+## después de La Semilla («—» mientras no haya). Cada dato es [etiqueta, valor] (MenuNotebook.stat_row).
 static func stats_lines(data: Dictionary) -> Array:
 	var records := ProfileStore.endless_records(data)
 	var shown := func(value: int) -> String: return str(value) if value > 0 else "—"
-	return ["Partidas: %d" % int(data.get("plays", 0)), "Ganadas: %d" % int(data.get("wins", 0)),
-		"Nivel más alto: %s" % shown.call(int(data.get("best_level", 0))), "", "Tras La Semilla:",
-		"Mejor mano: %s" % shown.call(records.best_hand), "Puntaje total: %s" % shown.call(records.total),
-		"Nivel más lejano: %s" % shown.call(records.level)]
+	var plays := int(data.get("plays", 0))
+	var wins := int(data.get("wins", 0))
+	return [["Partidas", str(plays)], ["Ganadas", str(wins)], ["Perdidas", str(maxi(plays - wins, 0))],
+		["Nivel más alto", shown.call(int(data.get("best_level", 0)))], "", "#Tras La Semilla",
+		["Mejor mano", shown.call(records.best_hand)], ["Total", shown.call(records.total)], ["Nivel", shown.call(records.level)]]
+
+## «Estadísticas», hoja Grupos (tema 8): veces que se anotó cada grupo, sumando partidas, contra los 50 que desbloquean
+## su medalla de maestría. Pasado el 50 se ve solo el número.
+const MASTERY_GOAL := 50
+static func group_lines(data: Dictionary) -> Array:
+	var uses: Dictionary = data.get(ProfileStore.USES_KEY, {})
+	var result: Array = []
+	for category in preload("res://scripts/boss_rules.gd").CATEGORIES:
+		var count := int(uses.get(category, 0))
+		result.append([category, str(count) if count >= MASTERY_GOAL else "%d/%d" % [count, MASTERY_GOAL]])
+	return result
 
 static func build(host) -> void:
 	var menu := Control.new()
@@ -75,11 +87,13 @@ static func build(host) -> void:
 			entries.append(["CollectionAchievements", "Logros", func(): open_achievements(host)])
 			entries.append(["", ""])
 			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
-		"stats":
+		"stats", "stats_groups":
 			title = "ESTADÍSTICAS"
-			lines = stats_lines(host.profile_view())
-			entries.append(["", ""])
+			var groups: bool = host.menu_panel == "stats_groups"
+			lines = group_lines(host.profile_view()) if groups else stats_lines(host.profile_view())
+			if groups: entries.append_array([["", ""], ["", ""]])
 			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
+			entries.append(["StatsPage", "General →" if groups else "Grupos →", func(): host.open_menu_panel("stats" if groups else "stats_groups"), false, false, "", "same_row"])
 		"modes":
 			title = "ELEGÍ UN MODO"
 			# «Normal» abre el recuadro de vasos (tema 5): ahí se elige con qué vaso se juega la campaña.
@@ -102,7 +116,7 @@ static func build(host) -> void:
 			entries.append(["Options", "Opciones", host.show_options])
 			entries.append(["Quit", "Salir", func(): host.request_navigation("quit")])
 			if OS.has_feature("debug"): entries.append(["NewRunDebug", "Nueva partida debug", func(): host.request_navigation("new_debug"), true])
-	var items: Array = MenuNotebook.build(host, menu, title, lines, entries, 2 if host.menu_panel == "stats" else 1)
+	var items: Array = MenuNotebook.build(host, menu, title, lines, entries, 2 if host.menu_panel.begins_with("stats") else 1)
 	var first: Button = items[0]
 	if host.menu_panel != "cups":
 		var dice := MenuDice.new()
@@ -215,6 +229,7 @@ static func open_coins(host) -> Control:
 	shelf.unlocked = profile.unlocked_coins.duplicate()
 	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
 	shelf.synergies_seen = profile.get("synergies_seen", []).duplicate()
+	shelf.profile_data = profile.duplicate(true)
 	host.ui.add_child(shelf)
 	return shelf
 
@@ -237,6 +252,7 @@ static func open_achievements(host) -> Control:
 	shelf.earned = profile.achievements.duplicate()
 	shelf.bosses_defeated = profile.bosses_defeated.duplicate()
 	shelf.synergies_seen = profile.get("synergies_seen", []).duplicate()
+	shelf.profile_data = profile.duplicate(true)
 	shelf.unlocked = profile.unlocked_coins.duplicate()
 	shelf.all_unlocked = profile.unlock_all
 	host.ui.add_child(shelf)

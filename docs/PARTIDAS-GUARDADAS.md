@@ -72,3 +72,9 @@ Ver [LOGROS-Y-DESBLOQUEOS](LOGROS-Y-DESBLOQUEOS.md). `VERSION = 2`; el contenido
 Clave opcional `endless_records` (`best_hand`, `total`, `level`, enteros ≥ 0): los récords de después de La Semilla ([MODO-SIN-FIN.md](MODO-SIN-FIN.md)). No cambia la versión; un archivo sin la clave sigue siendo válido. `record_progress` sube cada récord por separado con los hechos `{"kind": "endless"}`, también con «Desbloquear todo» (no desbloquean nada). La jugada debug y la de semilla elegida no los escriben. Perder después de La Semilla no suma jugada. Se ven en «Estadísticas» del menú principal.
 
 El guardado de «Continuar partida» pasa a la versión 17 (`save_migrations.gd: endless_v17`): suma `endless`, `endless_levels` y `endless_stats` vacíos.
+
+## Grupos anotados y salvadas (tema 8, 02/12/2026)
+
+Dos claves opcionales más, sin cambiar la versión: `category_uses` (`{"Par": n, …}`, solo los siete grupos) y `skull_saves` (veces que la calavera salvó un encuentro). Las suma `record_progress` con los hechos de mano (`category`) y `{"kind": "skull"}`, también con «Desbloquear todo». Se ven en «Estadísticas» (hoja Grupos) y dan los logros de maestría. Las derrotas no se guardan aparte: son jugadas menos ganadas.
+
+«Estadísticas» pasa a dos hojas (General y Grupos), con la etiqueta en negrita, el número a la derecha y el resaltador solo con el mouse encima (`MenuNotebook.stat_row`).

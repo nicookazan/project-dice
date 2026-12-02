@@ -36,7 +36,8 @@ const MEDAL_IDS = [
 	"yerba", "fans", "counterpower", "on_credit", "all_or_nothing", "napa", "eternal_brewer", "full_moon", "the_house", "orbit",
 	"instant", "all_seeing_eye", "icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
 	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow",
-	"syn_whirl", "syn_chain", "syn_alchemist"]
+	"syn_whirl", "syn_chain", "syn_alchemist",
+	"mastery_pair", "mastery_twopair", "mastery_trio", "mastery_straight", "mastery_full", "mastery_poker", "mastery_generala", "skull"]
 const Coins = preload("res://scripts/coins.gd")
 ## Brillo de las icónicas (01/12/2026): una franja de luz las cruza cada tanto. No brillan en silueta (bloqueadas en
 ## Colecciones) ni con «Movimiento reducido» (main.gd copia la preferencia en `reduced_motion`).
