@@ -70,6 +70,50 @@ static func draw_on_thermos(canvas: CanvasItem, origin: Vector2, id: String, axi
 		elif angle > 0.65: shade = 0.8
 		canvas.draw_texture_rect_region(THERMOS_SHEET, Rect2(origin + Vector2(x0, top), Vector2(x1 - x0, side)), Rect2(index * THERMOS_CELL + column, style * THERMOS_CELL, 1, THERMOS_CELL), Color(shade, shade, shade))
 
+## Thermos space (the ring textures and the thermos art share it).
+const THERMOS_SPACE := Vector2i(144, 350)
+const RING_GOLD := Color8(255, 224, 120)
+
+## Gold outline (2 px, following the silhouette) of the sticker exactly as draw_on_thermos lays it on the thermos,
+## in thermos space. Built from stickers-termo-v5.png, so it always matches the current shapes and tilts.
+static func thermos_ring(id: String, level_value := 1, axis := 86.0, radius := 46.0) -> Image:
+	var sheet := THERMOS_SHEET.get_image()
+	if sheet.is_compressed(): sheet.decompress()
+	var index: int = IDS.find(id)
+	if index < 0: index = 1
+	var spot: Array = THERMOS_SPOTS.get(id, THERMOS_SPOTS.trio)
+	var side := THERMOS_CELL * 2.0
+	var style := style_for_level(level_value)
+	var top := int(_snap(spot[0].y - side / 2.0))
+	var left0: float = spot[0].x - side / 2.0
+	var w := THERMOS_SPACE.x
+	var h := THERMOS_SPACE.y
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	for column in range(THERMOS_CELL):
+		var left := left0 + column * 2.0
+		var x0 := int(_snap(surface_point(Vector2(left, 0), axis, radius).x))
+		var x1 := int(_snap(surface_point(Vector2(left + 2.0, 0), axis, radius).x))
+		if x1 <= x0: continue
+		for row in range(THERMOS_CELL):
+			if sheet.get_pixel(index * THERMOS_CELL + column, style * THERMOS_CELL + row).a <= 0.0: continue
+			for y in range(top + row * 2, top + row * 2 + 2):
+				for x in range(x0, x1):
+					if x >= 0 and x < w and y >= 0 and y < h: mask[y * w + x] = 1
+	# Two steps of a cross-shaped dilation (same as the other rings of the bar), minus the sticker itself.
+	var grown := mask
+	for step in 2:
+		var next := grown.duplicate()
+		for y in h:
+			for x in w:
+				if grown[y * w + x] == 1: continue
+				if (x > 0 and grown[y * w + x - 1] == 1) or (x < w - 1 and grown[y * w + x + 1] == 1) or (y > 0 and grown[(y - 1) * w + x] == 1) or (y < h - 1 and grown[(y + 1) * w + x] == 1): next[y * w + x] = 1
+		grown = next
+	var ring := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for i in w * h:
+		if grown[i] == 1 and mask[i] == 0: ring.set_pixel(i % w, i / w, RING_GOLD)
+	return ring
+
 ## Where the whole cell lands for a requested rect: centered, at the integer scale closest to FOOTPRINT filling it.
 static func big_rect(rect: Rect2) -> Rect2:
 	var factor := maxf(1.0, roundf(minf(rect.size.x, rect.size.y) / FOOTPRINT))

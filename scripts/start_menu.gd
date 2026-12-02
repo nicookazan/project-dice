@@ -20,6 +20,7 @@ const CoinArt = preload("res://scripts/coin_art.gd")
 const Cups = preload("res://scripts/cups.gd")
 const CupPreview = preload("res://scripts/cup_preview.gd")
 const ValidationProfile = preload("res://scripts/validation_profile.gd")
+const ProfileStore = preload("res://scripts/profile_store.gd")
 
 ## Paños de la mesa (coordenadas lógicas 1440 × 900), dentro del borde dorado. El izquierdo tiene el costado inclinado.
 const PANO1 := Rect2(350, 320, 340, 330)
@@ -45,6 +46,16 @@ const COLUMN_W := 256.0
 ## La calabaza del mate, al lado del termo: el clic hace lo mismo que el termo (lo ceba).
 const MATE_RECT := Rect2(1092, 418, 112, 124)
 
+## Renglones de «Estadísticas» (tema 2): los números de la partida guardada en uso y, aparte, los récords de después de
+## La Semilla («—» mientras no haya).
+static func stats_lines(data: Dictionary) -> Array:
+	var records := ProfileStore.endless_records(data)
+	var shown := func(value: int) -> String: return str(value) if value > 0 else "—"
+	return ["Partidas: %d" % int(data.get("plays", 0)), "Ganadas: %d" % int(data.get("wins", 0)),
+		"Nivel más alto: %s" % shown.call(int(data.get("best_level", 0))), "", "Tras La Semilla:",
+		"Mejor mano: %s" % shown.call(records.best_hand), "Puntaje total: %s" % shown.call(records.total),
+		"Nivel más lejano: %s" % shown.call(records.level)]
+
 static func build(host) -> void:
 	var menu := Control.new()
 	menu.name = "MainMenu"
@@ -62,6 +73,11 @@ static func build(host) -> void:
 			entries.append(["CollectionCoins", "Medallas y monedas", func(): open_coins(host)])
 			entries.append(["CollectionSynergies", "Sinergias", func(): open_synergies(host)])
 			entries.append(["CollectionAchievements", "Logros", func(): open_achievements(host)])
+			entries.append(["", ""])
+			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
+		"stats":
+			title = "ESTADÍSTICAS"
+			lines = stats_lines(host.profile_view())
 			entries.append(["", ""])
 			entries.append(["PanelBack", "← Volver", func(): host.open_menu_panel("")])
 		"modes":
@@ -82,10 +98,11 @@ static func build(host) -> void:
 			if host.has_run_save(): entries.append(["ContinueRun", "Continuar partida", host.continue_run])
 			entries.append(["NewRun", "Nueva partida", func(): host.request_navigation("new")])
 			entries.append(["Collections", "Colecciones", func(): host.open_menu_panel("collections")])
+			entries.append(["Stats", "Estadísticas", func(): host.open_menu_panel("stats")])
 			entries.append(["Options", "Opciones", host.show_options])
 			entries.append(["Quit", "Salir", func(): host.request_navigation("quit")])
 			if OS.has_feature("debug"): entries.append(["NewRunDebug", "Nueva partida debug", func(): host.request_navigation("new_debug"), true])
-	var items: Array = MenuNotebook.build(host, menu, title, lines, entries)
+	var items: Array = MenuNotebook.build(host, menu, title, lines, entries, 2 if host.menu_panel == "stats" else 1)
 	var first: Button = items[0]
 	if host.menu_panel != "cups":
 		var dice := MenuDice.new()

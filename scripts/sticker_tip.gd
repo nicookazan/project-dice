@@ -3,6 +3,7 @@ extends Control
 ## mouse sobre el sticker: a la izquierda del termo en la mesa, a la derecha en la tienda. Solo presentación.
 
 const Stickers = preload("res://scripts/stickers.gd")
+const StickerArt = preload("res://scripts/sticker_art.gd")
 const Tip = preload("res://scripts/item_tooltip.gd")
 const GOLD := "f0c850"
 const SIZE := Vector2(314, 72)
@@ -46,7 +47,7 @@ func _ready() -> void:
 ## `rect` es el sticker en pantalla. `to_right`: la ventanita va a la derecha (tienda) en vez de a la izquierda (mesa).
 func show_for(id: String, level: int, catalog: Dictionary, rect: Rect2, to_right: bool, thermos_origin := Vector2.ZERO) -> void:
 	label.text = bbcode(id, level, catalog)
-	ring.texture = ring_texture(id)
+	ring.texture = ring_texture(id, level)
 	ring.position = thermos_origin
 	if to_right: panel.position = Vector2(rect.end.x + GAP, rect.position.y - 20.0)
 	else: panel.position = Vector2(rect.position.x - SIZE.x - GAP - 2.0, rect.position.y - 28.0)
@@ -54,10 +55,12 @@ func show_for(id: String, level: int, catalog: Dictionary, rect: Rect2, to_right
 
 static var ring_cache: Dictionary = {}
 
-## Aro dorado del sticker en el espacio del termo (lo genera tools/art/make_bar_props.py).
-static func ring_texture(id: String) -> Texture2D:
-	if not ring_cache.has(id): ring_cache[id] = load("res://assets/art/pixel-v3/aro-sticker-%s-v3.png" % id)
-	return ring_cache[id]
+## Aro dorado del sticker en el espacio del termo: sigue la silueta y la inclinación con que se dibuja hoy
+## (StickerArt.thermos_ring, desde stickers-termo-v5.png). Uno por sticker y estilo (calcomanía o borde dorado).
+static func ring_texture(id: String, level := 1) -> Texture2D:
+	var key := "%s:%d" % [id, StickerArt.style_for_level(level)]
+	if not ring_cache.has(key): ring_cache[key] = ImageTexture.create_from_image(StickerArt.thermos_ring(id, level))
+	return ring_cache[key]
 
 ## Lo que el sticker suma en su categoría con este nivel; sale de la misma función que usa la puntuación.
 static func effect(id: String, level: int, catalog: Dictionary) -> Dictionary:

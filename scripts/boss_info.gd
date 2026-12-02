@@ -8,10 +8,10 @@ const Coins = preload("res://scripts/coins.gd")
 ## Datos del jefe del nivel actual, aunque el encuentro actual sea un rival.
 static func boss_entry(game) -> Dictionary:
 	if not game.campaign.is_empty() and game.is_seed():
-		var guardian: Dictionary = Campaign.candidate(game.campaign[game.level_index], game.selected_bosses.get(str(game.level_index), ""))
+		var guardian: Dictionary = game.level_boss()
 		return {"name": Campaign.SEED_NAME, "rule": game.boss_rule, "target": game.target(), "reward": guardian.get("base_reward", Campaign.NORMAL_REWARD)}
 	if not game.campaign.is_empty() and game.selected_bosses.has(str(game.level_index)):
-		var chosen: Dictionary = Campaign.candidate(game.campaign[game.level_index], game.selected_bosses[str(game.level_index)])
+		var chosen: Dictionary = game.level_boss()
 		if not chosen.is_empty(): return {"name": chosen.name, "rule": chosen.rule, "target": chosen.target, "reward": chosen.base_reward}
 	if game.tutorial: return {"name": Catalog.TUTORIAL_BOSS.name, "rule": game.boss_rule, "target": Catalog.TUTORIAL_BOSS.fixed_target, "reward": 0}
 	for encounter in game.level_encounters:
@@ -23,7 +23,7 @@ static func power_text(rule: Dictionary) -> String:
 	return row.text if not row.is_empty() else BossRules.description(rule)
 
 static func is_god(game) -> bool:
-	return not game.campaign.is_empty() and game.level_index == game.campaign.size() - 1
+	return not game.campaign.is_empty() and game.base_level_index() == game.campaign.size() - 1
 
 static func draw_text(game, rule: Dictionary) -> String:
 	## Resultado de los sorteos propios del jefe, solo cuando ya ocurrieron.

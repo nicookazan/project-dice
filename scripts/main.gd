@@ -810,6 +810,8 @@ func record_finished_run() -> void:
 	# Con la semilla elegida no se suma nada: ni jugadas ni victorias ni nivel ni desbloqueos.
 	if game.seeded: return
 	if not profiles_enabled or profile_slot == 0: return
+	# Después de La Semilla la jugada ya contó como victoria: perder no suma otra jugada (los récords van con los hechos).
+	if game.endless: return
 	var level: int = game.level_index + 1 if not game.campaign.is_empty() else 1
 	var result: Dictionary = profile_store.record_run(profile_slot, {"won": game.phase == "won", "level": level, "tutorial": game.tutorial, "debug": game.debug_mode})
 	profile_message = "" if result.ok else result.message
@@ -940,6 +942,11 @@ func show_level_picker() -> void:
 			close_game_menu()
 			act(func(): game.jump_to_level(level_id)), current or not game.can_jump_to_level(index), index == game.level_index)
 		go.name = "Level_%d" % (index + 1)
+	# Modo sin fin: arranca el nivel 8 como si se hubiera ganado La Semilla y elegido «Seguir jugando».
+	var after := button(card, "Después de La Semilla" + ("  (actual)" if game.endless else ""), Rect2(310, 348, 230, 52), func():
+		close_game_menu()
+		act(func(): game.jump_to_endless()), game.phase in Game.LEVEL_JUMP_BLOCKED, game.endless)
+	after.name = "Level_Endless"
 	button(card, "Volver", Rect2(60, 430, 480, 48), func(): show_game_menu()).name = "Back"
 
 ## Destinos: "menu" (abandonar la jugada), "new" (nueva partida: elegir modo), "tutorial" (jugar el tutorial, desde Opciones), "new_debug" (solo desarrollo),
@@ -2703,7 +2710,9 @@ func render_result() -> void:
 		render_tutorial_end()
 		return
 	var modal := panel(ui, Rect2(400, 240, 640, 480), Color("263c3d"), gold)
-	if game.phase == "lost":
+	if game.phase == "lost" and game.endless:
+		render_endless_end(modal)
+	elif game.phase == "lost":
 		label(modal, "ESTA VEZ, GANÓ EL AZAR", Vector2(36, 33), 29, gold)
 		label(modal, "%d / %d puntos\n\n%s: se agotaron las manos sin llegar al objetivo.\nPodés volver a intentar con la misma semilla\no empezar una nueva partida." % [game.points, game.target(), "Nivel %d, encuentro %d" % [game.level_index + 1, game.rival + 1] if not game.campaign.is_empty() else "Rival %d" % (game.rival + 1)], Vector2(36, 103), 21, cream, 560)
 		button(modal, "Reintentar misma semilla", Rect2(36, 306, 566, 49), func(): start_new_run(game.run_seed, false, false, true), false, true).tooltip_text = "Con la misma semilla la partida no suma nada a tu progreso."
@@ -2720,6 +2729,21 @@ func render_result() -> void:
 			credits.name = "ShowCredits"
 		else: button(modal, "Prototipo completado · volver a jugar", Rect2(36, 371, 566, 49), new_run_from_result, false, true)
 	button(modal, "Volver al menú", Rect2(36, 437, 566, 36), func(): request_navigation("menu"))
+
+## Fin del modo sin fin (se perdió después de La Semilla): hasta dónde se llegó y los récords de la jugada.
+func render_endless_end(modal: Control) -> void:
+	label(modal, "HASTA ACÁ LLEGASTE", Vector2(36, 33), 29, gold)
+	var stats: Dictionary = game.endless_stats
+	var previous: Dictionary = stats.get("previous", {})
+	var rows := [["Nivel más lejano", "level"], ["Mejor mano", "best_hand"], ["Puntaje total", "total"]]
+	var text := "Nivel %d · %d / %d puntos\n" % [game.level_index + 1, game.points, game.target()]
+	for row in rows:
+		var value := int(stats.get(row[1], 0))
+		var beaten: bool = not previous.is_empty() and value > int(previous.get(row[1], 0))
+		text += "\n%s: %d%s" % [row[0], value, "  · Nuevo récord" if beaten else ""]
+	var body := label(modal, text, Vector2(36, 96), 21, cream, 560)
+	body.name = "EndlessEnd"
+	button(modal, "Nueva partida", Rect2(36, 371, 566, 49), new_run_from_result, false, true)
 
 ## Desde la pantalla de victoria o derrota: vuelve al menú y hace la pregunta del tutorial de la jugada nueva.
 func new_run_from_result() -> void:
@@ -2971,17 +2995,54 @@ func show_rewards() -> void:
 	showing_rewards = true
 	render()
 
-## Recompensas por ganarle a La Semilla: mecánica posterior, todavía sin definir.
+## Premio de ganarle a La Semilla con el vaso de la jugada (temas 4 y 5): el vaso siguiente y la medalla icónica del
+## vaso. Cada línea dice si es nuevo o si ya se tenía. La jugada debug y la de semilla elegida no desbloquean nada.
+func seed_prize_lines() -> Array:
+	var achievement: String = "seed_" + game.cup_kind
+	# [texto, femenino]
+	var items: Array = []
+	var next_cup := Cups.unlocked_by_achievement(achievement)
+	if next_cup != "": items.append(["Vaso: " + Cups.name_of(next_cup), false])
+	for coin in Achievements.unlocks_of(achievement): items.append(["Medalla icónica: " + str(Coins.definition(coin).get("name", coin)), true])
+	var note := func(item: Array, male: String, female: String) -> String: return item[0] + (female if item[1] else male)
+	if game.debug_mode or game.seeded or game.tutorial: return items.map(func(item): return note.call(item, " (esta partida no desbloquea)", " (esta partida no desbloquea)"))
+	var data := profile_view()
+	if data.get("unlock_all", false): return items.map(func(item): return note.call(item, " (ya desbloqueado)", " (ya desbloqueada)"))
+	var fresh: bool = achievement in data.get("unseen", [])
+	return items.map(func(item): return note.call(item, "", "") if fresh else note.call(item, " (ya lo tenías)", " (ya la tenías)"))
+
+## Recompensas por ganarle a La Semilla y la elección: seguir jugando (modo sin fin) o terminar.
 func render_rewards() -> void:
 	var backdrop := panel(ui, Rect2(0, 0, 1440, 900), Color.BLACK)
 	backdrop.name = "Rewards"
-	var title := label(backdrop, "RECOMPENSAS", Vector2(320, 300), 34, Color("5cff6a"), 800)
+	var title := label(backdrop, "RECOMPENSAS", Vector2(320, 260), 34, Color("5cff6a"), 800)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var body := label(backdrop, "Las recompensas por ganarle a La Semilla todavía no están definidas.", Vector2(320, 380), 20, cream, 800)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var back := button(backdrop, "Volver al inicio", Rect2(570, 760, 300, 50), back_to_start, false, true)
+	var lines := seed_prize_lines()
+	for i in lines.size():
+		var line := label(backdrop, lines[i], Vector2(320, 340 + i * 40), 22, cream, 800)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.name = "Prize_%d" % i
+	var keep := button(backdrop, "Seguir jugando", Rect2(410, 700, 300, 50), keep_playing, false, true)
+	keep.name = "KeepPlaying"
+	var back := button(backdrop, "Terminar", Rect2(730, 700, 300, 50), back_to_start)
 	back.name = "CreditsBack"
-	back.grab_focus()
+	keep.grab_focus()
+
+## «Seguir jugando»: la mesa vuelve (sin Matrix ni semilla) y la jugada sigue en la tienda; al salir, el nivel 8.
+func keep_playing() -> void:
+	game.endless_stats["previous"] = ProfileStore.endless_records(profile_view()) if not (game.debug_mode or game.seeded) else {}
+	if not game.continue_endless(): return
+	showing_credits = false
+	showing_rewards = false
+	finale_anim = ""
+	finale_shown = ""
+	if is_instance_valid(background): background.finale.stop()
+	ui.position = Vector2.ZERO
+	if is_instance_valid(seed_display): seed_display.modulate.a = 1.0
+	clear_picks()
+	repair_selection.clear()
+	purchase_error = ""
+	render()
 
 func back_to_start() -> void:
 	showing_credits = false

@@ -6,6 +6,8 @@ Implementada y verificada con datos provisionales `hasta-dios-prueba-v1`. **1959
 
 `scripts/campaign.gd` contiene siete niveles, cada uno con dos rivales y un jefe: **21 encuentros**. Los niveles 1–6 tienen tres candidatos propios (18 alternativos, de los que se enfrentan seis); Dios tiene tres reglas alternativas propias y se enfrenta una. Todos usan poderes ya implementados en 17 y suspensión D09. Nombres/objetivos/recompensas se fijaron para prueba en [DATOS-DE-PRUEBA-CAMPANA.md](DATOS-DE-PRUEBA-CAMPANA.md), sin convertirlos en catálogo final aprobado.
 
+Después de La Semilla (encuentro 22) se puede seguir: niveles 8+ que recorren estos siete en orden, con objetivos propios. Ver [MODO-SIN-FIN.md](MODO-SIN-FIN.md).
+
 El objetivo de un rival procede de su nivel/posición; el del jefe y su recompensa base de la definición elegida. No se consulta el poder del inventario para ajustar dificultad. Los valores de prueba usan base $8, más las reglas previas de manos sobrantes, exceso e intereses. El motor acepta otra base explícita de jefe y la prueba verifica que se use ese dato.
 
 Al entrar a un nivel se sortea uno de sus tres candidatos una sola vez, se guarda su ID y se anuncia. Consultar mapa, tirar, comprar, renovar o cargar no cambia el jefe ya anunciado. Los jefes futuros se anuncian cuando se entra a su nivel. El listado muestra los 21 lugares y sus estados, sin botones de salto.

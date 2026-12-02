@@ -40,6 +40,13 @@ static func reward(pending: Dictionary, stickers: Dictionary) -> bool:
 	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer(pending.section, choice, stickers)): return false
 	return pending.offer.is_empty() or pending.offer in pending.choices
 
+## Números de la jugada después de La Semilla: vacíos sin modo sin fin; si no, tres enteros ≥ 0 y los récords previos.
+static func endless_stats(endless: bool, stats: Dictionary) -> bool:
+	if not endless: return stats.is_empty() or stats.keys() == ["previous"]
+	for key in ["best_hand", "total", "level"]:
+		if not stats.get(key) is int or stats[key] < 0: return false
+	return stats.get("previous") is Dictionary
+
 static func ids(value: Variant) -> bool:
 	if not value is Array or value.size() > 5: return false
 	var seen: Array = []
@@ -86,6 +93,7 @@ static func validate(data: Variant) -> String:
 	if not BossRules.valid_encounters(g.level_encounters) or not BossRules.valid_rule(g.boss_rule): return "definición de jefe o recorrido inválida"
 	if g.phase not in PHASES or g.rival < 0 or g.rival >= g.level_encounters.size() or g.hand not in [1, 2, 3] or g.points < 0 or g.rolls_left < 0 or g.rolls_left > 100 or g.rolls_made < 0 or g.rolls_made > 100: return "fase o contadores fuera de rango"
 	if not Campaign.valid_progress(g): return "progreso de campaña inconsistente"
+	if not endless_stats(g.endless, g.endless_stats): return "números del modo sin fin inválidos"
 	if g.hand_mult_bonus < 0 or g.hand_mult_bonus > 1000 or g.hand_points_bonus < 0 or g.hand_points_bonus > 1000000 or g.visit_discount < 0.0 or g.visit_discount > 0.9: return "bonos de moneda fuera de rango"
 	if g.bonus_hands < 0 or g.bonus_hands > 10 or g.hand_flags.size() > Coins.HAND_FLAGS.size() or not g.hand_flags.all(func(flag): return flag in Coins.HAND_FLAGS): return "monedas de la mano inválidas"
 	if g.phase != "play" and not g.hand_flags.is_empty(): return "monedas de la mano fuera de lugar"
@@ -187,7 +195,7 @@ static func validate(data: Variant) -> String:
 	if g.shop_closed and g.phase not in ["perk", "lobby"]: return "tienda cerrada fuera de lugar"
 	if g.phase in ["hand_result", "reward", "repair", "lobby", "won", "lost"] and not skipped and g.last_score.is_empty(): return "falta resultado anotado"
 	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"] and not skipped and g.points < g.level_encounters[g.rival].target: return "cobro sin objetivo cumplido"
-	var has_next: bool = g.rival + 1 < g.level_encounters.size() or (not g.campaign.is_empty() and g.level_index + 1 < g.campaign.size())
+	var has_next: bool = g.rival + 1 < g.level_encounters.size() or (not g.campaign.is_empty() and (g.endless or g.level_index + 1 < g.campaign.size()))
 	if (g.phase == "won" and has_next) or (g.phase in ["reward", "bonus", "perk", "lobby"] and not has_next) or (g.phase == "lost" and (g.hand != hand_limit or g.points >= g.level_encounters[g.rival].target)): return "final inconsistente"
 	if g.phase in ["reward", "repair", "bonus", "lobby", "won", "shop", "purchase_target", "sticker_choice", "coin_choice"] and not skipped:
 		for key in ["base", "hands", "excess", "interest", "total"]:
