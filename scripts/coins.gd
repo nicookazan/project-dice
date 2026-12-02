@@ -17,7 +17,8 @@ const PASSIVES = [
 	"fans", "counterpower", "on_credit", "all_or_nothing",
 	"napa", "eternal_brewer", "full_moon", "the_house", "orbit", "instant", "all_seeing_eye",
 	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
-	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist"]
+	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist",
+	"mastery_pair", "mastery_twopair", "mastery_trio", "mastery_straight", "mastery_full", "mastery_poker", "mastery_generala", "skull"]
 ## Monedas que se pueden tener varias veces (una copia por ranura). El resto de las pasivas es de una sola copia.
 const STACKABLE = ["vendor_gift"]
 ## Monedas bloqueadas: no salen en la tienda ni en las ventajas hasta que la partida guardada las desbloquea con un logro
@@ -28,7 +29,8 @@ const LOCKED = ["vendor_gift", "extra_roll_perm", "extra_hand",
 	"icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed",
 	"bosshunter", "fire_brazier", "water_sudestada", "electric_storm", "earth_terruno", "wind_pampero",
 	"iron_forge", "copper_wire", "gold_fever", "wood_quebracho", "sixes", "served", "collection",
-	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist"]
+	"syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove", "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist",
+	"mastery_pair", "mastery_twopair", "mastery_trio", "mastery_straight", "mastery_full", "mastery_poker", "mastery_generala", "skull"]
 const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "free_renewal_use", "repair_gem", "free_reroll_use",
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
 	"reroll_all", "flip_die", "boss_shield",
@@ -61,6 +63,7 @@ const SHORT = {
 	"icon_debut": "I1", "icon_elements": "I2", "icon_materials": "I3", "icon_electrician": "I4", "icon_mixed": "I5",
 	"syn_affinity": "Af", "syn_forge": "Fr", "syn_cable": "Cp", "syn_goldsmith": "Ob", "syn_carpenter": "Ca", "syn_stove": "Fg",
 	"syn_cistern": "Al", "syn_rod": "Pr", "syn_furrow": "Su", "syn_whirl": "Re", "syn_chain": "RC", "syn_alchemist": "Aq",
+	"mastery_pair": "Yu", "mastery_twopair": "Es", "mastery_trio": "3d", "mastery_straight": "Ef", "mastery_full": "CL", "mastery_poker": "MM", "mastery_generala": "[]", "skull": "Ca",
 	"downpour": "Ch", "clod": "Tr", "file_up": "+1", "tip": "Pr", "infusion": "If", "lent_sticker": "S+", "wild_once": "?1",
 	"double_or_nothing": "DN", "set_six": "→6", "second_chance": "+M"}
 
@@ -311,6 +314,25 @@ const DATA = {
 		"effects": [{"kind": "synergy_factor", "minimum": 3, "factor": 1.5}]},
 	"syn_alchemist": {"code": "C99", "name": "Alquimista", "description": "+1 mult por cada sinergia activa en la combinación.", "rarity": "epic", "family": "synergy",
 		"effects": [{"kind": "synergy_mult", "amount": 1}]},
+	# Maestría (tema 8, 02/12/2026): una por grupo, bloqueada hasta anotar 50 veces ese grupo en la partida guardada.
+	# Cada una potencia algo que ninguna otra medalla tocaba. Montos provisionales (tema 6).
+	"mastery_pair": {"code": "C100", "name": "Yunta", "description": "La recompensa de cada rival ofrece 3 opciones en vez de 2.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "reward_options", "amount": 1}]},
+	"mastery_twopair": {"code": "C101", "name": "Espejo", "description": "Las mejoras de número de los dados de la combinación cuentan el doble.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "number_factor", "amount": 1}]},
+	"mastery_trio": {"code": "C102", "name": "Tercero en discordia", "description": "Al saltear un rival, la ventaja se cobra dos veces.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "skip_rounds", "amount": 1}]},
+	"mastery_straight": {"code": "C103", "name": "Escalafón", "description": "El cobro por exceso de puntos vale el doble y no tiene tope.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "excess_factor", "amount": 1}]},
+	"mastery_full": {"code": "C104", "name": "Casa llena", "description": "Cada mano sin usar paga $5 en vez de $2 al cobrar.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "unused_hand_cash", "amount": 3}]},
+	"mastery_poker": {"code": "C105", "name": "Mazo marcado", "description": "Los paquetes de stickers traen una opción más para elegir.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "pack_options", "amount": 1}]},
+	"mastery_generala": {"code": "C106", "name": "Medalla en blanco", "description": "Tocala en la mesa: copia al azar una de tus medallas (no icónica) y queda convertida en ella. Es la única forma de tener dos iguales.", "rarity": "epic", "family": "mastery",
+		"effects": [{"kind": "blank_copy", "amount": 1}]},
+	# Calavera (tema 8): se desbloquea al perder 10 partidas.
+	"skull": {"code": "C107", "name": "Calavera", "description": "Si un encuentro se termina sin llegar al objetivo, se rompe y te da una mano más.", "rarity": "rare", "family": "risk",
+		"effects": [{"kind": "survive", "amount": 1}]},
 	# Monedas de un uso de la segunda tanda.
 	"downpour": {"code": "U19", "name": "Chaparrón", "description": "En esta mano, el agua suma su +5 con cualquier número. Se consume.", "rarity": "common", "family": "use", "scope": "element", "duration": "hand", "contexts": ["play"],
 		"effects": [{"kind": "use_hand_flag", "flag": "water_any"}]},

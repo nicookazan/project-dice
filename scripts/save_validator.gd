@@ -36,7 +36,7 @@ static func reward(pending: Dictionary, stickers: Dictionary) -> bool:
 	var skip: bool = pending.source == "skip"
 	if skip and (not pending.get("picks_left") is int or pending.picks_left < 1 or pending.picks_left > SkipPerks.DICE_PICKS or not pending.has("choices")): return false
 	if not pending.has("choices"): return Purchases.valid_offer(pending.section, pending.offer, stickers)
-	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > (SkipPerks.DICE_OPTIONS if skip else 2): return false
+	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > (SkipPerks.DICE_OPTIONS if skip else 5): return false # 2, o más con Yunta (C100)
 	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer(pending.section, choice, stickers)): return false
 	return pending.offer.is_empty() or pending.offer in pending.choices
 
@@ -46,6 +46,11 @@ static func endless_stats(endless: bool, stats: Dictionary) -> bool:
 	for key in ["best_hand", "total", "level"]:
 		if not stats.get(key) is int or stats[key] < 0: return false
 	return stats.get("previous") is Dictionary
+
+## Candidatos de un paquete a elegir: tres stickers distintos, o más con Mazo marcado (C105).
+static func pack_items(items: Variant, catalog: Dictionary) -> bool:
+	if not items is Array or items.size() < 3 or items.size() > Stickers.NAMES.size(): return false
+	return Stickers.offer("choose_one", items.slice(0, 3), 0, catalog).size() > 0 and items.all(func(id): return id is String and Stickers.defined(id, catalog) and items.count(id) == 1)
 
 static func ids(value: Variant) -> bool:
 	if not value is Array or value.size() > 5: return false
@@ -103,7 +108,7 @@ static func validate(data: Variant) -> String:
 	var coin_perk: bool = g.phase == "perk" and SkipPerks.COIN_PACKS.has(perk)
 	if (g.phase == "coin_choice" or coin_perk) != (not g.pending_coin_pack.is_empty()): return "paquete de monedas pendiente inconsistente"
 	if perk == "dice" and g.pending_reward.get("source") != "skip": return "mejoras de ventaja faltantes"
-	if perk == "stickers" and (g.pending_sticker_pack.get("source") != "skip" or not g.pending_sticker_pack.get("items") is Array or Stickers.offer("choose_one", g.pending_sticker_pack.items, 0, g.sticker_catalog).is_empty() or not g.pending_perk.get("step") is int): return "paquete de ventaja inválido"
+	if perk == "stickers" and (g.pending_sticker_pack.get("source") != "skip" or not g.pending_sticker_pack.get("items") is Array or not pack_items(g.pending_sticker_pack.items, g.sticker_catalog) or not g.pending_perk.get("step") is int): return "paquete de ventaja inválido"
 	if (g.phase == "bonus" and g.pending_reward.is_empty()) or (not g.pending_reward.is_empty() and g.phase not in ["reward", "repair", "bonus"] and not (perk == "dice" and g.pending_reward.get("source") == "skip")): return "recompensa pendiente inconsistente"
 	if not g.pending_reward.is_empty() and not reward(g.pending_reward, g.sticker_catalog): return "recompensa inválida"
 	if not BossRules.valid_state(g.boss_rule, g.boss_state, BossRules.has_power(g.level_encounters[g.rival].kind)): return "estado del jefe inválido"
@@ -169,7 +174,9 @@ static func validate(data: Variant) -> String:
 			if def.is_empty() or coin.instance_id < 1 or coin.instance_id > g.coin_instance_sequence or coin.instance_id in instances: return "identidad de moneda inválida"
 			instances.append(coin.instance_id)
 			if list == inventory.equipped:
-				if def.type != "passive" or (coin.coin_id in equipped and not Coins.stackable(coin.coin_id)): return "moneda equipada inválida"
+				# Una copia de la Medalla en blanco (C106, `copy`) puede repetir una medalla que ya está.
+				if coin.has("copy") and coin.copy != true: return "copia de medalla inválida"
+				if def.type != "passive" or (coin.coin_id in equipped and not Coins.stackable(coin.coin_id) and not coin.get("copy", false) and not inventory.equipped.any(func(other): return other.get("copy", false) and other.coin_id == coin.coin_id)): return "moneda equipada inválida"
 				equipped.append(coin.coin_id)
 			elif def.type != "consumable": return "moneda de un uso inválida"
 	if equipped.filter(func(id): return Coins.iconic(id)).size() > 1: return "más de una medalla icónica"
@@ -226,8 +233,8 @@ static func validate(data: Variant) -> String:
 		if p.target.has("face_index") and (not p.target.face_index is int or p.target.face_index < 0 or p.target.face_index > 5): return "cara objetivo inválida"
 	if g.phase == "sticker_choice":
 		var p: Dictionary = g.pending_sticker_pack
-		if not p.get("items") is Array or p.items.size() != 3 or not p.get("paid") is int or p.get("kind") != "choose_one" or not p.get("offer_id") is String: return "paquete pendiente inválido"
-		if Stickers.offer("choose_one", p.items, p.paid, g.sticker_catalog).is_empty(): return "candidatos de paquete inválidos"
+		if not p.get("items") is Array or p.items.size() < 3 or not p.get("paid") is int or p.get("kind") != "choose_one" or not p.get("offer_id") is String: return "paquete pendiente inválido"
+		if not pack_items(p.items, g.sticker_catalog) or not p.get("paid") is int or p.paid < 0: return "candidatos de paquete inválidos"
 		var receipts: Dictionary = g.purchase_receipts if p.get("source") == "shop" else g.sticker_offers
 		if not receipts.get(p.offer_id) is Dictionary: return "paquete sin recibo"
 	if g.phase == "coin_choice" or coin_perk:

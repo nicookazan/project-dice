@@ -120,14 +120,14 @@ static func _test_facts(check: Callable) -> void:
 	game.roll()
 	game.score_hand()
 	kinds = game.progress_facts.map(func(fact): return fact.kind)
-	check.call(kinds == ["endless"] and game.endless_stats.best_hand == game.last_score.total and game.endless_stats.total == game.last_score.total, "Sin fin: anotar una mano no da logros; suma a la mejor mano y al total")
+	check.call(kinds == ["hand", "endless"] and game.progress_facts[0].keys() == ["kind", "category"] and game.endless_stats.best_hand == game.last_score.total and game.endless_stats.total == game.last_score.total, "Sin fin: anotar una mano no da logros (solo cuenta el grupo); suma a la mejor mano y al total")
 	var boss_game = at_level(807, 8)
 	boss_game.progress_facts.clear()
 	for i in range(2):
 		Semilla.beat(boss_game)
 		boss_game.skip_shop()
 	Semilla.beat(boss_game)
-	check.call(boss_game.progress_facts.any(func(fact): return fact.kind == "boss" and fact.id == boss_game.selected_bosses["7"]) and not boss_game.progress_facts.any(func(fact): return fact.kind in ["hand", "level", "seed"]), "Sin fin: vencer al jefe cuenta como jefe vencido (para las legendarias); nada más")
+	check.call(boss_game.progress_facts.any(func(fact): return fact.kind == "boss" and fact.id == boss_game.selected_bosses["7"]) and not boss_game.progress_facts.any(func(fact): return fact.kind in ["level", "seed"] or (fact.kind == "hand" and fact.size() > 2)), "Sin fin: vencer al jefe cuenta como jefe vencido (para las legendarias); nada más")
 
 static func _test_saves(check: Callable) -> void:
 	var game = after_seed(808)
@@ -179,8 +179,8 @@ static func _test_profile(check: Callable) -> void:
 	bad[ProfileStore.ENDLESS_KEY] = {"best_hand": -1, "total": 0, "level": 0}
 	check.call(not ProfileStore.valid_data(bad), "Sin fin: un récord negativo invalida la partida guardada")
 	var lines := StartMenu.stats_lines(store.read(1).data)
-	check.call("Mejor mano: 999" in lines and "Nivel más lejano: 9" in lines and "Puntaje total: 1500" in lines, "Sin fin: «Estadísticas» muestra los récords de después de La Semilla")
-	check.call("Mejor mano: —" in StartMenu.stats_lines(ProfileStore.empty_data()), "Sin fin: sin récords, «Estadísticas» muestra «—»")
+	check.call(["Mejor mano", "999"] in lines and ["Nivel", "9"] in lines and ["Total", "1500"] in lines, "Sin fin: «Estadísticas» muestra los récords de después de La Semilla")
+	check.call(["Mejor mano", "—"] in StartMenu.stats_lines(ProfileStore.empty_data()), "Sin fin: sin récords, «Estadísticas» muestra «—»")
 	store.delete(1)
 
 static func _test_ui(scene, check: Callable) -> void:
@@ -236,7 +236,7 @@ static func _test_ui(scene, check: Callable) -> void:
 	# Estadísticas en el menú inicial.
 	scene.back_to_start()
 	scene.open_menu_panel("stats")
-	check.call(scene.ui.find_child("MainMenu", true, false) != null and UI.text_in(scene.ui, "Mejor mano: 77"), "Sin fin: «Estadísticas» se abre desde el menú principal")
+	check.call(scene.ui.find_child("MainMenu", true, false) != null and UI.text_in(scene.ui, "Mejor mano") and UI.text_in(scene.ui, "77"), "Sin fin: «Estadísticas» se abre desde el menú principal")
 	scene.open_menu_panel("")
 	check.call(UI.find_button(scene.ui, "Estadísticas") != null, "Sin fin: el menú principal tiene «Estadísticas»")
 	scene.profiles_enabled = false

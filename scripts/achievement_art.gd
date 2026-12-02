@@ -7,12 +7,15 @@ const SHEET = preload("res://assets/art/pixel-v3/logros-v1.png")
 const COLUMNS := 10
 const CELL := Vector2(32, 46)
 const IDS = [
-	"level_3", "level_5", "level_7", "atheist", "level_1_bosses", "level_2_bosses", "level_3_bosses", "level_4_bosses",
-	"level_5_bosses", "level_6_bosses", "level_7_bosses", "all_bosses", "seed_classic", "seed_elements", "seed_materials",
-	"seed_electrician", "seed_mixed", "five_fire", "five_water", "five_electricity", "five_earth", "five_wind",
-	"five_steel", "five_copper", "five_gold", "five_wood", "sixes_generala", "served_generala", "full_notebook",
-	"synergy_first", "synergy_steel", "synergy_copper", "synergy_gold", "synergy_wood", "synergy_fire", "synergy_water",
-	"synergy_electricity", "synergy_earth", "synergy_wind", "synergy_three", "synergy_all", "tutorial_completed"]
+	"level_3", "level_5", "level_7", "atheist", "endless_14", "endless_21", "level_1_bosses", "level_2_bosses",
+	"level_3_bosses", "level_4_bosses", "level_5_bosses", "level_6_bosses", "level_7_bosses", "all_bosses",
+	"seed_classic", "seed_elements", "seed_materials", "seed_electrician", "seed_mixed", "five_fire", "five_water",
+	"five_electricity", "five_earth", "five_wind", "five_steel", "five_copper", "five_gold", "five_wood",
+	"sixes_generala", "served_generala", "full_notebook", "synergy_first", "synergy_steel", "synergy_copper",
+	"synergy_gold", "synergy_wood", "synergy_fire", "synergy_water", "synergy_electricity", "synergy_earth",
+	"synergy_wind", "synergy_three", "synergy_all", "mastery_pair", "mastery_twopair", "mastery_trio",
+	"mastery_straight", "mastery_full", "mastery_poker", "mastery_generala", "mastery_all", "losses_10", "skull_7",
+	"tutorial_completed"]
 ## Silueta de lo que todavía no se consiguió: el dibujo queda oscuro, sin color.
 const LOCKED_TINT := Color(0.16, 0.17, 0.22, 0.95)
 

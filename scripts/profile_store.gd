@@ -19,6 +19,11 @@ const SYNERGIES_KEY := "synergies_seen"
 const ENDLESS_KEY := "endless_records"
 const ENDLESS_FIELDS := ["best_hand", "total", "level"]
 const ENDLESS_MAX := 1000000000000000
+## Opcionales (tema 8, 02/12/2026, no cambian la versión): veces que se anotó cada grupo (`{"Par": n, …}`) y veces que
+## la calavera salvó un encuentro, sumando partidas.
+const USES_KEY := "category_uses"
+const SKULL_KEY := "skull_saves"
+const COUNT_MAX := 100000000
 var directory: String
 var fail_at := "" # Inyección de fallos, solo para pruebas.
 
@@ -30,7 +35,14 @@ static func empty_data() -> Dictionary:
 
 static func valid_data(data: Variant) -> bool:
 	if not data is Dictionary: return false
-	var optional := (1 if data.has(SEED_FINALE_KEY) else 0) + (1 if data.has(SYNERGIES_KEY) else 0) + (1 if data.has(ENDLESS_KEY) else 0)
+	var optional := 0
+	for key in [SEED_FINALE_KEY, SYNERGIES_KEY, ENDLESS_KEY, USES_KEY, SKULL_KEY]: optional += 1 if data.has(key) else 0
+	if data.has(USES_KEY):
+		var uses = data[USES_KEY]
+		if not uses is Dictionary: return false
+		for key in uses:
+			if not key in preload("res://scripts/boss_rules.gd").CATEGORIES or not uses[key] is int or uses[key] < 0 or uses[key] > COUNT_MAX: return false
+	if data.has(SKULL_KEY) and (not data[SKULL_KEY] is int or data[SKULL_KEY] < 0 or data[SKULL_KEY] > COUNT_MAX): return false
 	if data.size() != KEYS.size() + optional or (data.has(SEED_FINALE_KEY) and not data[SEED_FINALE_KEY] is bool): return false
 	if data.has(ENDLESS_KEY):
 		var records = data[ENDLESS_KEY]
@@ -116,6 +128,11 @@ func read(slot: int) -> Dictionary:
 		var value = body.data[key]
 		# JSON devuelve números como float: los contadores vuelven a ser enteros.
 		data[key] = int(value) if value is float and key in ["plays", "wins", "best_level"] and value == floor(value) else value
+		if key == SKULL_KEY and value is float and value == floor(value): data[key] = int(value)
+		if key == USES_KEY and value is Dictionary:
+			var uses: Dictionary = {}
+			for field in value: uses[field] = int(value[field]) if value[field] is float and value[field] == floor(value[field]) else value[field]
+			data[key] = uses
 		if key == ENDLESS_KEY and value is Dictionary:
 			var records: Dictionary = {}
 			for field in value: records[field] = int(value[field]) if value[field] is float and value[field] == floor(value[field]) else value[field]
@@ -185,6 +202,8 @@ func record_run(slot: int, run: Dictionary) -> Dictionary:
 		data.best_level = maxi(data.best_level, clampi(int(run.get("level", 0)), 0, 7))
 	# El tutorial anuncia su logro en su propia ventana: no se repite en el aviso del menú.
 	_add_achievements(data, ["tutorial_completed"] if run.get("tutorial", false) else [], false)
+	# Perder 10 partidas (tema 8) se mira con los datos que acaban de cambiar.
+	_add_achievements(data, Achievements.earned_by_profile(data))
 	return _write(slot, data)
 
 ## Suma logros nuevos (los que no tenía) a `data`, los deja para el aviso del menú y recalcula lo desbloqueado.
@@ -209,10 +228,18 @@ func record_progress(slot: int, facts: Array) -> Dictionary:
 	var found := read(slot)
 	if not found.ok: return found
 	var data: Dictionary = found.data.duplicate(true)
-	# Los récords de después de La Semilla no desbloquean nada: se guardan también con «Desbloquear todo».
+	# Récords, grupos anotados y salvadas: son estadísticas, se guardan también con «Desbloquear todo».
 	var records_changed := false
 	for fact in facts:
-		if fact is Dictionary and fact.get("kind") == "endless": records_changed = _merge_records(data, fact) or records_changed
+		if not fact is Dictionary: continue
+		if fact.get("kind") == "endless": records_changed = _merge_records(data, fact) or records_changed
+		if fact.get("kind") == "hand" and str(fact.get("category", "")) in preload("res://scripts/boss_rules.gd").CATEGORIES:
+			if not data.has(USES_KEY): data[USES_KEY] = {}
+			data[USES_KEY][fact.category] = mini(int(data[USES_KEY].get(fact.category, 0)) + 1, COUNT_MAX)
+			records_changed = true
+		if fact.get("kind") == "skull":
+			data[SKULL_KEY] = mini(int(data.get(SKULL_KEY, 0)) + 1, COUNT_MAX)
+			records_changed = true
 	if data.unlock_all:
 		if records_changed:
 			var saved := _write(slot, data)
@@ -221,7 +248,7 @@ func record_progress(slot: int, facts: Array) -> Dictionary:
 	var earned: Array = []
 	var changed := records_changed
 	for fact in facts:
-		if not fact is Dictionary or fact.get("kind") == "endless": continue
+		if not fact is Dictionary: continue
 		if fact.get("kind") == "boss" and fact.get("id", "") in Achievements.all_boss_ids() and fact.id not in data.bosses_defeated:
 			data.bosses_defeated.append(fact.id)
 			changed = true
@@ -233,6 +260,8 @@ func record_progress(slot: int, facts: Array) -> Dictionary:
 				changed = true
 		for id in Achievements.earned_by(fact, data.bosses_defeated, data.get(SYNERGIES_KEY, [])):
 			if id not in earned: earned.append(id)
+	for id in Achievements.earned_by_profile(data):
+		if id not in earned: earned.append(id)
 	var added := _add_achievements(data, earned)
 	if added.is_empty() and not changed and not found.get("migrated", false): return {"ok": true, "added": []}
 	var written := _write(slot, data)

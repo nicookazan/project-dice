@@ -380,6 +380,8 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 				shown.value = number
 			var additions: Array = []
 			var global_bonus: int = global_points.get(str(number), 0)
+			# Espejo (C101): en los dados de la combinación, la mejora de número cuenta una vez más por copia.
+			if global_bonus > 0 and cat != "Sin combinación": global_bonus *= 1 + int(CoinEffects.sum_of(effective_passives, "number_factor"))
 			if global_bonus > 0:
 				additions.append({"source": "number:global:" + str(number), "amount": global_bonus})
 			var face_loss: float = number - number * BossRules.face_scale(boss_context, number)
@@ -499,10 +501,16 @@ static func score(dice: Array, groups: Array, passives: Array, boost: Variant, s
 			rows.append(row)
 	return finish_score(rows, served)
 
-static func reward(cash: int, points: int, target: int, hands_unused: int, base_reward := 8) -> Dictionary:
+## `passives`: medallas activas que tocan el cobro (tema 8): Escalafón (exceso ×2 por copia, sin tope) y Casa llena
+## (+$3 por mano sin usar, por copia).
+static func reward(cash: int, points: int, target: int, hands_unused: int, base_reward := 8, passives: Array = []) -> Dictionary:
 	# Repair debt never earns negative interest or creates an extra charge.
 	var savings := maxi(cash, 0)
 	var interest_raw: float = mini(savings, 10) * 0.2 + mini(maxi(savings - 10, 0), 20) * 0.1 + maxi(savings - 30, 0) * 0.05
-	var result := {"base": base_reward, "hands": hands_unused * 2, "excess": mini(3, maxi(0, int((points - target) / 10.0))), "interest": int(floor(interest_raw))}
+	var excess_steps := maxi(0, int((points - target) / 10.0))
+	var excess_factor := int(CoinEffects.sum_of(passives, "excess_factor"))
+	var excess: int = mini(3, excess_steps) if excess_factor == 0 else mini(excess_steps * (1 + excess_factor), 1000000)
+	var hand_cash := 2 + int(CoinEffects.sum_of(passives, "unused_hand_cash"))
+	var result := {"base": base_reward, "hands": hands_unused * hand_cash, "excess": excess, "interest": int(floor(interest_raw))}
 	result.total = result.base + result.hands + result.excess + result.interest
 	return result

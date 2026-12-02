@@ -42,11 +42,14 @@ GROUPS = [
     # Segunda tanda (30/11/2026): grupos nuevos, solo en el juego B.
     ("elem", "Un elemento puntual", ["fire_brazier", "water_sudestada", "earth_terruno", "wind_pampero", "electric_storm"]),
     ("boss", "Contra los jefes", ["fans", "counterpower"]),
-    ("risk", "Riesgo: más poder con costo", ["on_credit", "all_or_nothing", "the_house"]),
+    ("risk", "Riesgo: más poder con costo", ["on_credit", "all_or_nothing", "the_house", "skull"]),
     ("iconic", "Icónicas, una por vaso", ["icon_debut", "icon_elements", "icon_materials", "icon_electrician", "icon_mixed"]),
     # Sinergias (tema 7, 01/12/2026).
     ("syn", "Potencian las sinergias", ["syn_affinity", "syn_forge", "syn_cable", "syn_goldsmith", "syn_carpenter", "syn_stove",
                                         "syn_cistern", "syn_rod", "syn_furrow", "syn_whirl", "syn_chain", "syn_alchemist"]),
+    # Maestría (tema 8, 02/12/2026): una por grupo, a los 50 usos.
+    ("mastery", "Maestría de un grupo", ["mastery_pair", "mastery_twopair", "mastery_trio", "mastery_straight", "mastery_full",
+                                         "mastery_poker", "mastery_generala"]),
 ]
 COMBO = {"pair": "pair", "twopair": "twopair", "trio": "trio", "straight": "straight", "full": "full", "poker": "poker", "generala": "generala"}
 ENAMEL = {
@@ -64,6 +67,7 @@ ENAMEL = {
     "risk": ramp("0c0c0c", "1a1a1a", "2a2a2a", "3e3e3e", "6a6a6a"),
     "iconic": ramp("1c4c78", "3476a8", "5aa0d0", "86c4ea", "c4e6fa"),
     "syn": ramp("1a0c2c", "2e1650", "48247a", "6a3aa8", "b48ae8"),
+    "mastery": ramp("1e1804", "3a300a", "5a4c12", "84721e", "d0bc5c"),
 }
 ACCENT = {"r": (hexc("ff8a70"), hexc("e0383c"), hexc("8c1420")), "b": (hexc("a8d4ff"), hexc("3c8ce4"), hexc("1c4690")),
           "g": (hexc("b4f09c"), hexc("4cb84c"), hexc("1c6a30")), "y": (hexc("fff4a8"), hexc("f0c040"), hexc("a86e14")),
@@ -140,6 +144,7 @@ SHAPES_B = {
     "risk": ("Rombo de naipe", sf.poly([(0, -17.5), (15.8, 0), (0, 17.5), (-15.8, 0)], 1.5), (0, 0)),
     "iconic": ("Sol de Mayo", sf.poly(starpts(16, 16.6, 13.4)), (0, 0)),
     "syn": ("Hexágono de canto", sf.poly(ngon(6, 16.6, -90), 1.2), (0, 0)),
+    "mastery": ("Escarapela", rosette(14, 12.2, 3.6), (0, 0)),
 }
 CELLS = {"A": (30, 41), "B": (32, 36)}
 

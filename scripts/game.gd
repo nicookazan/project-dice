@@ -542,8 +542,12 @@ func continue_endless() -> bool:
 
 ## Hechos para la partida guardada. Después de La Semilla solo cuentan los jefes vencidos (para las legendarias) y los
 ## récords; nada más desbloquea.
+## Las manos y la calavera siguen contando como uso (tema 8: grupos anotados y salvadas), sin dar logros de mano.
 func _add_fact(fact: Dictionary) -> void:
-	if endless and fact.get("kind") not in ["boss", "endless"]: return
+	if endless and fact.get("kind") == "hand":
+		progress_facts.append({"kind": "hand", "category": fact.get("category", "")})
+		return
+	if endless and fact.get("kind") not in ["boss", "endless", "skull"]: return
 	progress_facts.append(fact)
 
 func _endless_fact() -> void:
@@ -996,9 +1000,57 @@ func score_hand() -> bool:
 	_collect_kiosk_tax()
 	boss_shield_active = false # El Escudo (U14) vale una sola mano; la memoria del jefe ya se registró arriba.
 	if points < target() and hand >= hand_limit():
-		phase = "lost"
-		impulses = []
-		message = "Se terminaron las manos. El azar se queda con esta."
+		if _survive():
+			message = "La calavera se rompió: te queda una mano más."
+		else:
+			phase = "lost"
+			impulses = []
+			message = "Se terminaron las manos. El azar se queda con esta."
+	return true
+
+## Calavera (C107): al perder el encuentro se rompe una (la primera que esté activa) y da una mano más. Con dos (una
+## copiada con la Medalla en blanco) se gasta una por vez. Un jefe que la suspende no la deja salvar.
+func _survive() -> bool:
+	var active := _active_passives()
+	for index in coin_inventory.equipped.size():
+		var item: Dictionary = coin_inventory.equipped[index]
+		if item.coin_id not in active or Coins.effects(item.coin_id).filter(func(effect): return effect.kind == "survive").is_empty(): continue
+		coin_inventory.equipped.remove_at(index)
+		Coins.refresh_capacity(coin_inventory)
+		bonus_hands += 1
+		_add_fact({"kind": "skull"})
+		return true
+	return false
+
+## Medalla en blanco (C106): al tocarla copia al azar una de las otras medallas equipadas (no icónica, ni otra en
+## blanco) y queda convertida en ella, con su estado inicial. El sorteo usa un generador propio (semilla de la jugada
+## e instancia), así es siempre el mismo y no toca el azar de la jugada.
+func blank_choices(instance_id: int) -> Array:
+	var result: Array = []
+	for item in coin_inventory.equipped:
+		if item.instance_id == instance_id or Coins.iconic(item.coin_id): continue
+		if Coins.effects(item.coin_id).any(func(effect): return effect.kind == "blank_copy"): continue
+		result.append(item.coin_id)
+	return result
+
+func copy_blank(instance_id: int) -> bool:
+	if phase in ["menu", "won", "lost", "purchase_target", "sticker_choice", "coin_choice"]: return false
+	var found := -1
+	for index in coin_inventory.equipped.size():
+		var item: Dictionary = coin_inventory.equipped[index]
+		if item.instance_id == instance_id and Coins.effects(item.coin_id).any(func(effect): return effect.kind == "blank_copy"): found = index
+	if found < 0: return false
+	var pool := blank_choices(instance_id)
+	if pool.is_empty(): return false
+	var generator := RandomNumberGenerator.new()
+	generator.seed = hash([run_seed, instance_id, "en blanco"])
+	var copied: String = pool[generator.randi_range(0, pool.size() - 1)]
+	var item: Dictionary = coin_inventory.equipped[found]
+	item.coin_id = copied
+	item.state = Coins.initial_state(copied)
+	item["copy"] = true
+	Coins.refresh_capacity(coin_inventory)
+	message = "La medalla en blanco copió %s." % Coins.definition(copied).name
 	return true
 
 ## La fila de la combinación anotada ({} si la mano fue solo sobrantes).
@@ -1061,7 +1113,7 @@ func close_encounter() -> bool:
 	var cash_before := cash
 	var base_reward: int = Campaign.NORMAL_REWARD
 	if not campaign.is_empty() and is_boss(): base_reward = level_boss().base_reward
-	payout = Rules.reward(cash, points, target(), hand_limit() - hand, base_reward)
+	payout = Rules.reward(cash, points, target(), hand_limit() - hand, base_reward, _active_passives())
 	# Cobrador (C54): suma aparte del cobro base, solo si el jefe no la suspende (el cierre ocurre en hand_result).
 	var collected := int(CoinEffects.sum_of(_active_passives(), "encounter_cash")) + CoinEffects.cash_per_die(_active_passives(), _dice_with_synergy_tags())
 	if collected > 0:
@@ -1244,7 +1296,7 @@ func perk_is(kind: String) -> bool:
 ## Sortea lo que trae la ventaja (la plata espera a «Continuar»).
 func _open_perk() -> void:
 	var kind: String = pending_perk.kind
-	var rng_perk := SkipPerks.generator(run_seed, level_index, rival, "premio")
+	var rng_perk := SkipPerks.generator(run_seed, level_index, rival, "premio" + _perk_round_tag())
 	match kind:
 		"stickers": _open_sticker_pack()
 		"medal", "uses":
@@ -1282,9 +1334,20 @@ func _open_perk() -> void:
 			pending_reward = {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "skip", "picks_left": mini(SkipPerks.DICE_PICKS, choices.size())}
 
 func _open_sticker_pack() -> void:
-	var rng_pack := SkipPerks.generator(run_seed, level_index, rival, "paquete %d" % pending_perk.step)
-	pending_sticker_pack = {"offer_id": "saltear_%d_%d_%d" % [level_index, rival, pending_perk.step], "kind": "choose_one",
-		"items": SkipPerks.draw_stickers(sticker_catalog, rng_pack), "paid": 0, "source": "skip"}
+	var rng_pack := SkipPerks.generator(run_seed, level_index, rival, "paquete %d" % pending_perk.step + _perk_round_tag())
+	var items := SkipPerks.draw_stickers(sticker_catalog, rng_pack)
+	pending_sticker_pack = {"offer_id": "saltear_%d_%d_%d%s" % [level_index, rival, pending_perk.step, _perk_round_tag()], "kind": "choose_one",
+		"items": _with_pack_extras(items, rng_pack), "paid": 0, "source": "skip"}
+
+## Mazo marcado (C105): una opción más por copia en cada paquete de stickers a elegir, sin repetir las que ya trae.
+## Usa el generador que se le pasa (propio del paquete), nunca el azar principal.
+func _with_pack_extras(items: Array, generator: RandomNumberGenerator) -> Array:
+	var result: Array = items.duplicate()
+	var pool: Array = SkipPerks.defined_stickers(sticker_catalog).filter(func(id): return id not in result)
+	for extra in int(CoinEffects.sum_of(passives, "pack_options")):
+		if pool.is_empty(): break
+		result.append(pool.pop_at(generator.randi_range(0, pool.size() - 1)))
+	return result
 
 func _next_sticker_pack() -> void:
 	pending_perk.step += 1
@@ -1305,7 +1368,25 @@ func skip_perk() -> bool:
 	else: _finish_perk()
 	return true
 
+## Tercero en discordia (C102): la ventaja se cobra una vez más por copia. La primera vuelta usa los sorteos de
+## siempre; las siguientes, sorteos propios (" vuelta N").
+func perk_rounds() -> int:
+	return 1 + int(CoinEffects.sum_of(passives, "skip_rounds"))
+
+func _perk_round_tag() -> String:
+	var round := int(pending_perk.get("round", 0))
+	return "" if round == 0 else " vuelta %d" % round
+
 func _finish_perk() -> void:
+	if not pending_perk.is_empty() and int(pending_perk.get("round", 0)) + 1 < perk_rounds():
+		pending_perk["round"] = int(pending_perk.get("round", 0)) + 1
+		pending_perk["step"] = 0
+		pending_reward = {}
+		pending_coin_pack = {}
+		pending_sticker_pack = {}
+		message = "Tercero en discordia: la ventaja se cobra otra vez."
+		_open_perk()
+		return
 	pending_perk = {}
 	pending_reward = {}
 	pending_coin_pack = {}
@@ -1359,12 +1440,21 @@ func _draw_reward() -> Dictionary:
 func _draw_number_choices(state: int) -> Array:
 	var result: Array = []
 	var next_state := state
-	for kind in ["global", "face"]:
-		var drawn := _draw_number_offer(kind, next_state)
-		if drawn.is_empty(): continue
-		next_state = drawn.state
-		drawn.offer["offer_id"] = "recompensa_%d_%d_%s" % [level_index, rival, kind]
-		result.append(drawn.offer)
+	# Yunta (C100): una mejora de número más por copia, distinta de las anteriores.
+	var kinds: Array = ["global", "face"]
+	for extra in int(CoinEffects.sum_of(passives, "reward_options")): kinds.append("global")
+	var seen: Array = []
+	for index in kinds.size():
+		var kind: String = kinds[index]
+		for attempt in range(30 if index >= 2 else 1):
+			var drawn := _draw_number_offer(kind, next_state)
+			if drawn.is_empty(): break
+			next_state = drawn.state
+			if [kind, drawn.offer.get("effect")] in seen: continue
+			seen.append([kind, drawn.offer.get("effect")])
+			drawn.offer["offer_id"] = "recompensa_%d_%d_%s" % [level_index, rival, kind] if index < 2 else "recompensa_%d_%d_%d" % [level_index, rival, index]
+			result.append(drawn.offer)
+			break
 	return result
 
 ## {"offer", "state"} de una mejora del tipo pedido; {} si no hay tablas.
@@ -1604,6 +1694,9 @@ func _commit_purchase(section: String, offer: Dictionary, plan: Dictionary) -> D
 	pending_purchase = {}
 	if updates.has("pending_pack"):
 		pending_sticker_pack = updates.pending_pack.duplicate(true)
+		var extra_rng := RandomNumberGenerator.new()
+		extra_rng.seed = hash([run_seed, str(pending_sticker_pack.get("offer_id", "")), "mazo marcado"])
+		pending_sticker_pack["items"] = _with_pack_extras(pending_sticker_pack.items, extra_rng)
 		phase = "sticker_choice"
 	if updates.has("pending_coin_pack"):
 		pending_coin_pack = updates.pending_coin_pack.duplicate(true)

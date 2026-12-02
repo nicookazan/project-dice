@@ -17,6 +17,11 @@ extends RefCounted
 ## - Sinergias (tema 7, 01/12/2026; la partida guardada lleva las vistas en `synergies_seen`):
 ##   {"kind": "synergy_any"} la primera; {"kind": "synergy_material"|"synergy_element", "value": id} todas las de ese
 ##   material o elemento; {"kind": "synergy_group", "count": N} N sinergias en una misma combinación; {"kind": "synergy_all"}.
+## - Tema 8 (02/12/2026), con los datos de la partida guardada (ver `earned_by_profile`):
+##   {"kind": "uses", "category": "Par", "count": 50} anotar ese grupo N veces, sumando partidas (`category_uses`);
+##   {"kind": "all_mastery"} los siete logros de maestría; {"kind": "losses", "count": 10} partidas perdidas (jugadas
+##   menos ganadas); {"kind": "skull_saves", "count": 7} salvadas con la calavera (`skull_saves`).
+##   {"kind": "endless_level", "level": N}: llegar al nivel N después de La Semilla (hecho «endless»).
 const Coins = preload("res://scripts/coins.gd")
 const BossCatalog = preload("res://scripts/boss_catalog.gd")
 const Synergies = preload("res://scripts/synergies.gd")
@@ -30,7 +35,11 @@ const ELEMENT_NAMES := {"fire": "fuego", "water": "agua", "electricity": "electr
 const MATERIAL_NAMES := {"steel": "hierro", "copper": "cobre", "gold": "oro", "wood": "madera"}
 
 ## Grupos de la vitrina, en orden.
-const GROUPS := [["progress", "Progreso"], ["bosses", "Jefes"], ["seed", "La Semilla"], ["elements", "Elementos"], ["materials", "Materiales"], ["combos", "Combinaciones"], ["synergies", "Sinergias"], ["tutorial", "Tutorial"]]
+const GROUPS := [["progress", "Progreso"], ["bosses", "Jefes"], ["seed", "La Semilla"], ["elements", "Elementos"], ["materials", "Materiales"], ["combos", "Combinaciones"], ["synergies", "Sinergias"], ["mastery", "Maestría"], ["tutorial", "Tutorial"]]
+## Logros de maestría (uno por grupo): el resto de la vitrina «Maestría» depende de ellos.
+const MASTERY := ["mastery_pair", "mastery_twopair", "mastery_trio", "mastery_straight", "mastery_full", "mastery_poker", "mastery_generala"]
+## Condiciones que se miran con los datos de la partida guardada (no con un hecho de la jugada).
+const PROFILE_KINDS := ["uses", "all_mastery", "losses", "skull_saves"]
 
 const DATA := {
 	"tutorial_completed": {"name": "Tutorial completado", "text": "Terminaste el tutorial con el vendedor.", "group": "tutorial", "when": {"kind": "tutorial"}, "unlocks": ["vendor_gift"]},
@@ -74,7 +83,19 @@ const DATA := {
 	"synergy_earth": {"name": "Chacarero", "text": "Activá las 4 sinergias de la tierra.", "group": "synergies", "when": {"kind": "synergy_element", "value": "earth"}, "unlocks": ["syn_furrow"]},
 	"synergy_wind": {"name": "Barrilete cósmico", "text": "Activá las 4 sinergias del viento.", "group": "synergies", "when": {"kind": "synergy_element", "value": "wind"}, "unlocks": ["syn_whirl"]},
 	"synergy_three": {"name": "Reacción", "text": "Anotá una combinación con 3 sinergias activas a la vez.", "group": "synergies", "when": {"kind": "synergy_group", "count": 3}, "unlocks": ["syn_chain"]},
-	"synergy_all": {"name": "Alquimia", "text": "Activá las 20 sinergias.", "group": "synergies", "when": {"kind": "synergy_all"}, "unlocks": ["syn_alchemist"]}}
+	"synergy_all": {"name": "Alquimia", "text": "Activá las 20 sinergias.", "group": "synergies", "when": {"kind": "synergy_all"}, "unlocks": ["syn_alchemist"]},
+	"endless_14": {"name": "Más allá", "text": "Llegá al nivel 14 después de La Semilla.", "group": "progress", "when": {"kind": "endless_level", "level": 14}, "unlocks": []},
+	"endless_21": {"name": "Sin fin", "text": "Llegá al nivel 21 después de La Semilla.", "group": "progress", "when": {"kind": "endless_level", "level": 21}, "unlocks": []},
+	"mastery_pair": {"name": "Pares de memoria", "text": "Anotá 50 pares.", "group": "mastery", "when": {"kind": "uses", "category": "Par", "count": 50}, "unlocks": ["mastery_pair"]},
+	"mastery_twopair": {"name": "Dobles de memoria", "text": "Anotá 50 dobles pares.", "group": "mastery", "when": {"kind": "uses", "category": "Doble par", "count": 50}, "unlocks": ["mastery_twopair"]},
+	"mastery_trio": {"name": "Tríos de memoria", "text": "Anotá 50 tríos.", "group": "mastery", "when": {"kind": "uses", "category": "Trío", "count": 50}, "unlocks": ["mastery_trio"]},
+	"mastery_straight": {"name": "Escaleras de memoria", "text": "Anotá 50 escaleras.", "group": "mastery", "when": {"kind": "uses", "category": "Escalera", "count": 50}, "unlocks": ["mastery_straight"]},
+	"mastery_full": {"name": "Full de memoria", "text": "Anotá 50 full.", "group": "mastery", "when": {"kind": "uses", "category": "Full", "count": 50}, "unlocks": ["mastery_full"]},
+	"mastery_poker": {"name": "Póker de memoria", "text": "Anotá 50 póker.", "group": "mastery", "when": {"kind": "uses", "category": "Póker", "count": 50}, "unlocks": ["mastery_poker"]},
+	"mastery_generala": {"name": "Generalas de memoria", "text": "Anotá 50 generalas.", "group": "mastery", "when": {"kind": "uses", "category": "Generala", "count": 50}, "unlocks": ["mastery_generala"]},
+	"mastery_all": {"name": "Maestro", "text": "Conseguí los siete logros de memoria.", "group": "mastery", "when": {"kind": "all_mastery"}, "unlocks": []},
+	"losses_10": {"name": "Duro de matar", "text": "Perdé 10 partidas.", "group": "mastery", "when": {"kind": "losses", "count": 10}, "unlocks": ["skull"]},
+	"skull_7": {"name": "Siete vidas", "text": "Salvate 7 veces con la calavera.", "group": "mastery", "when": {"kind": "skull_saves", "count": 7}, "unlocks": []}}
 
 ## Orden de la vitrina: por grupo y, dentro del grupo, en el orden de DATA.
 static func ids() -> Array:
@@ -111,11 +132,11 @@ static func unlocker_of(coin_id: String) -> String:
 	return ""
 
 ## Texto de la condición para la ficha de una medalla bloqueada (con el progreso de jefes o sinergias si corresponde).
-static func unlock_hint(coin_id: String, bosses_defeated: Array = [], synergies_seen: Array = []) -> String:
+static func unlock_hint(coin_id: String, bosses_defeated: Array = [], synergies_seen: Array = [], profile: Dictionary = {}) -> String:
 	var id := unlocker_of(coin_id)
 	if id == "": return ""
 	var text: String = DATA[id].text
-	var progress := progress_of(id, bosses_defeated, synergies_seen)
+	var progress := progress_of(id, bosses_defeated, synergies_seen, profile)
 	if not progress.is_empty(): text += " (%d/%d)" % [progress.done, progress.total]
 	return text
 
@@ -129,8 +150,12 @@ static func all_boss_ids() -> Array:
 	return result
 
 ## Progreso de los logros de jefes y de sinergias: {"done", "total"}; vacío para los demás.
-static func progress_of(id: String, bosses_defeated: Array, synergies_seen: Array = []) -> Dictionary:
+static func progress_of(id: String, bosses_defeated: Array, synergies_seen: Array = [], profile: Dictionary = {}) -> Dictionary:
 	var when: Dictionary = DATA.get(id, {}).get("when", {})
+	if when.get("kind", "") in PROFILE_KINDS:
+		var done := profile_count(when, profile)
+		var total: int = MASTERY.size() if when.kind == "all_mastery" else int(when.count)
+		return {"done": mini(done, total), "total": total}
 	var wanted: Array = []
 	var seen: Array = bosses_defeated
 	match when.get("kind", ""):
@@ -169,16 +194,48 @@ static func earned_by(fact: Dictionary, bosses_defeated: Array, synergies_seen: 
 			"full_notebook": hit = fact.kind == "hand" and fact.get("full_notebook", false)
 			"synergy_any": hit = fact.kind == "hand" and not fact.get("synergies", []).is_empty()
 			"synergy_group": hit = fact.kind == "hand" and int(fact.get("synergy_count", 0)) >= int(when.count)
+			"endless_level": hit = fact.kind == "endless" and int(fact.get("level", 0)) >= int(when.level)
 			"synergy_material", "synergy_element", "synergy_all":
 				var progress := progress_of(id, bosses_defeated, synergies_seen)
 				hit = fact.kind == "hand" and not fact.get("synergies", []).is_empty() and progress.done == progress.total
 		if hit: result.append(id)
 	return result
 
+## Cuánto lleva la partida guardada `profile` en una condición de perfil.
+static func profile_count(when: Dictionary, profile: Dictionary) -> int:
+	match when.get("kind", ""):
+		"uses": return int(profile.get("category_uses", {}).get(when.category, 0))
+		"all_mastery": return MASTERY.filter(func(id): return id in profile.get("achievements", [])).size()
+		"losses": return maxi(0, int(profile.get("plays", 0)) - int(profile.get("wins", 0)))
+		"skull_saves": return int(profile.get("skull_saves", 0))
+	return 0
+
+## Logros de perfil que ya se cumplen con los datos de la partida guardada (en el orden de DATA). «Maestro» se mira
+## después de los de maestría, así entra en la misma escritura.
+static func earned_by_profile(profile: Dictionary) -> Array:
+	var result: Array = []
+	var seen: Dictionary = profile.duplicate()
+	seen["achievements"] = profile.get("achievements", []).duplicate()
+	for id in DATA:
+		var when: Dictionary = DATA[id].when
+		if when.kind not in PROFILE_KINDS or when.kind == "all_mastery": continue
+		if profile_count(when, seen) >= int(when.count):
+			result.append(id)
+			if id not in seen.achievements: seen.achievements.append(id)
+	for id in DATA:
+		if DATA[id].when.kind == "all_mastery" and profile_count(DATA[id].when, seen) >= MASTERY.size(): result.append(id)
+	return result
+
+## Grupo anotado en la mano (Par, Doble par, … Generala), o "" si fue solo sobrantes. Cuenta para la maestría (tema 8).
+static func combination_category(score: Dictionary) -> String:
+	for row in score.get("rows", []):
+		if not row.get("ids", []).is_empty() and row.get("category", "") in preload("res://scripts/boss_rules.gd").CATEGORIES: return row.category
+	return ""
+
 ## Hecho de una mano anotada: qué logros de mano puede dar. `score`: el cálculo anotado; `dice`: los dados de la jugada;
 ## `categories`: las categorías anotadas en la jugada (incluida esta).
 static func hand_fact(score: Dictionary, dice: Array, categories: Array) -> Dictionary:
-	var fact := {"kind": "hand"}
+	var fact := {"kind": "hand", "category": combination_category(score)}
 	# Sinergias activas en la combinación anotada (tema 7): distintas, en el orden del catálogo.
 	var synergies: Array = []
 	for row in score.get("rows", []):

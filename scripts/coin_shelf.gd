@@ -49,6 +49,8 @@ var unlocked: Array = []
 var bosses_defeated: Array = []
 ## Sinergias activadas alguna vez (tema 7), para el progreso de los logros de sinergias.
 var synergies_seen: Array = []
+## Datos de la partida guardada (tema 8): grupos anotados, derrotas y salvadas, para el progreso de esos logros.
+var profile_data: Dictionary = {}
 ## Silueta de lo bloqueado: el dibujo queda oscuro, sin color.
 const LOCKED_TINT := Color(0.16, 0.17, 0.22, 0.95)
 var title_text := "MEDALLAS Y MONEDAS"
@@ -243,7 +245,7 @@ func select(id: String) -> void:
 	var coin: Dictionary = Coins.definition(id)
 	name_label.text = coin.name
 	var rarity: String = Coins.RARITY_NAMES.get(coin.get("rarity", "common"), "")
-	if is_locked(id): meta_label.text = rarity + " · Bloqueada: " + Achievements.unlock_hint(id, bosses_defeated, synergies_seen)
+	if is_locked(id): meta_label.text = rarity + " · Bloqueada: " + Achievements.unlock_hint(id, bosses_defeated, synergies_seen, profile_data)
 	elif Coins.locked(id): meta_label.text = rarity + " · Desbloqueada"
 	else: meta_label.text = rarity
 	description_label.text = coin.description

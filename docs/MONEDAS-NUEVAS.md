@@ -379,3 +379,22 @@ Decisiones al implementar:
 ## Desbloqueo (tema 4, 30/11/2026)
 
 Las 7 legendarias por nivel, las 5 icónicas, Tirada permanente (C20) y Mano extra (C52) quedan bloqueadas hasta conseguir su logro: ver [LOGROS-Y-DESBLOQUEOS](LOGROS-Y-DESBLOQUEOS.md). Las icónicas pasan a llamarse Obelisco, Asado, Copa del mundo, Tango y Mate (vasos actual, de elementos, de materiales, electricista y mezclado), con dibujo nuevo; los efectos no cambian.
+
+## Maestría y Calavera (tema 8, 2 de diciembre de 2026)
+
+Plan y decisiones en la subpágina de Notion «8. estadísticas por grupo y medallas de maestría»; bocetos aprobados en https://claude.ai/artifact/1v1bKjeRCG2A8zGD7vbMnm. Ocho medallas bloqueadas (`Coins.LOCKED`), con arte nuevo en `medallas-v1.png` (las celdas anteriores no cambian). Montos provisionales (tema 6).
+
+| Código | Medalla | Rareza | Se desbloquea | Efecto | Tipo de efecto |
+| --- | --- | --- | --- | --- | --- |
+| C100 | Yunta | Épica | 50 pares | La recompensa de cada rival ofrece 3 opciones (una mejora de número más, distinta) | `reward_options` |
+| C101 | Espejo | Épica | 50 dobles pares | Las mejoras de número de los dados de la combinación cuentan el doble (no en sobrantes) | `number_factor` |
+| C102 | Tercero en discordia | Épica | 50 tríos | Al saltear, la ventaja se cobra dos veces; la segunda vuelta usa sorteos propios | `skip_rounds` |
+| C103 | Escalafón | Épica | 50 escaleras | El cobro por exceso de puntos vale el doble y no tiene tope | `excess_factor` |
+| C104 | Casa llena | Épica | 50 full | Cada mano sin usar paga $5 en vez de $2 | `unused_hand_cash` |
+| C105 | Mazo marcado | Épica | 50 póker | Cada paquete de stickers a elegir (tienda y saltear) trae un sticker más, distinto | `pack_options` |
+| C106 | Medalla en blanco | Épica | 50 generalas | Se toca en la mesa y copia al azar una de las otras medallas equipadas (no icónicas, no otra en blanco); queda convertida en ella para el resto de la jugada. Es la única forma de tener dos iguales | `blank_copy` |
+| C107 | Calavera | Rara | 10 partidas perdidas | Si un encuentro se termina sin llegar al objetivo, se rompe y da una mano más (contra rivales, jefes y La Semilla). Con dos (una copiada), se gasta una por vez | `survive` |
+
+- La copia de la Medalla en blanco se guarda con `copy: true` en la instancia; el validador acepta una medalla repetida solo si una de las dos es copia. El sorteo usa un generador propio (semilla de la jugada e instancia).
+- Los sorteos nuevos (tercera opción de Yunta, stickers de más, segunda vuelta de la ventaja) nunca tocan el azar principal: sin la medalla, todo sale igual que antes.
+- Código: `game.gd` (`_draw_number_choices`, `perk_rounds`, `_with_pack_extras`, `blank_choices`, `copy_blank`, `_survive`), `rules.gd` (`reward`, mejoras de número), `save_validator.gd` (`pack_items`, copias). Pruebas: `tests/mastery_tests.gd`; capturas con `tests/mastery_review.gd`.

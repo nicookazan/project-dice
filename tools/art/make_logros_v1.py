@@ -45,8 +45,15 @@ BORROW = {
     "synergy_first": "syn_affinity", "synergy_steel": "syn_forge", "synergy_copper": "syn_cable", "synergy_gold": "syn_goldsmith",
     "synergy_wood": "syn_carpenter", "synergy_fire": "syn_stove", "synergy_water": "syn_cistern", "synergy_electricity": "syn_rod",
     "synergy_earth": "syn_furrow", "synergy_wind": "syn_whirl", "synergy_three": "syn_chain", "synergy_all": "syn_alchemist",
+    # Maestría (tema 8): cada logro muestra la medalla que desbloquea; Maestro, la estrella de la generala en escarapela;
+    # Duro de matar y Siete vidas, la calavera.
+    "mastery_pair": "mastery_pair", "mastery_twopair": "mastery_twopair", "mastery_trio": "mastery_trio",
+    "mastery_straight": "mastery_straight", "mastery_full": "mastery_full", "mastery_poker": "mastery_poker",
+    "mastery_generala": "mastery_generala", "mastery_all": "generala", "losses_10": "skull", "skull_7": "skull",
 }
-LEVELS = {"level_3": "3", "level_5": "5", "level_7": "7"}
+# Logros que toman la silueta de otro grupo (no el de la medalla prestada).
+GROUP_OVERRIDE = {"mastery_all": "mastery"}
+LEVELS = {"level_3": "3", "level_5": "5", "level_7": "7", "endless_14": "14", "endless_21": "21"}
 
 CELESTE = [md.hexc("3a6ea0"), md.hexc("74acdf"), md.hexc("a8d0f0")]
 WHITE = [md.hexc("c8c8c8"), md.hexc("f4f4f4"), md.hexc("ffffff")]
@@ -63,7 +70,8 @@ def register_level_glyphs():
     for cid, digit in LEVELS.items():
         def make(digit=digit):
             g = glifos.G(17, 17)
-            g.text(3, 1, digit, "#", 2)
+            if len(digit) == 1: g.text(3, 1, digit, "#", 2)
+            else: g.text(3, 5, digit, "#", 1)  # dos cifras (niveles 14 y 21): a escala 1
             return g
         glifos.B[cid] = make
 
@@ -94,7 +102,7 @@ def main():
     band = ribbon()
     for i, cid in enumerate(ids):
         source = BORROW.get(cid, cid)
-        group = "grow" if cid in LEVELS else group_of[source]
+        group = "grow" if cid in LEVELS else GROUP_OVERRIDE.get(cid, group_of[source])
         art, _ = md.render("B", source, group, "legendary")
         cell = band.copy()
         cell.alpha_composite(art, (0, MEDAL_Y))

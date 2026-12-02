@@ -74,3 +74,19 @@ Las 5 icónicas tienen una animación leve: una franja de luz diagonal las cruza
 ## Logros de sinergias (01/12/2026, tema 7)
 
 12 logros más (42 en total) en el grupo «Sinergias», cada uno desbloquea una medalla de sinergia (C88–C99): la primera sinergia, las 5 de cada material, las 4 de cada elemento, tres en una misma combinación y las 20. La partida guardada suma la clave opcional `synergies_seen` (sin cambiar la versión). La vitrina pasa a dos páginas. Ver [SINERGIAS.md](SINERGIAS.md).
+
+## Maestría, derrotas y modo sin fin (tema 8, 2 de diciembre de 2026)
+
+Doce logros nuevos (54 en total). Grupo nuevo «Maestría» en la vitrina, que muestra el avance de los que cuentan («41/50»).
+
+| Logro | Condición | Desbloquea |
+| --- | --- | --- |
+| Pares, Dobles, Tríos, Escaleras, Full, Póker y Generalas de memoria | Anotar 50 veces ese grupo, sumando partidas (`{"kind": "uses"}`) | Yunta, Espejo, Tercero en discordia, Escalafón, Casa llena, Mazo marcado, Medalla en blanco |
+| Maestro | Los siete de memoria (`all_mastery`) | Nada (vitrina) |
+| Duro de matar | Perder 10 partidas: jugadas menos ganadas (`losses`) | Calavera |
+| Siete vidas | Salvarse 7 veces con la calavera, sumando partidas (`skull_saves`) | Nada |
+| Más allá / Sin fin | Llegar al nivel 14 / 21 después de La Semilla (`endless_level`, grupo Progreso) | Nada |
+
+- Los de perfil (`uses`, `all_mastery`, `losses`, `skull_saves`) se miran con los datos de la partida guardada: `Achievements.earned_by_profile`, desde `record_progress` y `record_run`. Una partida vieja que ya tiene 10 derrotas desbloquea la Calavera en el próximo registro.
+- Cuentan las manos de la campaña, de los vasos y del modo sin fin (ahí la mano solo suma su grupo, sin otros logros). No cuentan la jugada debug, la de semilla elegida ni el tutorial. Con «Desbloquear todo» se cuentan los grupos y las salvadas, pero no se suman logros.
+- Íconos en `logros-v1.png` (`tools/art/make_logros_v1.py`): cada uno muestra la medalla que desbloquea; Maestro, la estrella en escarapela; los de la calavera, la calavera; los del modo sin fin, el número del nivel.
