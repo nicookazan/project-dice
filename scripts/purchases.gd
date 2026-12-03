@@ -8,7 +8,7 @@ const Numbers = preload("res://scripts/number_upgrades.gd")
 const Gems = preload("res://scripts/gems.gd")
 const Elements = preload("res://scripts/elements.gd")
 const TARGETED = ["material", "shell", "element", "face"]
-const KINDS = {"coins": ["coin", "coin_pack"], "single_use": ["coin"], "components": ["material", "shell", "element"], "numbers": ["global", "face"], "stickers": ["sticker", "pack"]}
+const KINDS = {"coins": ["coin", "coin_pack"], "single_use": ["coin"], "components": ["material", "shell", "element", "face"], "numbers": ["global", "face"], "stickers": ["sticker", "pack"]}
 
 static func error(code: String, message: String) -> Dictionary:
 	return {"ok": false, "code": code, "message": message, "cost": 0, "changes": {}}
@@ -67,9 +67,28 @@ static func prepare(section: String, offer: Dictionary, target: Dictionary, dice
 			updates["global_points"] = updated
 			label = "mejora global +%d al %d" % [effect.amount, effect.number]
 		"coin":
-			if not Coins.can_store(inventory, effect.coin_id): return error("inventory_full", "No hay espacio o ya tenés esta %s equipada." % Coins.noun(effect.coin_id))
 			var updated: Dictionary = inventory.duplicate(true)
 			var data := Coins.definition(effect.coin_id)
+			if effect.get("repeat") == true:
+				# Medalla de premio de jefe (04/12/2026): puede repetir una que ya está; sin lugar, reemplaza la elegida.
+				var replaced := -1
+				for index in updated.equipped.size():
+					if updated.equipped[index].instance_id == target.get("replace", -1): replaced = index
+				if replaced >= 0:
+					var leaving: String = updated.equipped[replaced].coin_id
+					if not Coins.can_remove(updated, leaving): return error("inventory_full", "Esa medalla no se puede reemplazar: quedarían más medallas que lugares.")
+					updates["resale"] = int(Coins.definition(leaving).resale)
+					updated.equipped.remove_at(replaced)
+					Coins.refresh_capacity(updated)
+				if updated.equipped.size() >= updated.shared_capacity: return error("inventory_full", "No hay lugar: elegí cuál de tus medallas reemplazar.")
+				var gift := Coins.instance(effect.coin_id, serial + 1)
+				if effect.coin_id in Coins.ids(updated.equipped): gift["copy"] = true
+				updated.equipped.append(gift)
+				Coins.refresh_capacity(updated)
+				updates["coin_inventory"] = updated
+				updates["coin_sequence"] = serial + 1
+				return {"ok": true, "code": "purchased", "cost": cost, "changes": updates, "message": "Ganaste %s." % data.name}
+			if not Coins.can_store(inventory, effect.coin_id): return error("inventory_full", "No hay espacio o ya tenés esta %s equipada." % Coins.noun(effect.coin_id))
 			var item := Coins.instance(effect.coin_id, serial + 1)
 			if data.type in ["passive", "active"]: updated.equipped.append(item)
 			else: updated.consumables.append(item)

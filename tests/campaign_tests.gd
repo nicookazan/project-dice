@@ -42,7 +42,7 @@ static func run(scene, check: Callable) -> Dictionary:
 	scene.start_new_run(600)
 	check.call(scene.game.campaign.size() == 7 and scene.game.cash == 0 and scene.game.passives.is_empty(), "Campaign UI: default new run starts full provisional campaign with zero cash/coins")
 	# Strong explicit laboratory build makes all 21 objectives reachable without measuring balance.
-	scene.game.global_points = {"4": 250}
+	scene.game.global_points = {"4": 15000}
 	scene.game.cash = 100
 	scene.render()
 	var trace: Array = []
@@ -166,7 +166,7 @@ static func run(scene, check: Callable) -> Dictionary:
 static func advance_model(definitions: Array, stop: int):
 	var game = Game.new(601)
 	game.begin_campaign(601, definitions)
-	game.global_points = {"4": 250}
+	game.global_points = {"4": 15000}
 	for index in range(stop):
 		if game.phase == "level_intro": game.begin_level()
 		Fixture.set_values(game, [4, 4, 4, 4, 4])
@@ -186,6 +186,8 @@ static func _test_losses_and_migration(check: Callable) -> Array:
 	var game = Game.new(601)
 	game.begin_campaign(601)
 	game.begin_level()
+	# Prueba del camino de derrota, no del balance: un objetivo fijo que dos manos flojas no alcanzan.
+	game.level_encounters[0].target = 40
 	for hand in range(2):
 		Fixture.set_values(game, [1, 2, 2, 4, 6])
 		game.score_hand()

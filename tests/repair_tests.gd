@@ -132,9 +132,9 @@ static func _test_repairs(check: Callable) -> Dictionary:
 	debt.cash = -3
 	debt.points = debt.target()
 	debt.close_encounter()
-	check.call(debt.cash == 5 and debt.payout.total == 8, "repair: minus three plus reward eight equals five, with no interest")
+	check.call(debt.cash == 3 and debt.payout.total == 6, "repair: minus three plus reward six equals three, with no interest")
 	debt.resolve_repairs([0, 1, 2, 3])
-	check.call(debt.cash == -9 and debt.repair_resolution.cost == 14, "repair: accepted selection may enter debt")
+	check.call(debt.cash == -11 and debt.repair_resolution.cost == 14, "repair: accepted selection may enter debt")
 	debt.open_shop()
 	debt.leave_shop()
 	Fixture.set_values(debt, [1, 2, 3, 4, 5])

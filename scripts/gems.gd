@@ -1,6 +1,6 @@
 extends RefCounted
 ## Pure shell powers and repair metadata. Game owns mutations and RNG.
-const RISKS = {"emerald": 0.1, "ruby": 0.2, "sapphire": 0.3, "diamond": 0.5}
+const RISKS = {"emerald": 0.1, "ruby": 0.2, "sapphire": 0.3, "diamond": 0.7}
 const REPAIR_COSTS = {"emerald": 2, "ruby": 3, "sapphire": 4, "diamond": 5}
 const CATALOG = {
 	"emerald": {"name": "Esmeralda", "description": "Duplica los puntos propios del dado.", "point_factor": 2.0},

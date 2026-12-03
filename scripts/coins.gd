@@ -35,6 +35,10 @@ const CONSUMABLES = ["boost", "roll", "boost_25", "boost_36", "double_mult", "fr
 	"mult_plus2", "points_bag", "two_rolls", "quick_cash", "visit_discount", "repair_all", "even_boost",
 	"reroll_all", "flip_die", "boss_shield",
 	"downpour", "clod", "file_up", "tip", "infusion", "lent_sticker", "wild_once", "double_or_nothing", "set_six", "second_chance"]
+## Medallas raras que el premio de jefe puede dar repetidas (04/12/2026): solo las que suman puntos o mult y no guardan
+## estado. Las que multiplican o cambian reglas no se repiten.
+const REPEATABLE_REWARD = ["flat_mult", "first_roll", "unused_rolls", "last_roll", "second_hand", "served", "leftovers",
+	"interest", "copper_wire", "lucky_number", "on_credit"]
 const RARITIES = ["common", "rare", "epic", "legendary", "iconic"]
 const RARITY_NAMES = {"common": "Común", "rare": "Rara", "epic": "Épica", "legendary": "Legendaria", "iconic": "Icónica"}
 ## [price, resale] by rarity.
@@ -328,7 +332,7 @@ const DATA = {
 		"effects": [{"kind": "unused_hand_cash", "amount": 3}]},
 	"mastery_poker": {"code": "C105", "name": "Mazo marcado", "description": "Los paquetes de stickers traen una opción más para elegir.", "rarity": "epic", "family": "mastery",
 		"effects": [{"kind": "pack_options", "amount": 1}]},
-	"mastery_generala": {"code": "C106", "name": "Medalla en blanco", "description": "Tocala en la mesa: copia al azar una de tus medallas (no icónica) y queda convertida en ella. Es la única forma de tener dos iguales.", "rarity": "epic", "family": "mastery",
+	"mastery_generala": {"code": "C106", "name": "Medalla en blanco", "description": "Tocala en la mesa: copia al azar una de tus medallas (no icónica) y queda convertida en ella.", "rarity": "epic", "family": "mastery",
 		"effects": [{"kind": "blank_copy", "amount": 1}]},
 	# Calavera (tema 8): se desbloquea al perder 10 partidas.
 	"skull": {"code": "C107", "name": "Calavera", "description": "Si un encuentro se termina sin llegar al objetivo, se rompe y te da una mano más.", "rarity": "rare", "family": "risk",

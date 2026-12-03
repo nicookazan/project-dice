@@ -22,7 +22,7 @@ static func run(scene, check: Callable) -> void:
 	game.cash = 0
 	for section in ["coins", "single_use", "components", "numbers", "stickers"]:
 		for count in range(5): game.refresh_shop(section)
-	check.call(game.cash == 0 and game.reroll_prices == {"coins": 6, "single_use": 6, "components": 6, "numbers": 6, "stickers": 6}, "Debug: repeated renewals do not require or spend money; section prices still advance")
+	check.call(game.cash == 0 and game.reroll_prices == {"coins": 256, "single_use": 256, "components": 256, "numbers": 256, "stickers": 256}, "Debug: repeated renewals do not require or spend money; the price still advances up to its cap")
 	var restored = Saves.roundtrip(game, check)
 	check.call(restored.debug_mode and restored.can_afford(1000000000000) and restored.snapshot() == game.snapshot(), "Debug: real save/reload preserves unlimited funds, damage, stock and RNG")
 	var targeted = Purchase.fixture("material", {"id": "steel"}, 1000000000000)

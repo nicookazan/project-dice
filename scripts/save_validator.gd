@@ -32,12 +32,12 @@ static func plain(value: Variant, depth := 0) -> bool:
 
 ## Recompensa pendiente: una sola oferta (jefe) o las opciones del rival con la elegida (o vacía).
 static func reward(pending: Dictionary, stickers: Dictionary) -> bool:
-	if pending.get("section") not in ["numbers", "components"] or not pending.get("target") is Dictionary or pending.get("source") not in ["rival", "boss", "skip"] or not pending.get("offer") is Dictionary: return false
+	if pending.get("section") not in ["numbers", "components", "coins"] or not pending.get("target") is Dictionary or pending.get("source") not in ["rival", "boss", "skip"] or not pending.get("offer") is Dictionary: return false
 	var skip: bool = pending.source == "skip"
 	if skip and (not pending.get("picks_left") is int or pending.picks_left < 1 or pending.picks_left > SkipPerks.DICE_PICKS or not pending.has("choices")): return false
 	if not pending.has("choices"): return Purchases.valid_offer(pending.section, pending.offer, stickers)
 	if not pending.choices is Array or pending.choices.is_empty() or pending.choices.size() > (SkipPerks.DICE_OPTIONS if skip else 5): return false # 2, o más con Yunta (C100)
-	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer(pending.section, choice, stickers)): return false
+	if not pending.choices.all(func(choice): return choice is Dictionary and Purchases.valid_offer("coins" if choice.get("kind") == "coin" else ("components" if pending.source == "boss" else pending.section), choice, stickers)): return false
 	return pending.offer.is_empty() or pending.offer in pending.choices
 
 ## Números de la jugada después de La Semilla: vacíos sin modo sin fin; si no, tres enteros ≥ 0 y los récords previos.

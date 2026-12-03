@@ -3,7 +3,7 @@ extends RefCounted
 const Boss = preload("res://scripts/boss_rules.gd")
 const Catalog = preload("res://scripts/boss_catalog.gd")
 const ID := "hasta-dios-jefes-v1"
-const NORMAL_REWARD := 8
+const NORMAL_REWARD := 6
 ## La Semilla (docs/LA-SEMILLA.md): encuentro 22, después del guardián del último nivel. Datos provisionales (D07/D11).
 const SEED_ID := "la_semilla"
 const SEED_NAME := "La Semilla"
@@ -13,7 +13,9 @@ const SEED_TARGET_MULTIPLIER := 1.5
 const SEED_SHOP_RESTOCK_PRICE := 5
 
 static func prototype() -> Array:
-	var targets := [[40, 70], [70, 110], [110, 160], [160, 230], [230, 320], [320, 440], [440, 600]]
+	# Curva del 03/12/2026 (docs/BALANCE-SIMULACION.md): los objetivos siguen al poder del jugador. Antes: [[40, 70], [70, 110], [110, 160],
+	# [160, 230], [230, 320], [320, 440], [440, 600]]; con esos valores el nivel 1 mataba al 36% y de ahí en más casi no se perdía.
+	var targets := [[30, 50], [85, 130], [230, 335], [400, 575], [715, 990], [1185, 1630], [1320, 1800]]
 	var environments := ["dia", "tarde", "noche", "cierre", "espacio", "agujero_negro", "cielo"]
 	var levels: Array = []
 	for level in range(7):

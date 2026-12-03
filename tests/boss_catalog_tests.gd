@@ -11,13 +11,13 @@ const SaveTests = preload("res://tests/save_tests.gd")
 const CampaignTests = preload("res://tests/campaign_tests.gd")
 # Tabla del PRD de jefes (Notion, 4 de noviembre de 2026): id -> [objetivo, recompensa].
 const PRD_TABLE := {
-	"l1_kioskero": [125, 11], "l1_payador": [130, 12], "l1_palomas": [115, 9],
-	"l2_cebador": [160, 8], "l2_chamuyero": [175, 10], "l2_referi": [170, 9],
-	"l3_gotico": [230, 8], "l3_conde": [255, 10], "l3_lobizon": [220, 7],
-	"l4_tahur": [305, 7], "l4_patovica": [350, 10], "l4_payaso": [335, 9],
-	"l5_visitante": [375, 6], "l5_farolero": [420, 7], "l5_computadora": [460, 9],
-	"l6_horizonte": [570, 7], "l6_relojero": [690, 11], "l6_durmiente": [720, 12],
-	"l7_dios_dados": [800, 8], "l7_dios_metales": [850, 8], "l7_dios_carcasas": [900, 8]
+	"l1_kioskero": [90, 11], "l1_payador": [90, 12], "l1_palomas": [80, 9],
+	"l2_cebador": [190, 8], "l2_chamuyero": [210, 10], "l2_referi": [200, 9],
+	"l3_gotico": [580, 8], "l3_conde": [640, 10], "l3_lobizon": [550, 7],
+	"l4_tahur": [1140, 7], "l4_patovica": [1320, 10], "l4_payaso": [1260, 9],
+	"l5_visitante": [2200, 6], "l5_farolero": [2460, 7], "l5_computadora": [2720, 9],
+	"l6_horizonte": [4845, 7], "l6_relojero": [5865, 11], "l6_durmiente": [6120, 12],
+	"l7_dios_dados": [6000, 8], "l7_dios_metales": [6375, 8], "l7_dios_carcasas": [6750, 8]
 }
 const SEVERITY_K := {1: [1.15, 1.20], 2: [1.05, 1.10], 3: [0.95, 1.00], 4: [0.85, 0.90]}
 
@@ -101,7 +101,7 @@ static func _catalog(check: Callable) -> void:
 			check.call(row.k >= bounds[0] and row.k <= bounds[1], "Boss catalog: k inside severity band for " + row.id)
 			check.call(Catalog.target_of(row) == int(round(Catalog.PIVOT[row.level - 1] * row.k / 5.0)) * 5, "Boss catalog: target is P x k rounded to 5 for " + row.id)
 			check.call(Catalog.reward_of(row) == maxi(6, 8 + int(round((row.k - 1.0) * 20.0))), "Boss catalog: reward formula for " + row.id)
-	check.call(Catalog.PIVOT == [110, 160, 230, 320, 440, 600, 800], "Boss catalog: provisional P per level")
+	check.call(Catalog.PIVOT == [77, 192, 580, 1200, 2590, 5100, 6000], "Boss catalog: provisional P per level (curva del 03/12/2026)")
 	check.call(Catalog.ROWS.all(func(row): return row.implemented), "Boss catalog: all 21 entries have a power with engine hooks")
 	for power in Catalog.POWERS:
 		check.call((power == "cash_drain" and Catalog.TUTORIAL_BOSS.target == power) or Catalog.ROWS.any(func(row): return row.target == power), "Boss catalog: power listed has a boss " + power)
@@ -115,8 +115,8 @@ static func _campaign(check: Callable) -> void:
 		check.call(level.candidates.size() == 3 and level.candidates.all(func(c): return not "prueba" in c.name.to_lower() and not "prueba" in c.id), "Boss campaign: no test labels in level " + level.id)
 		for candidate in level.candidates: names.append(candidate.name)
 	check.call("El Kioskero" in names and "Dios" in names, "Boss campaign: catalog names reach the campaign")
-	check.call(levels[0].targets == [40, 70] and levels[6].targets == [440, 600], "Boss campaign: rival targets unchanged")
-	check.call(Campaign.candidate(levels[6], "l7_dios_metales").target == 850 and Campaign.candidate(levels[1], "l2_cebador").base_reward == 8, "Boss campaign: boss target and reward come from the catalog")
+	check.call(levels[0].targets == [30, 50] and levels[6].targets == [1320, 1800], "Boss campaign: rival targets follow the balanced curve")
+	check.call(Campaign.candidate(levels[6], "l7_dios_metales").target == 6375 and Campaign.candidate(levels[1], "l2_cebador").base_reward == 8, "Boss campaign: boss target and reward come from the catalog")
 
 static func _release_filter(check: Callable) -> void:
 	var release = Game.new(610)

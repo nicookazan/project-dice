@@ -52,8 +52,8 @@ func read_file(file_path: String) -> Dictionary:
 		data = data.duplicate(true)
 		data.game.erase("reroll_price")
 		# Historical saves never recorded which zone was renewed. Start the new
-		# independent counters at one, preserving wallet, inventory, stock and RNG.
-		data.game["reroll_prices"] = {"coins": 1, "components": 1, "numbers": 1, "stickers": 1}
+		# counters at the starting price, preserving wallet, inventory, stock and RNG.
+		data.game["reroll_prices"] = {"coins": 2, "components": 2, "numbers": 2, "stickers": 2}
 	if envelope.version < 5 and data is Dictionary and data.get("game") is Dictionary and not data.game.has("debug_mode"):
 		data = data.duplicate(true)
 		data.game["debug_mode"] = false

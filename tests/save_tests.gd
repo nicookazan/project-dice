@@ -145,7 +145,7 @@ static func _test_files(check: Callable) -> void:
 	DirAccess.make_dir_recursive_absolute(legacy_service.path.get_base_dir())
 	legacy_service.write_text(legacy_service.path, JSON.stringify(legacy_envelope))
 	var migrated: Dictionary = legacy_service.inspect()
-	check.call(migrated.ok and migrated.data.game == old_game.snapshot(), "Save: legacy shared renewal counter migrates to independent one-dollar counters without changing wallet, stock or RNG")
+	check.call(migrated.ok and migrated.data.game == old_game.snapshot(), "Save: legacy shared renewal counter migrates to the starting renewal price without changing wallet, stock or RNG")
 	var legacy_v4 := payload(old_game)
 	legacy_v4.game.erase("debug_mode")
 	var v4_envelope: Dictionary = JSON.parse_string(legacy_service.encode(legacy_v4))

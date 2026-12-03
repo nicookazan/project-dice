@@ -141,7 +141,7 @@ var offers: Array:
 			if value[i] == "": continue
 			shop_offer_sequence += 1
 			shop_state.coins.slots[i] = {"offer_id": str(shop_offer_sequence), "kind": "coin", "price": Coins.definition(value[i]).get("price", 0), "effect": {"coin_id": value[i]}}
-var reroll_prices: Dictionary = {"coins": 1, "single_use": 1, "components": 1, "numbers": 1, "stickers": 1}
+var reroll_prices: Dictionary = restock_start()
 var last_score: Dictionary = {}
 var payout: Dictionary = {}
 var history: Array = []
@@ -219,7 +219,7 @@ func _start_encounter() -> void:
 	last_score = {}
 	shop_state = {}
 	shop_gifts = []
-	reroll_prices = {"coins": 1, "single_use": 1, "components": 1, "numbers": 1, "stickers": 1}
+	reroll_prices = restock_start()
 	events = []
 	breakage_by_hand = {}
 	repair_resolution = {}
@@ -1436,10 +1436,42 @@ func _draw_reward() -> Dictionary:
 		return {"section": "numbers", "offer": {}, "choices": choices, "target": {}, "source": "rival"}
 	var gems: Array = shop_tables.get("gems", [])
 	if gems.is_empty() or components_closed(): return {}
-	var offer: Dictionary = Shop.pick(gems, draw)
+	var offer: Dictionary = _bagged_gem(gems)
 	offer.erase("weight")
 	offer["offer_id"] = "recompensa_%d_%d" % [level_index, rival]
+	# Con los cinco dados engemados el premio se elige: la gema o una medalla rara (04/12/2026).
+	if dice.all(func(die): return die.get("shell", "") != ""):
+		var medal := _draw_reward_medal(draw)
+		if not medal.is_empty(): return {"section": "components", "offer": {}, "choices": [offer, medal], "target": {}, "source": "boss"}
 	return {"section": "components", "offer": offer, "target": {}, "source": "boss"}
+
+## Gemas sin repetir (04/12/2026): salen en tandas de las cuatro, mezcladas por la semilla; ningún tipo vuelve hasta
+## que salieron todos. El número de premio cuenta un jefe por nivel, más La Semilla.
+func _bagged_gem(gems: Array) -> Dictionary:
+	var number: int = level_index + (1 if is_seed() or level_index > 6 else 0)
+	var order := RandomNumberGenerator.new()
+	order.seed = hash([run_seed, number / gems.size(), "bolsa de gemas"])
+	var bag: Array = gems.duplicate(true)
+	for i in range(bag.size() - 1, 0, -1):
+		var j := order.randi_range(0, i)
+		var swap = bag[i]
+		bag[i] = bag[j]
+		bag[j] = swap
+	return bag[number % bag.size()]
+
+## Una medalla rara para el premio de jefe: las que no tenés, o una repetida si es de las que se pueden repetir.
+func _draw_reward_medal(draw: RandomNumberGenerator) -> Dictionary:
+	var pool: Array = []
+	for item in shop_tables.get("coins", []):
+		var id: String = item.effect.coin_id
+		var data := Coins.definition(id)
+		if data.type != "passive" or data.rarity != "rare" or Coins.once_per_run(id): continue
+		if Coins.locked(id) and id not in unlocked_coins: continue
+		if id in passives and id not in Coins.REPEATABLE_REWARD: continue
+		pool.append(id)
+	if pool.is_empty(): return {}
+	var chosen: String = pool[draw.randi_range(0, pool.size() - 1)]
+	return {"kind": "coin", "price": 0, "effect": {"coin_id": chosen, "repeat": true}, "offer_id": "recompensa_%d_%d_medalla" % [level_index, rival]}
 
 ## Una mejora de número y un cambio de cara, en ese orden, cada uno sorteado entre los de su tipo con los pesos de rareza.
 func _draw_number_choices(state: int) -> Array:
@@ -1482,6 +1514,7 @@ func choose_reward(index: int) -> bool:
 	var chosen: Dictionary = pending_reward.choices[index]
 	if pending_reward.offer == chosen: return true
 	pending_reward.offer = chosen.duplicate(true)
+	if pending_reward.source == "boss": pending_reward.section = reward_section(chosen)
 	pending_reward.target = {}
 	return true
 
@@ -1493,11 +1526,19 @@ func set_reward_target(target: Dictionary) -> bool:
 		if not target.has("number"): return false
 		pending_reward.target = {"number": target.number}
 		return true
+	if pending_reward.offer.get("kind") == "coin":
+		if not coin_inventory.equipped.any(func(item): return item.instance_id == target.get("replace", -1)): return false
+		pending_reward.target = {"replace": target.replace}
+		return true
 	var id = target.get("die_id")
 	if not id is int or id < 0 or id >= dice.size(): return false
 	if target.has("face_index") and (not target.face_index is int or target.face_index < 0 or target.face_index >= 6): return false
 	pending_reward.target = target.duplicate(true)
 	return true
+
+## Sección con la que se valida y aplica una opción de premio: la medalla va con las medallas.
+static func reward_section(offer: Dictionary) -> String:
+	return "coins" if offer.get("kind") == "coin" else "components"
 
 ## La oferta elegida con el número que eligió quien juega (la mejora global y el cambio de cara); la sorteada, si no eligió.
 func reward_offer() -> Dictionary:
@@ -1577,7 +1618,7 @@ func open_shop() -> bool:
 	phase = "shop"
 	impulses = []
 	visit_discount = 0.0
-	reroll_prices = {"coins": 1, "single_use": 1, "components": 1, "numbers": 1, "stickers": 1}
+	reroll_prices = restock_start()
 	free_renewals = int(CoinEffects.sum_of(passives, "free_renewals"))
 	if from_lobby: message = "Comprá mejoras. Al salir, la tienda se cierra."
 	return true
@@ -1598,6 +1639,16 @@ func inspect_shop_offer(section: String, id: String) -> Dictionary:
 		if offer.get("offer_id", "") == id: return offer.duplicate(true)
 	return {}
 
+## Renovación (04/12/2026): un solo precio para toda la tienda, que arranca en $2 y se duplica con cada renovación paga
+## de la visita, hasta $256. Todas las secciones guardan el mismo número.
+const RESTOCK_START := 2
+const RESTOCK_MAX := 256
+
+static func restock_start() -> Dictionary:
+	var result: Dictionary = {}
+	for section in Shop.RENEWABLE: result[section] = RESTOCK_START
+	return result
+
 func renewal_price(section: String) -> int:
 	# A free renewal (C21/U06) costs nothing; otherwise the section counter, with C45 discount.
 	if free_renewals > 0: return 0
@@ -1614,7 +1665,7 @@ func refresh_shop(section: String = "coins") -> bool:
 	if free_renewals > 0: free_renewals -= 1
 	else:
 		if not debug_mode: cash -= price
-		reroll_prices[section] += 1
+		for other in reroll_prices: reroll_prices[other] = mini(int(reroll_prices[other]) * 2, RESTOCK_MAX)
 	shop_state[section] = generated.section
 	rng.state = generated.rng_state
 	shop_offer_sequence = generated.sequence
@@ -1701,6 +1752,7 @@ func _apply_changes(updates: Dictionary) -> void:
 		coin_inventory = updates.coin_inventory
 		coin_instance_sequence = updates.coin_sequence
 	if updates.has("stickers"): cup.stickers = updates.stickers
+	if updates.has("resale"): cash += int(updates.resale)
 
 func _commit_purchase(section: String, offer: Dictionary, plan: Dictionary) -> Dictionary:
 	# No awaits: validation, effect, payment and stock consumption form one commit.

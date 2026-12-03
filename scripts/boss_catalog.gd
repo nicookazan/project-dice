@@ -2,7 +2,9 @@ extends RefCounted
 ## Catálogo de jefes como dato (docs/PLAN-JEFES.md, fase A). Todo número es provisional (D01/D02/D04/D07/D11).
 ## Objetivo = P del nivel × k redondeado a 5; recompensa = 8 + round((k − 1) × 20), piso 6.
 ## Dios tiene objetivos fijos de la tabla de prueba y una sola recompensa base.
-const PIVOT := [110, 160, 230, 320, 440, 600, 800]
+## Curva del 03/12/2026 (docs/BALANCE-SIMULACION.md). Antes: [110, 160, 230, 320, 440, 600, 800]. Desde el 04/12 los jefes de los niveles 3 a 7
+## pesan ×1,2 · 1,5 · 1,9 · 2,3 · 2,5 más (los rivales no cambian): el jugador llega muy fuerte y los jefes tienen que frenarlo.
+const PIVOT := [77, 192, 580, 1200, 2590, 5100, 6000]
 const GOD_LEVEL := 6
 const GOD_REWARD := 8
 const REWARD_BASE := 8
@@ -28,9 +30,9 @@ const ROWS := [
 	{"id": "l6_horizonte", "level": 6, "slot": 1, "name": "El Horizonte", "hand": "Mano estirada hacia el agujero negro, con borde naranja y estelas", "power": "Gravedad", "text": "Las caras 5 y 6 valen la mitad de cara.", "severity": 3, "k": 0.95, "kind": "boss_power", "target": "gravity", "implemented": true},
 	{"id": "l6_relojero", "level": 6, "slot": 2, "name": "El Relojero del Instante", "hand": "Manga con engranajes bordados y un reloj de bolsillo colgando", "power": "Ruleta del instante", "text": "Cada mano tiene un multiplicador sorteado ×0,5 o ×1,5, visible antes de tirar. Reemplazo de «Tiempo detenido» hasta que existan las medallas activas (F01).", "severity": 1, "k": 1.15, "kind": "boss_power", "target": "time_stop", "implemented": true},
 	{"id": "l6_durmiente", "level": 6, "slot": 3, "name": "El Durmiente del Abismo", "hand": "Mano escamosa con membranas y garras; del abismo suben tentáculos", "power": "Locura", "text": "La previsión de puntos se oculta; solo se ve al anotar.", "severity": 1, "k": 1.20, "kind": "boss_power", "target": "madness", "implemented": true},
-	{"id": "l7_dios_dados", "level": 7, "slot": 1, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Generala prohibida", "text": "Dios no juega a los dados: la Generala está prohibida.", "severity": 3, "k": 1.0, "fixed_target": 800, "kind": "forbid_category", "target": "Generala", "implemented": true},
-	{"id": "l7_dios_metales", "level": 7, "slot": 2, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Metales suspendidos", "text": "Lo terrenal no cuenta: hierro y cobre quedan suspendidos.", "severity": 3, "k": 1.0, "fixed_target": 850, "kind": "suspend_material", "target": "all", "implemented": true},
-	{"id": "l7_dios_carcasas", "level": 7, "slot": 3, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Carcasas suspendidas", "text": "Ojo que no ve: las carcasas de los puntos quedan suspendidas.", "severity": 3, "k": 1.0, "fixed_target": 900, "kind": "suspend_shell", "target": "all", "implemented": true}
+	{"id": "l7_dios_dados", "level": 7, "slot": 1, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Generala prohibida", "text": "Dios no juega a los dados: la Generala está prohibida.", "severity": 3, "k": 1.0, "fixed_target": 6000, "kind": "forbid_category", "target": "Generala", "implemented": true},
+	{"id": "l7_dios_metales", "level": 7, "slot": 2, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Metales suspendidos", "text": "Lo terrenal no cuenta: hierro y cobre quedan suspendidos.", "severity": 3, "k": 1.0, "fixed_target": 6375, "kind": "suspend_material", "target": "all", "implemented": true},
+	{"id": "l7_dios_carcasas", "level": 7, "slot": 3, "name": "Dios", "hand": "Triángulo con un ojo", "power": "Carcasas suspendidas", "text": "Ojo que no ve: las carcasas de los puntos quedan suspendidas.", "severity": 3, "k": 1.0, "fixed_target": 6750, "kind": "suspend_shell", "target": "all", "implemented": true}
 ]
 # Poderes propios (kind "boss_power") que BossRules acepta como objetivo válido.
 const POWERS := ["kiosk_tax", "scared_die", "thermos_theft", "no_repeat", "red_card", "shadow", "fire_out", "seventh_son", "loaded_die", "closed_list", "mirror_face", "abduction", "ring_charge", "board_lock", "gravity", "time_stop", "madness", "cash_drain"]
