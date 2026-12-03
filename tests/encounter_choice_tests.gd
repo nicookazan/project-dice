@@ -395,7 +395,7 @@ static func _table_and_shop(scene, check: Callable) -> void:
 	var old_game: Dictionary = scene.game.snapshot()
 	old_game.reroll_prices.erase("single_use")
 	old_game.shop_state.erase("single_use")
-	check.call(preload("res://scripts/save_migrations.gd").single_use_v11(old_game) == "" and old_game.reroll_prices.single_use == 1 and old_game.shop_state.single_use == {"slots": [{}], "configured": false}, "Guardado v11: una partida de antes recibe la sección de un uso vacía, sin re-sortear")
+	check.call(preload("res://scripts/save_migrations.gd").single_use_v11(old_game) == "" and old_game.reroll_prices.single_use == 2 and old_game.shop_state.single_use == {"slots": [{}], "configured": false}, "Guardado v11: una partida de antes recibe la sección de un uso vacía, sin re-sortear")
 	var card: Control = scene.ui.find_child("Offer_0", true, false)
 	var hover: Control = card.find_child("ObjectHover", true, false) if card != null else null
 	if hover == null:

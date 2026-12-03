@@ -1,5 +1,7 @@
 # Poderes de gemas — contrato del paso 07
 
+**04/12/2026:** el diamante pasa de 50 % a 70 % de rotura. Los premios de jefe salen en tandas de las cuatro gemas, mezcladas por la semilla (`Game._bagged_gem`): ningún tipo se repite hasta que salieron todos. Con los cinco dados engemados el jefe deja elegir entre la gema y una medalla rara.
+
 **Avance visual posterior:** caras 1–6 negras y de cuatro gemas mates integradas en mesa, libreta de tienda y ofertas; mismas claves/efectos. Galería sin equipamiento desde menú/Opciones. [Catálogo](CARAS-DE-DADOS.md), 2101 comprobaciones aprobadas, cero fallos. La migración completa de terminología histórica en todos los textos es independiente de esta integración de caras.
 
 **Decisión posterior del autor — 27 de octubre de 2026:** la familia antes llamada carcasa pasa a representar el **material de los puntos**: negro base; esmeralda, rubí, zafiro y diamante para las mejoras existentes. Cambia la representación y terminología, no los efectos ni su riesgo/reparación. Esta familia no recubre ni recolorea el cuerpo. Las menciones históricas a carcasa y claves técnicas `shell`/`shell_broken` corresponden a esta misma familia. [Diseño maestro vigente](DISENO-MAESTRO-DADOS.md). Actualización de sprites/interfaz pendiente en 19.

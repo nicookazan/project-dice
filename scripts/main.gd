@@ -1965,7 +1965,7 @@ func render_inventory() -> void:
 		add_coin(b, coin, Rect2(3, 7, 58, 58))
 		b.tooltip_text = Rules.COINS[coin].name + "\n" + Rules.COINS[coin].description + coin_total_line(game.coin_inventory.equipped[i].instance_id)
 		if blank: b.tooltip_text += "\nClic para copiar."
-		if game.coin_inventory.equipped[i].get("copy", false): b.tooltip_text += "\nCopia de la medalla en blanco."
+		if game.coin_inventory.equipped[i].get("copy", false): b.tooltip_text += "\nMedalla repetida."
 		if BossRules.suspended(game.boss_context(), "coin", coin):
 			label(b, "SUSP", Vector2(1, 55), 11, gold)
 			b.tooltip_text += " Suspendida por el jefe; conserva su espacio."
@@ -2342,7 +2342,7 @@ func render_shop() -> void:
 		var right_most := maxf(right_top, right_bottom)
 		var renew := button(zone, "", Rect2(left_most, y0, right_most - left_most, y1 - y0), func(): act(func(): game.refresh_shop(section_id)), game.phase != "shop" or not stock.configured or not game.can_afford(game.renewal_price(section_id)))
 		renew.name = "Refresh"
-		renew.tooltip_text = "Renovar %s · $%d\nCambia solo las ofertas de esta zona.\nEl costo aumenta solo para esta zona durante esta visita." % [renew_names[section], game.renewal_price(section_id)]
+		renew.tooltip_text = "Renovar %s · $%d\nCambia solo las ofertas de esta zona.\nCada renovación duplica el precio en toda la tienda durante esta visita." % [renew_names[section], game.renewal_price(section_id)]
 		for state in ["normal", "hover", "pressed", "disabled"]: renew.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		var retry_icon := preload("res://scripts/retry_icon.gd").new()
 		retry_icon.size = Vector2(28, 30)
@@ -2558,6 +2558,9 @@ func render_reward_choice() -> void:
 	# Se elige también el número (mejora global y cambio de cara): la ventana lleva una fila de seis números más.
 	if kind == "global": frame = Rect2(290, 150, 860, 560 if not gift else 580)
 	elif kind == "face": frame = Rect2(290, 20, 860, 870) if not choices.is_empty() else Rect2(290, 90, 860, 720)
+	# Premio de medalla sin lugar libre: hay que elegir cuál sale.
+	var replacing: bool = kind == "coin" and game.coin_inventory.equipped.size() >= game.coin_inventory.shared_capacity
+	if replacing: frame = Rect2(290, 150, 860, 600)
 	var modal := panel(ui, frame, Color.TRANSPARENT)
 	modal.name = "RewardChoice"
 	modal.add_theme_stylebox_override("panel", ItemTooltip.skin())
@@ -2616,6 +2619,7 @@ func render_reward_choice() -> void:
 		var before: int = game.global_points.get(str(number), 0)
 		var amount: int = offer.effect.amount
 		shop_caption(modal, "Número %d: pasa de +%d a +%d" % [number, before, before + amount], Rect2(32, global_top + 84, 796, 24), 16, gold).name = "RewardNumberNote"
+	if replacing: reward_replace_row(modal, 300.0)
 	# Las opciones ya traen su descripción: el texto suelto es solo para la recompensa única.
 	if choices.is_empty():
 		var summary := label(modal, shop_offer_text(offer)[1], Vector2(64, 512 if target.has("die_id") else 360), 18, cream, 732)
@@ -2629,6 +2633,33 @@ func render_reward_choice() -> void:
 	var skip := button(modal, "Dejar lo que falta" if gift else "Dejarla", Rect2(64, frame.size.y - 58, 732, 38), func(): act(game.skip_reward))
 	skip.name = "SkipReward"
 	if preview.ok: take.grab_focus()
+
+## Las medallas propias, para elegir cuál reemplaza la del premio (se paga su reventa).
+func reward_replace_row(parent: Control, y: float) -> void:
+	shop_caption(parent, "NO HAY LUGAR: ELEGÍ CUÁL REEMPLAZAR", Rect2(32, y, 796, 26), 18, gold)
+	var owned: Array = game.coin_inventory.equipped
+	var pitch: float = minf(112.0, 764.0 / owned.size())
+	var left: float = 430.0 - pitch * owned.size() / 2.0
+	var note := ""
+	for index in owned.size():
+		var item: Dictionary = owned[index]
+		var picked: bool = game.pending_reward.target.get("replace", -1) == item.instance_id
+		var place := Rect2(left + index * pitch + 4, y + 34, pitch - 8, 104)
+		var choice := button(parent, "", place, func():
+			game.set_reward_target({"replace": item.instance_id})
+			render())
+		choice.name = "RewardReplace_%d" % index
+		choice.tooltip_text = Coins.definition(item.coin_id).name + "\n" + Coins.definition(item.coin_id).description
+		for mode in ["normal", "hover", "pressed"]:
+			choice.add_theme_stylebox_override(mode, box(Color("153c50") if picked else Color("091923"), Color("68d8ef") if picked else gold if mode != "normal" else Color("785335"), 4 if picked else 2))
+		var holder := Control.new()
+		holder.position = Vector2((place.size.x - 100) / 2, 6)
+		holder.size = Vector2(100, 91)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		choice.add_child(holder)
+		shop_icon(holder, {"kind": "coin", "effect": {"coin_id": item.coin_id}}, Rect2(0, 0, 100, 91))
+		if picked: note = "Sale %s y cobrás $%d de reventa." % [Coins.definition(item.coin_id).name, Coins.definition(item.coin_id).resale]
+	shop_caption(parent, note, Rect2(32, y + 146, 796, 24), 16, gold)
 
 ## El número ya elegido sigue valiendo al cambiar de dado o de cara.
 func reward_target_with(base: Dictionary) -> Dictionary:

@@ -215,8 +215,8 @@ static func _test_economy(check: Callable) -> void:
 	renewal.cash = 2
 	renewal.open_shop()
 	check.call(renewal.free_renewals == 1 and renewal.renewal_price("coins") == 0, "C21 first renewal of the visit is free")
-	check.call(renewal.refresh_shop("coins") and renewal.cash == 2 and renewal.reroll_prices.coins == 1, "C21 free renewal costs nothing and does not raise the section counter")
-	check.call(renewal.refresh_shop("coins") and renewal.cash == 1 and renewal.reroll_prices.coins == 2 and renewal.reroll_prices.numbers == 1, "C21 only once: the next renewal is paid and raises only its section")
+	check.call(renewal.refresh_shop("coins") and renewal.cash == 2 and renewal.reroll_prices.coins == 2, "C21 free renewal costs nothing and does not raise the price")
+	check.call(renewal.refresh_shop("coins") and renewal.cash == 0 and renewal.reroll_prices.coins == 4 and renewal.reroll_prices.numbers == 4, "C21 only once: the next renewal is paid and raises the shared price")
 	var token = Game.new(34)
 	token.phase = "shop"
 	token.consumable = "free_renewal_use"

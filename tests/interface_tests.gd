@@ -203,12 +203,12 @@ static func run(scene, check: Callable) -> Dictionary:
 	for section in ["coins", "single_use", "components", "stickers"]:
 		var refresh = scene.ui.get_node("Shop_" + section + "/Refresh")
 		var zone_size: Vector2 = scene.ui.get_node("Shop_" + section).size
-		check.call(refresh.text.is_empty() and "$1" in refresh.tooltip_text and refresh.position.x > zone_size.x - 60 and refresh.size.x >= 30.0 and refresh.size.y > 150.0 and refresh.hit_polygon.size() == 4, "UI: each section has a retry icon in its right-hand gold strip with price on hover " + section)
+		check.call(refresh.text.is_empty() and "$2" in refresh.tooltip_text and refresh.position.x > zone_size.x - 60 and refresh.size.x >= 30.0 and refresh.size.y > 150.0 and refresh.hit_polygon.size() == 4, "UI: each section has a retry icon in its right-hand gold strip with price on hover " + section)
 	before = scene.game.snapshot()
 	scene.render()
 	check.call(scene.game.snapshot() == before, "UI: rendering full five-zone shop never regenerates offers")
 	scene.ui.get_node("Shop_components/Refresh").pressed.emit()
-	check.call("$2" in scene.ui.get_node("Shop_components/Refresh").tooltip_text and "$1" in scene.ui.get_node("Shop_coins/Refresh").tooltip_text and "$1" in scene.ui.get_node("Shop_stickers/Refresh").tooltip_text, "UI: renewing components updates only its own price")
+	check.call("$4" in scene.ui.get_node("Shop_components/Refresh").tooltip_text and "$4" in scene.ui.get_node("Shop_coins/Refresh").tooltip_text and "$4" in scene.ui.get_node("Shop_stickers/Refresh").tooltip_text, "UI: renewing any section raises the shared price")
 	scene.game = Game.new(152)
 	scene.game.sticker_catalog = preload("res://tests/sticker_tests.gd").definitions()
 	scene.game.cup.stickers = {"pair_loose": 2}

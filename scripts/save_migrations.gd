@@ -137,10 +137,10 @@ static func seed_v10(game: Dictionary) -> String:
 	return ""
 
 ## v11 (25/11/2026, D20): la tienda suma la sección «single_use» (una moneda de un uso). Las partidas anteriores
-## reciben su contador de renovación en 1 y, si tenían stock, la sección vacía y sin configurar (no se re-sortea nada).
+## reciben su contador de renovación en el precio inicial y, si tenían stock, la sección vacía y sin configurar (no se re-sortea nada).
 static func single_use_v11(game: Dictionary) -> String:
 	if not game.get("reroll_prices") is Dictionary: return "contadores de renovación anteriores inválidos"
-	if not game.reroll_prices.has("single_use"): game.reroll_prices["single_use"] = 1
+	if not game.reroll_prices.has("single_use"): game.reroll_prices["single_use"] = 2
 	if game.get("shop_state") is Dictionary and not game.shop_state.is_empty() and not game.shop_state.has("single_use"):
 		game.shop_state["single_use"] = {"slots": [{}], "configured": false}
 	return ""

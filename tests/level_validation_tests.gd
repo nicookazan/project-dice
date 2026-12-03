@@ -123,7 +123,7 @@ static func offer_from_profile(kind: String, id: String) -> Dictionary:
 	for section in Profile.tables():
 		if not Profile.tables()[section] is Array: continue
 		for candidate in Profile.tables()[section]:
-			if candidate.kind != kind: continue
+			if candidate.kind != kind or (kind == "face" and section != "numbers"): continue
 			var effect: Dictionary = candidate.effect
 			if (kind == "coin" and effect.coin_id == id) or (kind in ["material", "element", "shell", "sticker"] and effect.id == id) or kind in ["global", "face"] or (kind == "pack" and effect.pack_kind == id): return candidate.duplicate(true)
 	return {}

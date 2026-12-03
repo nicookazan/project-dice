@@ -2,6 +2,8 @@
 
 Fecha: 25 de octubre de 2026. Este documento guía la implementación; no afirma que todos los sistemas estén programados. El estado comprobado está en [DESARROLLO.md](DESARROLLO.md).
 
+**Actualización del 04/12/2026 (tienda y premios, pedido del autor):** materiales y elementos $5; stickers todos $4 y su paquete $6; la sección de componentes también trae **cambios de cara** ($4, una de cada cinco ofertas); el rival común paga **$6** (el jefe, igual). La **renovación** tiene un solo precio para toda la tienda: $2, $4, $8… hasta $256, y vuelve a $2 en cada visita. El **diamante** se rompe el 70 %. Las **gemas** de jefe salen en tandas de las cuatro sin repetir. Con los cinco dados engemados, el jefe deja elegir entre la gema y una **medalla rara** (se puede repetir una propia si solo suma puntos o mult, `Coins.REPEATABLE_REWARD`; sin lugar, reemplaza una y cobra su reventa).
+
 **Actualización del 01/12/2026 (tema 7):** **sinergias** material × elemento ([SINERGIAS.md](SINERGIAS.md)). El **oro** deja de funcionar como el hierro: paga +$3 por cada dado de oro de la combinación de la mano que gana el encuentro. Con los vasos que arrancan con mejoras, la tienda después del jefe vende elementos (solo elementos).
 
 **Actualización del 30/11/2026 (D24):** al anotar una mano que alcanza el objetivo, **el encuentro se termina**: no se juegan las manos que sobran, solo se cobra.

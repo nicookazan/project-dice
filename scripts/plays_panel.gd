@@ -144,4 +144,8 @@ class Row extends Control:
 		var mid := size.y / 2.0
 		draw_string(font, Vector2(14, mid + 6), texts[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, CREAM)
 		draw_string(font, Vector2(118, mid + 5), texts[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, NUMBERS)
-		draw_string(font, Vector2(size.x - 66, mid + 7), texts[2], HORIZONTAL_ALIGNMENT_RIGHT, 50, 20, GOLD)
+		# Hasta seis cifras (y el decimal): el puntaje achica la letra hasta entrar en su lugar.
+		var points_width := 84.0
+		var points_size := 20
+		while points_size > 12 and font.get_string_size(texts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, points_size).x > points_width: points_size -= 1
+		draw_string(font, Vector2(size.x - 16 - points_width, mid + 7), texts[2], HORIZONTAL_ALIGNMENT_RIGHT, points_width, points_size, GOLD)

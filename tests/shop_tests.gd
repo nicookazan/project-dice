@@ -131,16 +131,16 @@ static func _test_generation(check: Callable) -> void:
 static func _test_stock(check: Callable) -> Dictionary:
 	var game = game_at_shop(124)
 	var before := game.snapshot()
-	check.call(game.refresh_shop("coins") and game.cash == 99 and game.renewal_price("coins") == 2, "shop: first section renewal costs one")
+	check.call(game.refresh_shop("coins") and game.cash == 98 and game.renewal_price("coins") == 4, "shop: first renewal costs two and doubles the price")
 	check.call(game.shop_state.components == before.shop_state.components and game.shop_state.numbers == before.shop_state.numbers and game.shop_state.stickers == before.shop_state.stickers, "shop: coin renewal preserves every other section")
 	var components: Dictionary = game.shop_state.components.duplicate(true)
 	var target: String = components.slots[0].offer_id
 	check.call(game.commit_shop_offer("components", target) and game.shop_state.components.slots[0].is_empty() and game.shop_state.components.slots[1] == components.slots[1], "shop: successful purchase stock hook empties exactly its identified slot")
-	check.call(game.cash == 99 and game.renewal_price("coins") == 2, "shop: committing stock never changes renewal cost or charges on its own")
+	check.call(game.cash == 98 and game.renewal_price("coins") == 4, "shop: committing stock never changes renewal cost or charges on its own")
 	before = game.snapshot()
 	check.call(not game.commit_shop_offer("components", target) and game.snapshot() == before, "shop: stale or repeated confirmation cannot consume another slot")
-	check.call(game.refresh_shop("numbers") and game.cash == 98 and game.renewal_price("numbers") == 2 and game.renewal_price("coins") == 2 and game.renewal_price("components") == 1 and game.shop_state.components.slots[0].is_empty(), "shop: a different section still costs one and preserves other counters and stock")
-	check.call(game.refresh_shop("numbers") and game.cash == 96 and game.renewal_price("numbers") == 3 and game.renewal_price("coins") == 2 and game.renewal_price("stickers") == 1, "shop: repeat renewal costs two only in its own section")
+	check.call(game.refresh_shop("numbers") and game.cash == 94 and game.renewal_price("numbers") == 8 and game.renewal_price("coins") == 8 and game.renewal_price("components") == 8 and game.shop_state.components.slots[0].is_empty(), "shop: the price is shared by every section and keeps doubling")
+	check.call(game.refresh_shop("numbers") and game.cash == 86 and game.renewal_price("numbers") == 16 and game.renewal_price("stickers") == 16, "shop: third renewal costs eight")
 	before = game.snapshot()
 	check.call(game.refresh_shop("components") and not game.shop_state.components.slots[0].is_empty() and game.shop_state.coins == before.shop_state.coins, "shop: renewing section refills its empty slot, preserves other section")
 	var purchased_offer: Dictionary = game.shop_state.coins.slots[0].duplicate(true)
@@ -168,6 +168,7 @@ static func _test_stock(check: Callable) -> Dictionary:
 	before = game.snapshot()
 	check.call(not game.refresh_shop("coins") and not game.commit_shop_offer("coins", "1") and game.snapshot() == before, "shop: pending choice blocks all section operations")
 	game.phase = "shop"
+	game.cash = 1000
 	game.shop_tables.components = [{"kind": "element", "effect": {"id": "fire"}, "price": 3, "weight": 1}]
 	game.refresh_shop("components")
 	check.call(game.shop_state.components.slots[0].kind == "element", "shop: component section can initially hold only elements")
@@ -184,5 +185,5 @@ static func _test_stock(check: Callable) -> Dictionary:
 	game.points = game.target()
 	game.score_hand()
 	game.close_encounter()
-	check.call(game.open_shop() and game.reroll_prices == {"coins": 1, "single_use": 1, "components": 1, "numbers": 1, "stickers": 1} and game.shop_offer_sequence > evidence.shop_offer_sequence, "shop: next visit resets every section price and creates fresh unique offer IDs")
+	check.call(game.open_shop() and game.reroll_prices == Game.restock_start() and game.shop_offer_sequence > evidence.shop_offer_sequence, "shop: next visit resets every section price and creates fresh unique offer IDs")
 	return evidence

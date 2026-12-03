@@ -52,6 +52,7 @@ static func valid_candidate(section: String, data: Variant, stickers: Dictionary
 				"material": return effect.get("id") in Materials.METALS
 				"shell": return not Gems.definition(effect.get("id", "")).is_empty() and effect.get("intact") == true
 				"element": return not Elements.definition(effect.get("id", "")).is_empty()
+				"face": return Numbers.valid_number(effect.get("number"))
 		"numbers":
 			if not Numbers.GLOBAL_RANGES.has(data.get("rarity")) or not Numbers.valid_number(effect.get("number")): return false
 			if data.get("kind") == "face": return true

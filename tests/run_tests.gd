@@ -57,6 +57,7 @@ const EncounterChoiceTests = preload("res://tests/encounter_choice_tests.gd")
 const SkipTests = preload("res://tests/skip_tests.gd")
 const PurchaseTests = preload("res://tests/purchase_tests.gd")
 const ShopTests = preload("res://tests/shop_tests.gd")
+const ShopBalanceTests = preload("res://tests/shop_balance_tests.gd")
 const CoinTests = preload("res://tests/coin_tests.gd")
 const RepairTests = preload("res://tests/repair_tests.gd")
 const CoinBatchTests = preload("res://tests/coin_batch_tests.gd")
@@ -117,6 +118,7 @@ func _initialize() -> void:
 	CoinComplexTests.run(check)
 	CoinPackTests.run(check)
 	CoinPackTests.run_old_save(check)
+	ShopBalanceTests.run(check)
 	var shop_demo: Dictionary = ShopTests.run(check)
 	var purchases_demo: Dictionary = PurchaseTests.run(check)
 	check(Rules.category([1, 1]) == "Par", "exact pair")
@@ -227,7 +229,7 @@ func _initialize() -> void:
 		check(not run.close_encounter() and run.cash == after_cash, "cannot collect twice")
 		if rival_index == 2: break
 		check(run.open_shop(), "open shop")
-		check(not run.boost and run.renewal_price("coins") == 1, "encounter boost ends; renewal resets")
+		check(not run.boost and run.renewal_price("coins") == 2, "encounter boost ends; renewal resets")
 		run.offers = ["poker" if rival_index == 0 else "even", "boost" if rival_index == 0 else "roll"]
 		var wallet: int = run.cash
 		check(run.buy(0) and run.cash == wallet - 4 and run.offers[0] == "", "passive purchase empties offer")
@@ -236,8 +238,8 @@ func _initialize() -> void:
 		check(not run.use_consumable(), "consumable not valid in shop")
 		run.cash += 10 # Test funding, never given in normal gameplay.
 		wallet = run.cash
-		check(run.refresh_shop() and run.cash == wallet - 1 and run.renewal_price("coins") == 2, "first renewal one")
-		check(run.refresh_shop() and run.cash == wallet - 3 and run.renewal_price("coins") == 3, "second renewal two")
+		check(run.refresh_shop() and run.cash == wallet - 2 and run.renewal_price("coins") == 4, "first renewal two")
+		check(run.refresh_shop() and run.cash == wallet - 6 and run.renewal_price("coins") == 8, "second renewal four")
 		check(run.offers[0] not in run.passives, "owned passives excluded without duplicate enabler")
 		Fixture.set_coin_offer(run, 1, "roll")
 		var spare := preload("res://scripts/coins.gd").instance("boost_25", 9000) # Llena la segunda ranura, solo para esta consulta.
@@ -482,9 +484,9 @@ func _initialize() -> void:
 	scene.ui.get_node("Shop_components/Title").pressed.emit()
 	check(scene.shop_section == "components" and scene.game.snapshot() == stored_shop, "UI switching sections never rerolls stored offers")
 	scene.ui.get_node("Shop_components/Refresh").pressed.emit()
-	check(scene.game.cash == 99 and scene.game.renewal_price("components") == 2 and scene.game.renewal_price("coins") == 1 and scene.game.shop_state.coins == stored_shop.shop_state.coins, "UI renews only chosen section and increments only its price")
+	check(scene.game.cash == 98 and scene.game.renewal_price("components") == 4 and scene.game.renewal_price("coins") == 4 and scene.game.shop_state.coins == stored_shop.shop_state.coins, "UI renews only chosen section and doubles the shared price")
 	scene.ui.get_node("Shop_coins/Title").pressed.emit()
-	check("$1" in scene.ui.get_node("Shop_coins/Refresh").tooltip_text, "UI other sections retain their original renewal price")
+	check("$4" in scene.ui.get_node("Shop_coins/Refresh").tooltip_text, "UI other sections show the shared renewal price")
 	stored_shop = scene.game.snapshot()
 	scene.render()
 	scene.render()
