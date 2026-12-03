@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Dios no juega a los dados — Prototipo"
 run/main_scene="res://main.tscn"
+config/icon="res://assets/art/icono/icono-v1.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="DiosNoJuegaALosDados"
 config/features=PackedStringArray("4.7", "GL Compatibility")
